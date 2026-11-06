@@ -1,0 +1,9 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.5",
+  "Category": "Shaders",
+  "Description": "Isolated CyShaderForge integration qualification host",
+  "Modules": [{"Name": "ShaderForgeHost", "Type": "Runtime", "LoadingPhase": "Default"}],
+  "AdditionalPluginDirectories": ["../"],
+  "Plugins": [{"Name": "CyShaderForge", "Enabled": true}, {"Name": "LiveLink", "Enabled": false}]
+}

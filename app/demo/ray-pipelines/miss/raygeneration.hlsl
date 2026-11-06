@@ -1,0 +1,11 @@
+#include "common.hlsli"
+[shader("raygeneration")] void RayGeneration() {
+ uint3 index=DispatchRaysIndex(), dimensions=DispatchRaysDimensions();
+ uint i=index.x+dimensions.x*(index.y+dimensions.y*index.z); if(i>=Count) return;
+ Ray input=Rays[i]; RayDesc ray; ray.Origin=input.origin; ray.Direction=input.direction;
+ ray.TMin=input.tmin; ray.TMax=input.tmax;
+ Result r; r.hit=0; r.instance=0; r.primitive=0; r.distance=-1;
+ TraceRay(Scene,RAY_FLAG_NONE,Mask,0,0,0,ray,r);
+ 
+ Output[i]=r;
+}

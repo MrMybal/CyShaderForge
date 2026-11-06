@@ -1,0 +1,13 @@
+{
+  "FileVersion": 3,
+  "Version": 19,
+  "VersionName": "0.19.0",
+  "FriendlyName": "CyShaderForge",
+  "Description": "Shader compiler captures, isolated renderer scene validation, controlled workloads and CyUI editor integration for CyShaderForge.",
+  "Category": "Shaders",
+  "CreatedBy": "Cyberalien",
+  "CanContainContent": true,
+  "IsBetaVersion": true,
+  "SupportedTargetPlatforms": ["Win64"],
+  "Modules": [{"Name": "CyShaderForge", "Type": "Editor", "LoadingPhase": "PostConfigInit"}]
+}

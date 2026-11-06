@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 2,
+  "name": "Offscreen hull",
+  "backend": "d3d12",
+  "source": {
+    "file": "hull.hlsl",
+    "entry": "main",
+    "profile": "hs_6_0",
+    "options": [
+      "-O3"
+    ],
+    "dependencies": [
+      "common.hlsli"
+    ]
+  },
+  "resources": [],
+  "pipeline": {
+    "type": "graphics",
+    "stages": {
+      "vertex": {
+        "file": "vertex.hlsl",
+        "entry": "main",
+        "profile": "vs_6_0",
+        "options": [
+          "-O3"
+        ],
+        "dependencies": [
+          "common.hlsli"
+        ]
+      },
+      "pixel": {
+        "file": "pixel.hlsl",
+        "entry": "main",
+        "profile": "ps_6_0",
+        "options": [
+          "-O3"
+        ],
+        "dependencies": [
+          "common.hlsli"
+        ]
+      },
+      "domain": {
+        "file": "domain.hlsl",
+        "entry": "main",
+        "profile": "ds_6_0",
+        "options": [
+          "-O3"
+        ],
+        "dependencies": [
+          "common.hlsli"
+        ]
+      }
+    },
+    "target": {
+      "name": "Frame",
+      "format": "rgba32_float",
+      "extent": [
+        16,
+        8
+      ]
+    },
+    "draw": {
+      "vertex_count": 3,
+      "instance_count": 1,
+      "topology": "patch_list",
+      "patch_control_points": 3
+    },
+    "attributes": []
+  },
+  "tests": [
+    {
+      "id": "frame",
+      "count": 128,
+      "constants": [],
+      "buffers": {},
+      "expected": {
+        "Frame": "Frame.expected.bin"
+      }
+    }
+  ],
+  "comparison": {
+    "absolute": 0,
+    "relative": 0,
+    "nonfinite": "reject"
+  },
+  "constraints": {
+    "allow_precision_change": false,
+    "allow_approximation": false,
+    "allow_thread_group_change": true
+  },
+  "benchmark": {
+    "cases": [
+      "frame"
+    ],
+    "warmup": 2,
+    "repetitions": 7,
+    "rounds": 2,
+    "max_cv": 0.2,
+    "min_gain": 0.03
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "oracle": "trilinear_emissive_coarse_grid4_v1",
+  "cases": [
+    {
+      "id": "base",
+      "texture": "a",
+      "uv_scale": [
+        1,
+        1
+      ],
+      "uv_offset": [
+        0,
+        0
+      ],
+      "gain": 1,
+      "lod": 0
+    },
+    {
+      "id": "quarter",
+      "texture": "a",
+      "uv_scale": [
+        2,
+        2
+      ],
+      "uv_offset": [
+        -0.25,
+        0.25
+      ],
+      "gain": 0.5,
+      "lod": 0.25
+    },
+    {
+      "id": "custom_a",
+      "texture": "a",
+      "uv_scale": [
+        1.5,
+        0.5
+      ],
+      "uv_offset": [
+        -0.125,
+        0.25
+      ],
+      "gain": 0.75,
+      "lod": 1.0625
+    },
+    {
+      "id": "custom_b",
+      "texture": "b",
+      "uv_scale": [
+        2,
+        -1
+      ],
+      "uv_offset": [
+        -0.25,
+        1.25
+      ],
+      "gain": 0.75,
+      "lod": 1.5
+    }
+  ]
+}

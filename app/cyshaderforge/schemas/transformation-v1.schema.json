@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cyshaderforge.local/schemas/transformation-v1.schema.json",
+  "title": "Reusable transformation recipe v1",
+  "type": "object",
+  "required": ["key", "title", "strategy", "recipe"],
+  "additionalProperties": false,
+  "properties": {
+    "key": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_.-]{0,127}$"},
+    "title": {"type": "string", "minLength": 1, "maxLength": 256},
+    "strategy": {"enum": ["memory_access", "data_reuse", "shared_memory", "work_partition", "thread_groups", "loop_unroll", "redundant_math", "manual"]},
+    "recipe": {"type": "string", "minLength": 1, "maxLength": 16000},
+    "preconditions": {"type": "array", "maxItems": 64, "items": {"type": "string", "maxLength": 2000}},
+    "scope": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "mode": {"enum": ["standalone", "unreal_host"]},
+        "backend": {"type": "string", "maxLength": 128},
+        "stage": {"type": "string", "maxLength": 128},
+        "family": {"type": "string", "maxLength": 128},
+        "engine_version": {"type": "string", "maxLength": 256}
+      }
+    }
+  }
+}

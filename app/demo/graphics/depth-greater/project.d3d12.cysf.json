@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 2,
+  "name": "Raster state depth-greater",
+  "backend": "d3d12",
+  "source": {
+    "file": "pixel.hlsl",
+    "entry": "main",
+    "profile": "ps_6_0",
+    "options": [
+      "-O3"
+    ],
+    "dependencies": [
+      "common.hlsli"
+    ]
+  },
+  "resources": [],
+  "pipeline": {
+    "type": "graphics",
+    "stages": {
+      "vertex": {
+        "file": "vertex.hlsl",
+        "entry": "main",
+        "profile": "vs_6_0",
+        "options": [
+          "-O3"
+        ],
+        "dependencies": [
+          "common.hlsli"
+        ]
+      }
+    },
+    "target": {
+      "name": "Frame",
+      "format": "rgba32_float",
+      "extent": [
+        16,
+        8
+      ]
+    },
+    "draw": {
+      "vertex_count": 6,
+      "instance_count": 1,
+      "topology": "triangle_list"
+    },
+    "attributes": [],
+    "depth_stencil": {
+      "format": "d32_float",
+      "depth_output": "Depth",
+      "clear_depth": 0,
+      "depth_compare": "greater"
+    }
+  },
+  "tests": [
+    {
+      "id": "frame",
+      "count": 128,
+      "constants": [],
+      "buffers": {},
+      "expected": {
+        "Frame": "Frame.expected.bin",
+        "Depth": "Depth.expected.bin"
+      }
+    }
+  ],
+  "comparison": {
+    "absolute": 0,
+    "relative": 0,
+    "nonfinite": "reject"
+  },
+  "constraints": {
+    "allow_precision_change": false,
+    "allow_approximation": false,
+    "allow_thread_group_change": true
+  },
+  "benchmark": {
+    "cases": [
+      "frame"
+    ],
+    "warmup": 2,
+    "repetitions": 7,
+    "rounds": 2,
+    "max_cv": 0.2,
+    "min_gain": 0.03
+  }
+}

@@ -1,0 +1,13 @@
+#include "/Engine/Public/Platform.ush"
+
+float4 MainVS(uint VertexId : SV_VertexID) : SV_Position
+{
+    float2 UV = float2((VertexId << 1) & 2, VertexId & 2);
+    return float4((UV * float2(2, -2) + float2(-1, 1)) * 1.0f, 0, 1);
+}
+
+float4 MainPS(float4 Position : SV_Position) : SV_Target0
+{
+    return float4(((uint)Position.x % 8 + 1) * 0.0625f,
+                  ((uint)Position.y % 8 + 1) * 0.0625f, 0.75f, 1.0f);
+}

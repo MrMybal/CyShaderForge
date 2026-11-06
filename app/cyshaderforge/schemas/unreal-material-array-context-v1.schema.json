@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Controlled Texture2DArray Material context v1",
+  "type": "object",
+  "required": [
+    "asset_path",
+    "asset_file",
+    "asset_sha256",
+    "shader_output_hash",
+    "input_suite",
+    "dependencies"
+  ],
+  "properties": {
+    "asset_path": {
+      "const": "/Game/CysfDemo/M_ArrayTextured"
+    },
+    "asset_file": {
+      "type": "string",
+      "minLength": 1
+    },
+    "asset_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "shader_output_hash": {
+      "type": "string",
+      "pattern": "^(?:[a-fA-F0-9]{16}|[a-fA-F0-9]{40})$"
+    },
+    "input_suite": {
+      "type": "object"
+    },
+    "dependencies": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "kind",
+          "asset_path",
+          "asset_file",
+          "asset_sha256",
+          "texels_file",
+          "texels_sha256",
+          "width",
+          "height",
+          "format",
+          "filter",
+          "address",
+          "mips",
+          "srgb",
+          "layers",
+          "layer_layout"
+        ],
+        "properties": {
+          "key": {
+            "enum": [
+              "a",
+              "b"
+            ]
+          },
+          "kind": {
+            "const": "texture2darray"
+          },
+          "asset_path": {
+            "type": "string"
+          },
+          "asset_file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "asset_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "texels_file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "texels_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16
+          },
+          "format": {
+            "const": "rgba16f_le"
+          },
+          "filter": {
+            "const": "nearest"
+          },
+          "address": {
+            "enum": [
+              "wrap",
+              "clamp"
+            ]
+          },
+          "mips": {
+            "const": 1
+          },
+          "srgb": {
+            "const": false
+          },
+          "layers": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 3
+          },
+          "layer_layout": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 3,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "layer",
+                "offset"
+              ],
+              "properties": {
+                "layer": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2
+                },
+                "offset": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 256
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

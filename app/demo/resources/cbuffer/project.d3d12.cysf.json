@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 2,
+  "name": "cbuffer",
+  "backend": "d3d12",
+  "source": {
+    "file": "shader.hlsl",
+    "entry": "main",
+    "profile": "cs_6_0",
+    "options": [
+      "-O3"
+    ]
+  },
+  "resources": [
+    {
+      "name": "Output",
+      "type": "structured_buffer",
+      "kind": "uav",
+      "register": 0,
+      "dtype": "uint32"
+    },
+    {
+      "name": "Parameters",
+      "kind": "cbv",
+      "register": 2,
+      "space": 1,
+      "type": "constant_buffer",
+      "byte_size": 16
+    }
+  ],
+  "tests": [
+    {
+      "id": "fixture",
+      "count": 65,
+      "constants": [],
+      "buffers": {
+        "Output": {
+          "generator": "fill",
+          "value": 0
+        },
+        "Parameters": {
+          "values": [
+            65,
+            3,
+            7,
+            0
+          ]
+        }
+      },
+      "expected": {
+        "Output": "Output.expected.bin"
+      }
+    }
+  ],
+  "comparison": {
+    "absolute": 0,
+    "relative": 0,
+    "nonfinite": "reject"
+  },
+  "constraints": {
+    "allow_precision_change": false,
+    "allow_approximation": false,
+    "allow_thread_group_change": true
+  },
+  "benchmark": {
+    "cases": [
+      "fixture"
+    ],
+    "warmup": 2,
+    "repetitions": 7,
+    "rounds": 2,
+    "max_cv": 0.2,
+    "min_gain": 0.03
+  }
+}

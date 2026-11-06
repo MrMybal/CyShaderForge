@@ -1,0 +1,266 @@
+{
+  "schemaVersion": 1,
+  "name": "32-tap integer stencil",
+  "backend": "d3d12",
+  "source": {
+    "file": "shaders/original.hlsl",
+    "dependencies": [
+      "shaders/common.hlsli"
+    ],
+    "entry": "main",
+    "profile": "cs_6_0",
+    "options": [
+      "-O3",
+      "-Ges"
+    ]
+  },
+  "resources": [
+    {
+      "name": "Input",
+      "kind": "srv",
+      "register": 0,
+      "dtype": "uint32"
+    },
+    {
+      "name": "Output",
+      "kind": "uav",
+      "register": 0,
+      "dtype": "uint32"
+    }
+  ],
+  "tests": [
+    {
+      "id": "one",
+      "count": 1,
+      "constants": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "buffers": {
+        "Input": {
+          "file": "inputs/one.bin"
+        },
+        "Output": {
+          "generator": "fill",
+          "value": 3735928559
+        }
+      },
+      "expected": {
+        "Output": "inputs/one.expected.bin"
+      }
+    },
+    {
+      "id": "below_group",
+      "count": 63,
+      "constants": [
+        63,
+        0,
+        0,
+        0
+      ],
+      "buffers": {
+        "Input": {
+          "file": "inputs/below_group.bin"
+        },
+        "Output": {
+          "generator": "fill",
+          "value": 3735928559
+        }
+      },
+      "expected": {
+        "Output": "inputs/below_group.expected.bin"
+      }
+    },
+    {
+      "id": "one_group",
+      "count": 64,
+      "constants": [
+        64,
+        0,
+        0,
+        0
+      ],
+      "buffers": {
+        "Input": {
+          "file": "inputs/one_group.bin"
+        },
+        "Output": {
+          "generator": "fill",
+          "value": 3735928559
+        }
+      },
+      "expected": {
+        "Output": "inputs/one_group.expected.bin"
+      }
+    },
+    {
+      "id": "partial_group",
+      "count": 65,
+      "constants": [
+        65,
+        0,
+        0,
+        0
+      ],
+      "buffers": {
+        "Input": {
+          "file": "inputs/partial_group.bin"
+        },
+        "Output": {
+          "generator": "fill",
+          "value": 3735928559
+        }
+      },
+      "expected": {
+        "Output": "inputs/partial_group.expected.bin"
+      }
+    },
+    {
+      "id": "zeros",
+      "count": 257,
+      "constants": [
+        257,
+        0,
+        0,
+        0
+      ],
+      "buffers": {
+        "Input": {
+          "file": "inputs/zeros.bin"
+        },
+        "Output": {
+          "generator": "fill",
+          "value": 3735928559
+        }
+      },
+      "expected": {
+        "Output": "inputs/zeros.expected.bin"
+      }
+    },
+    {
+      "id": "overflow",
+      "count": 129,
+      "constants": [
+        129,
+        0,
+        0,
+        0
+      ],
+      "buffers": {
+        "Input": {
+          "file": "inputs/overflow.bin"
+        },
+        "Output": {
+          "generator": "fill",
+          "value": 3735928559
+        }
+      },
+      "expected": {
+        "Output": "inputs/overflow.expected.bin"
+      }
+    },
+    {
+      "id": "prime",
+      "count": 1021,
+      "constants": [
+        1021,
+        0,
+        0,
+        0
+      ],
+      "buffers": {
+        "Input": {
+          "file": "inputs/prime.bin"
+        },
+        "Output": {
+          "generator": "fill",
+          "value": 3735928559
+        }
+      },
+      "expected": {
+        "Output": "inputs/prime.expected.bin"
+      }
+    },
+    {
+      "id": "medium",
+      "count": 65536,
+      "constants": [
+        65536,
+        0,
+        0,
+        0
+      ],
+      "buffers": {
+        "Input": {
+          "file": "inputs/medium.bin"
+        },
+        "Output": {
+          "generator": "fill",
+          "value": 3735928559
+        }
+      },
+      "expected": {
+        "Output": "inputs/medium.expected.bin"
+      }
+    },
+    {
+      "id": "large",
+      "count": 262144,
+      "constants": [
+        262144,
+        0,
+        0,
+        0
+      ],
+      "buffers": {
+        "Input": {
+          "file": "inputs/large.bin"
+        },
+        "Output": {
+          "generator": "fill",
+          "value": 3735928559
+        }
+      },
+      "expected": {
+        "Output": "inputs/large.expected.bin"
+      }
+    }
+  ],
+  "comparison": {
+    "absolute": 0,
+    "relative": 0,
+    "nonfinite": "reject"
+  },
+  "constraints": {
+    "allow_precision_change": false,
+    "allow_approximation": false,
+    "allow_thread_group_change": true,
+    "instructions": "Exact modulo-2^32 sum of 32 successive circular input elements. Preserve bindings and the bounds guard; no races or out-of-bounds access."
+  },
+  "benchmark": {
+    "cases": [
+      "medium",
+      "large"
+    ],
+    "warmup": 10,
+    "repetitions": 31,
+    "rounds": 4,
+    "max_cv": 0.1,
+    "min_gain": 0.03
+  },
+  "adjustable": {
+    "threads_per_group": [
+      32,
+      64,
+      128,
+      256
+    ]
+  },
+  "integration": {
+    "producer": "standalone-demo",
+    "revision": "1",
+    "sourceMapping": []
+  }
+}

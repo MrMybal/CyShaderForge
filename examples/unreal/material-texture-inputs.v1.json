@@ -1,0 +1,9 @@
+{
+  "schemaVersion":1,
+  "oracle":"point_texture_emissive_v1",
+  "cases":[
+    {"id":"base","texture":"a","uv_scale":[1,1],"uv_offset":[0,0],"gain":1},
+    {"id":"wrap","texture":"a","uv_scale":[2,2],"uv_offset":[-0.25,0.25],"gain":0.5},
+    {"id":"custom_b","texture":"b","uv_scale":[1.5,0.5],"uv_offset":[-0.125,0.25],"gain":0.75}
+  ]
+}

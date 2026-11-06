@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Controlled Texture2DArray Material inputs v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "oracle",
+    "cases"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "oracle": {
+      "const": "point_array_emissive_v1"
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "texture",
+          "uv_scale",
+          "uv_offset",
+          "gain",
+          "layer"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+          },
+          "texture": {
+            "enum": [
+              "a",
+              "b"
+            ]
+          },
+          "uv_scale": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "number",
+              "minimum": -4,
+              "maximum": 4,
+              "multipleOf": 0.0625
+            }
+          },
+          "uv_offset": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "number",
+              "minimum": -4,
+              "maximum": 4,
+              "multipleOf": 0.0625
+            }
+          },
+          "gain": {
+            "type": "number",
+            "minimum": -4,
+            "maximum": 4,
+            "multipleOf": 0.0625
+          },
+          "layer": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2
+          }
+        }
+      }
+    }
+  }
+}

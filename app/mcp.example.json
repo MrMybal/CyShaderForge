@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "cyshaderforge": {
+      "command": "C:/Projects/CyShaderForge/runtime/python/Scripts/python.exe",
+      "args": ["C:/Projects/CyShaderForge/app/tool.py", "--data-dir", "C:/Projects/CyShaderForge/data/mcp", "mcp"]
+    }
+  }
+}

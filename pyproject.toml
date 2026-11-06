@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cyshaderforge"
+version = "0.19.0"
+description = "Measured HLSL compute and raster shader experiments on real D3D12 and Vulkan hardware"
+requires-python = ">=3.11"
+dependencies = ["cytools-core==0.10.1", "jsonschema>=4.23,<5"]
+
+[project.scripts]
+cysf = "cyshaderforge.cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "app"}
+
+[tool.setuptools.packages.find]
+where = ["app"]
+include = ["cyshaderforge*"]
+
+[tool.setuptools.package-data]
+cyshaderforge = ["schemas/*.json", "CyTool.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["app/tests"]
+markers = ["gpu: real D3D12/Vulkan hardware tests", "vulkan: Vulkan backend and SPIR-V tests", "unreal: real installed Unreal editor integration"]
+

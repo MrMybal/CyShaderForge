@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 2,
+  "name": "Mesh replay mesh-grid",
+  "backend": "vulkan",
+  "source": {
+    "file": "mesh.hlsl",
+    "entry": "main",
+    "profile": "ms_6_5",
+    "options": [
+      "-O3"
+    ],
+    "dependencies": [
+      "common.hlsli"
+    ]
+  },
+  "resources": [],
+  "pipeline": {
+    "type": "graphics",
+    "stages": {
+      "pixel": {
+        "file": "pixel.hlsl",
+        "entry": "main",
+        "profile": "ps_6_5",
+        "options": [
+          "-O3"
+        ],
+        "dependencies": [
+          "common.hlsli"
+        ]
+      }
+    },
+    "target": {
+      "name": "Frame",
+      "format": "rgba32_float",
+      "extent": [
+        16,
+        8
+      ]
+    },
+    "draw": {
+      "mesh_groups": [
+        2,
+        2,
+        2
+      ]
+    }
+  },
+  "comparison": {
+    "absolute": 0,
+    "relative": 0,
+    "nonfinite": "reject"
+  },
+  "constraints": {
+    "allow_precision_change": false,
+    "allow_approximation": false,
+    "allow_thread_group_change": true
+  },
+  "tests": [
+    {
+      "id": "normal",
+      "count": 128,
+      "constants": [
+        1048576000,
+        1056964608,
+        1061158912,
+        1065353216,
+        0,
+        0,
+        0,
+        0
+      ],
+      "buffers": {},
+      "expected": {
+        "Frame": "normal.Frame.expected.bin"
+      }
+    },
+    {
+      "id": "other-color",
+      "count": 128,
+      "constants": [
+        1056964608,
+        1048576000,
+        1040187392,
+        1056964608,
+        0,
+        0,
+        0,
+        0
+      ],
+      "buffers": {},
+      "expected": {
+        "Frame": "other-color.Frame.expected.bin"
+      }
+    }
+  ],
+  "benchmark": {
+    "cases": [
+      "normal"
+    ],
+    "warmup": 2,
+    "repetitions": 7,
+    "rounds": 2,
+    "max_cv": 0.2,
+    "min_gain": 0.03
+  }
+}

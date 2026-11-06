@@ -1,0 +1,16 @@
+#include "/Engine/Private/Common.ush"
+#include "/Engine/Generated/Material.ush"
+float2 CysfInvExtent;
+float4 CysfUVTransform;
+float4 CysfSampleGrid;
+float4 MainPS(float4 Position : SV_Position) : SV_Target0
+{
+    FMaterialPixelParameters Parameters=MakeInitializedMaterialPixelParameters();
+#if NUM_MATERIAL_TEXCOORDS > 0
+    float2 UV=Position.xy*CysfInvExtent*CysfUVTransform.xy+CysfUVTransform.zw;
+    Parameters.TexCoords[0]=floor(UV*CysfSampleGrid.xy+0.5f)*CysfSampleGrid.zw;
+#endif
+    FPixelMaterialInputs Inputs=(FPixelMaterialInputs)0;
+    CalcMaterialParameters(Parameters,Inputs,Position,true);
+    return float4(GetMaterialEmissive(Inputs),1.0f);
+}

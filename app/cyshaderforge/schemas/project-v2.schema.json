@@ -1,0 +1,2829 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cyshaderforge.local/schemas/project-v2.json",
+  "title": "CyShaderForge portable resource project v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "name",
+    "backend",
+    "source",
+    "resources",
+    "tests",
+    "comparison",
+    "constraints",
+    "benchmark"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 2
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "backend": {
+      "enum": [
+        "d3d12",
+        "vulkan"
+      ]
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "entry",
+        "profile",
+        "options"
+      ],
+      "properties": {
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "entry": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+        },
+        "profile": {
+          "type": "string",
+          "pattern": "^(cs|vs|ps|gs|hs|ds|ms|as|lib)_6_[0-8]$"
+        },
+        "options": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "enum": [
+              "-O0",
+              "-O1",
+              "-O2",
+              "-O3",
+              "-Ges",
+              "-Gis",
+              "-Gfa",
+              "-Gfp",
+              "-WX",
+              "-Zpr",
+              "-Zpc",
+              "-enable-16bit-types"
+            ]
+          }
+        },
+        "definitions": {
+          "type": "object",
+          "maxProperties": 64,
+          "propertyNames": {
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9_+(). -]*$"
+          }
+        },
+        "dependencies": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 128,
+          "items": {
+            "type": "string"
+          }
+        },
+        "stage": {
+          "enum": [
+            "raygeneration",
+            "miss",
+            "closesthit",
+            "anyhit",
+            "intersection",
+            "callable"
+          ]
+        }
+      }
+    },
+    "resources": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "kind",
+          "register",
+          "type"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          },
+          "kind": {
+            "enum": [
+              "srv",
+              "uav",
+              "cbv",
+              "sampler",
+              "vertex",
+              "index"
+            ]
+          },
+          "register": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 31
+          },
+          "space": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 7
+          },
+          "type": {
+            "enum": [
+              "structured_buffer",
+              "byte_address_buffer",
+              "typed_buffer",
+              "constant_buffer",
+              "texture",
+              "sampler",
+              "vertex_buffer",
+              "index_buffer",
+              "acceleration_structure"
+            ]
+          },
+          "dtype": {
+            "enum": [
+              "uint8",
+              "int8",
+              "uint16",
+              "int16",
+              "uint32",
+              "int32",
+              "uint64",
+              "int64",
+              "float16",
+              "float32",
+              "float64",
+              "struct"
+            ]
+          },
+          "components": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16777216
+          },
+          "stride": {
+            "type": "integer",
+            "minimum": 4,
+            "maximum": 2048
+          },
+          "fields": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 128,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "dtype",
+                "offset"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                },
+                "dtype": {
+                  "enum": [
+                    "uint8",
+                    "int8",
+                    "uint16",
+                    "int16",
+                    "uint32",
+                    "int32",
+                    "uint64",
+                    "int64",
+                    "float16",
+                    "float32",
+                    "float64"
+                  ]
+                },
+                "components": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 4
+                },
+                "offset": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2047
+                }
+              }
+            }
+          },
+          "byte_size": {
+            "type": "integer",
+            "minimum": 16,
+            "maximum": 65536
+          },
+          "format": {
+            "enum": [
+              "r32_float",
+              "r32_uint",
+              "r32_sint",
+              "r16_float",
+              "r16_uint",
+              "r16_sint",
+              "r8_uint",
+              "r8_sint",
+              "r8_unorm",
+              "r8_snorm",
+              "rg32_float",
+              "rg32_uint",
+              "rg32_sint",
+              "rg16_float",
+              "rg16_uint",
+              "rg16_sint",
+              "rg8_uint",
+              "rg8_sint",
+              "rg8_unorm",
+              "rg8_snorm",
+              "rgba32_float",
+              "rgba32_uint",
+              "rgba32_sint",
+              "rgba16_float",
+              "rgba16_uint",
+              "rgba16_sint",
+              "rgba8_uint",
+              "rgba8_sint",
+              "rgba8_unorm",
+              "rgba8_snorm"
+            ]
+          },
+          "dimension": {
+            "enum": [
+              "1d",
+              "2d",
+              "3d",
+              "cube"
+            ]
+          },
+          "extent": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 16384
+            }
+          },
+          "layers": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2048
+          },
+          "mip_levels": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 15
+          },
+          "filter": {
+            "enum": [
+              "point",
+              "linear"
+            ]
+          },
+          "address": {
+            "enum": [
+              "clamp",
+              "repeat",
+              "mirror"
+            ]
+          },
+          "min_lod": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 16
+          },
+          "max_lod": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 16
+          },
+          "descriptor_array": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "size",
+              "index"
+            ],
+            "properties": {
+              "size": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 32
+              },
+              "index": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 31
+              }
+            }
+          },
+          "instances": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1024,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "transform"
+              ],
+              "properties": {
+                "transform": {
+                  "type": "array",
+                  "minItems": 12,
+                  "maxItems": 12,
+                  "items": {
+                    "type": "number",
+                    "minimum": -1000000.0,
+                    "maximum": 1000000.0
+                  }
+                },
+                "id": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 16777215
+                },
+                "mask": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 255
+                },
+                "sbt_offset": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 16777215
+                }
+              }
+            }
+          },
+          "indices": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+          },
+          "geometry": {
+            "enum": [
+              "triangles",
+              "aabbs"
+            ]
+          },
+          "opaque": {
+            "type": "boolean"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "texture"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "format",
+                "dimension",
+                "extent"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "constant_buffer"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "byte_size"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "dtype": {
+                  "const": "struct"
+                }
+              },
+              "required": [
+                "dtype"
+              ]
+            },
+            "then": {
+              "required": [
+                "stride",
+                "fields"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "structured_buffer"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "dtype"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "acceleration_structure"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "dtype",
+                "components",
+                "count",
+                "instances"
+              ],
+              "properties": {
+                "count": {
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 3145728
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "tests": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 128,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "count",
+          "buffers",
+          "constants"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16777216
+          },
+          "constants": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            }
+          },
+          "groups": {
+            "$ref": "#/$defs/dimensions"
+          },
+          "elements": {
+            "$ref": "#/$defs/dimensions"
+          },
+          "buffers": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/$defs/fixture"
+            }
+          },
+          "expected": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "comparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "absolute",
+        "relative",
+        "nonfinite"
+      ],
+      "properties": {
+        "absolute": {
+          "type": "number",
+          "minimum": 0
+        },
+        "relative": {
+          "type": "number",
+          "minimum": 0
+        },
+        "nonfinite": {
+          "enum": [
+            "reject",
+            "same"
+          ]
+        }
+      }
+    },
+    "constraints": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "allow_precision_change",
+        "allow_approximation",
+        "allow_thread_group_change"
+      ],
+      "properties": {
+        "allow_precision_change": {
+          "type": "boolean"
+        },
+        "allow_approximation": {
+          "type": "boolean"
+        },
+        "allow_thread_group_change": {
+          "type": "boolean"
+        },
+        "forbidden_tokens": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required_tokens": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "instructions": {
+          "type": "string",
+          "maxLength": 16000
+        }
+      }
+    },
+    "benchmark": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cases",
+        "warmup",
+        "repetitions",
+        "rounds",
+        "max_cv",
+        "min_gain"
+      ],
+      "properties": {
+        "cases": {
+          "type": "array",
+          "minItems": 0,
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "warmup": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "repetitions": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 10000
+        },
+        "rounds": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 20
+        },
+        "max_cv": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "min_gain": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.9
+        }
+      }
+    },
+    "adjustable": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "integration": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "purpose": {
+      "enum": [
+        "experiment",
+        "compile"
+      ]
+    },
+    "pipeline": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "stages",
+            "draw"
+          ],
+          "oneOf": [
+            {
+              "required": [
+                "target"
+              ],
+              "not": {
+                "required": [
+                  "targets"
+                ]
+              }
+            },
+            {
+              "required": [
+                "targets"
+              ],
+              "not": {
+                "required": [
+                  "target"
+                ]
+              }
+            }
+          ],
+          "properties": {
+            "type": {
+              "const": "graphics"
+            },
+            "stages": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "vertex": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "file",
+                    "entry",
+                    "profile",
+                    "options"
+                  ],
+                  "properties": {
+                    "file": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "entry": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                    },
+                    "profile": {
+                      "type": "string",
+                      "pattern": "^(cs|vs|ps|gs|hs|ds|ms|as|lib)_6_[0-8]$"
+                    },
+                    "options": {
+                      "type": "array",
+                      "maxItems": 16,
+                      "items": {
+                        "enum": [
+                          "-O0",
+                          "-O1",
+                          "-O2",
+                          "-O3",
+                          "-Ges",
+                          "-Gis",
+                          "-Gfa",
+                          "-Gfp",
+                          "-WX",
+                          "-Zpr",
+                          "-Zpc",
+                          "-enable-16bit-types"
+                        ]
+                      }
+                    },
+                    "definitions": {
+                      "type": "object",
+                      "maxProperties": 64,
+                      "propertyNames": {
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                      },
+                      "additionalProperties": {
+                        "type": "string",
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9_+(). -]*$"
+                      }
+                    },
+                    "dependencies": {
+                      "type": "array",
+                      "uniqueItems": true,
+                      "maxItems": 128,
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "stage": {
+                      "enum": [
+                        "raygeneration",
+                        "miss",
+                        "closesthit",
+                        "anyhit",
+                        "intersection",
+                        "callable"
+                      ]
+                    }
+                  }
+                },
+                "pixel": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "file",
+                    "entry",
+                    "profile",
+                    "options"
+                  ],
+                  "properties": {
+                    "file": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "entry": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                    },
+                    "profile": {
+                      "type": "string",
+                      "pattern": "^(cs|vs|ps|gs|hs|ds|ms|as|lib)_6_[0-8]$"
+                    },
+                    "options": {
+                      "type": "array",
+                      "maxItems": 16,
+                      "items": {
+                        "enum": [
+                          "-O0",
+                          "-O1",
+                          "-O2",
+                          "-O3",
+                          "-Ges",
+                          "-Gis",
+                          "-Gfa",
+                          "-Gfp",
+                          "-WX",
+                          "-Zpr",
+                          "-Zpc",
+                          "-enable-16bit-types"
+                        ]
+                      }
+                    },
+                    "definitions": {
+                      "type": "object",
+                      "maxProperties": 64,
+                      "propertyNames": {
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                      },
+                      "additionalProperties": {
+                        "type": "string",
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9_+(). -]*$"
+                      }
+                    },
+                    "dependencies": {
+                      "type": "array",
+                      "uniqueItems": true,
+                      "maxItems": 128,
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "stage": {
+                      "enum": [
+                        "raygeneration",
+                        "miss",
+                        "closesthit",
+                        "anyhit",
+                        "intersection",
+                        "callable"
+                      ]
+                    }
+                  }
+                },
+                "geometry": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "file",
+                    "entry",
+                    "profile",
+                    "options"
+                  ],
+                  "properties": {
+                    "file": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "entry": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                    },
+                    "profile": {
+                      "type": "string",
+                      "pattern": "^(cs|vs|ps|gs|hs|ds|ms|as|lib)_6_[0-8]$"
+                    },
+                    "options": {
+                      "type": "array",
+                      "maxItems": 16,
+                      "items": {
+                        "enum": [
+                          "-O0",
+                          "-O1",
+                          "-O2",
+                          "-O3",
+                          "-Ges",
+                          "-Gis",
+                          "-Gfa",
+                          "-Gfp",
+                          "-WX",
+                          "-Zpr",
+                          "-Zpc",
+                          "-enable-16bit-types"
+                        ]
+                      }
+                    },
+                    "definitions": {
+                      "type": "object",
+                      "maxProperties": 64,
+                      "propertyNames": {
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                      },
+                      "additionalProperties": {
+                        "type": "string",
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9_+(). -]*$"
+                      }
+                    },
+                    "dependencies": {
+                      "type": "array",
+                      "uniqueItems": true,
+                      "maxItems": 128,
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "stage": {
+                      "enum": [
+                        "raygeneration",
+                        "miss",
+                        "closesthit",
+                        "anyhit",
+                        "intersection",
+                        "callable"
+                      ]
+                    }
+                  }
+                },
+                "hull": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "file",
+                    "entry",
+                    "profile",
+                    "options"
+                  ],
+                  "properties": {
+                    "file": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "entry": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                    },
+                    "profile": {
+                      "type": "string",
+                      "pattern": "^(cs|vs|ps|gs|hs|ds|ms|as|lib)_6_[0-8]$"
+                    },
+                    "options": {
+                      "type": "array",
+                      "maxItems": 16,
+                      "items": {
+                        "enum": [
+                          "-O0",
+                          "-O1",
+                          "-O2",
+                          "-O3",
+                          "-Ges",
+                          "-Gis",
+                          "-Gfa",
+                          "-Gfp",
+                          "-WX",
+                          "-Zpr",
+                          "-Zpc",
+                          "-enable-16bit-types"
+                        ]
+                      }
+                    },
+                    "definitions": {
+                      "type": "object",
+                      "maxProperties": 64,
+                      "propertyNames": {
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                      },
+                      "additionalProperties": {
+                        "type": "string",
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9_+(). -]*$"
+                      }
+                    },
+                    "dependencies": {
+                      "type": "array",
+                      "uniqueItems": true,
+                      "maxItems": 128,
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "stage": {
+                      "enum": [
+                        "raygeneration",
+                        "miss",
+                        "closesthit",
+                        "anyhit",
+                        "intersection",
+                        "callable"
+                      ]
+                    }
+                  }
+                },
+                "domain": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "file",
+                    "entry",
+                    "profile",
+                    "options"
+                  ],
+                  "properties": {
+                    "file": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "entry": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                    },
+                    "profile": {
+                      "type": "string",
+                      "pattern": "^(cs|vs|ps|gs|hs|ds|ms|as|lib)_6_[0-8]$"
+                    },
+                    "options": {
+                      "type": "array",
+                      "maxItems": 16,
+                      "items": {
+                        "enum": [
+                          "-O0",
+                          "-O1",
+                          "-O2",
+                          "-O3",
+                          "-Ges",
+                          "-Gis",
+                          "-Gfa",
+                          "-Gfp",
+                          "-WX",
+                          "-Zpr",
+                          "-Zpc",
+                          "-enable-16bit-types"
+                        ]
+                      }
+                    },
+                    "definitions": {
+                      "type": "object",
+                      "maxProperties": 64,
+                      "propertyNames": {
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                      },
+                      "additionalProperties": {
+                        "type": "string",
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9_+(). -]*$"
+                      }
+                    },
+                    "dependencies": {
+                      "type": "array",
+                      "uniqueItems": true,
+                      "maxItems": 128,
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "stage": {
+                      "enum": [
+                        "raygeneration",
+                        "miss",
+                        "closesthit",
+                        "anyhit",
+                        "intersection",
+                        "callable"
+                      ]
+                    }
+                  }
+                },
+                "mesh": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "file",
+                    "entry",
+                    "profile",
+                    "options"
+                  ],
+                  "properties": {
+                    "file": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "entry": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                    },
+                    "profile": {
+                      "type": "string",
+                      "pattern": "^(cs|vs|ps|gs|hs|ds|ms|as|lib)_6_[0-8]$"
+                    },
+                    "options": {
+                      "type": "array",
+                      "maxItems": 16,
+                      "items": {
+                        "enum": [
+                          "-O0",
+                          "-O1",
+                          "-O2",
+                          "-O3",
+                          "-Ges",
+                          "-Gis",
+                          "-Gfa",
+                          "-Gfp",
+                          "-WX",
+                          "-Zpr",
+                          "-Zpc",
+                          "-enable-16bit-types"
+                        ]
+                      }
+                    },
+                    "definitions": {
+                      "type": "object",
+                      "maxProperties": 64,
+                      "propertyNames": {
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                      },
+                      "additionalProperties": {
+                        "type": "string",
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9_+(). -]*$"
+                      }
+                    },
+                    "dependencies": {
+                      "type": "array",
+                      "uniqueItems": true,
+                      "maxItems": 128,
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "stage": {
+                      "enum": [
+                        "raygeneration",
+                        "miss",
+                        "closesthit",
+                        "anyhit",
+                        "intersection",
+                        "callable"
+                      ]
+                    }
+                  }
+                },
+                "amplification": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "file",
+                    "entry",
+                    "profile",
+                    "options"
+                  ],
+                  "properties": {
+                    "file": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "entry": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                    },
+                    "profile": {
+                      "type": "string",
+                      "pattern": "^(cs|vs|ps|gs|hs|ds|ms|as|lib)_6_[0-8]$"
+                    },
+                    "options": {
+                      "type": "array",
+                      "maxItems": 16,
+                      "items": {
+                        "enum": [
+                          "-O0",
+                          "-O1",
+                          "-O2",
+                          "-O3",
+                          "-Ges",
+                          "-Gis",
+                          "-Gfa",
+                          "-Gfp",
+                          "-WX",
+                          "-Zpr",
+                          "-Zpc",
+                          "-enable-16bit-types"
+                        ]
+                      }
+                    },
+                    "definitions": {
+                      "type": "object",
+                      "maxProperties": 64,
+                      "propertyNames": {
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                      },
+                      "additionalProperties": {
+                        "type": "string",
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9_+(). -]*$"
+                      }
+                    },
+                    "dependencies": {
+                      "type": "array",
+                      "uniqueItems": true,
+                      "maxItems": 128,
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "stage": {
+                      "enum": [
+                        "raygeneration",
+                        "miss",
+                        "closesthit",
+                        "anyhit",
+                        "intersection",
+                        "callable"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "target": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "format",
+                "extent"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                },
+                "format": {
+                  "enum": [
+                    "r32_float",
+                    "r32_uint",
+                    "r32_sint",
+                    "r16_float",
+                    "r16_uint",
+                    "r16_sint",
+                    "r8_uint",
+                    "r8_sint",
+                    "r8_unorm",
+                    "r8_snorm",
+                    "rg32_float",
+                    "rg32_uint",
+                    "rg32_sint",
+                    "rg16_float",
+                    "rg16_uint",
+                    "rg16_sint",
+                    "rg8_uint",
+                    "rg8_sint",
+                    "rg8_unorm",
+                    "rg8_snorm",
+                    "rgba32_float",
+                    "rgba32_uint",
+                    "rgba32_sint",
+                    "rgba16_float",
+                    "rgba16_uint",
+                    "rgba16_sint",
+                    "rgba8_uint",
+                    "rgba8_sint",
+                    "rgba8_unorm",
+                    "rgba8_snorm"
+                  ]
+                },
+                "extent": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 16384
+                  }
+                },
+                "clear": {
+                  "type": "array",
+                  "minItems": 4,
+                  "maxItems": 4,
+                  "items": {
+                    "type": "number"
+                  }
+                },
+                "blend": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "enable": {
+                      "type": "boolean"
+                    },
+                    "src_color": {
+                      "enum": [
+                        "zero",
+                        "one",
+                        "src_color",
+                        "one_minus_src_color",
+                        "dst_color",
+                        "one_minus_dst_color",
+                        "src_alpha",
+                        "one_minus_src_alpha",
+                        "dst_alpha",
+                        "one_minus_dst_alpha",
+                        "constant",
+                        "one_minus_constant",
+                        "src_alpha_saturate"
+                      ]
+                    },
+                    "dst_color": {
+                      "enum": [
+                        "zero",
+                        "one",
+                        "src_color",
+                        "one_minus_src_color",
+                        "dst_color",
+                        "one_minus_dst_color",
+                        "src_alpha",
+                        "one_minus_src_alpha",
+                        "dst_alpha",
+                        "one_minus_dst_alpha",
+                        "constant",
+                        "one_minus_constant",
+                        "src_alpha_saturate"
+                      ]
+                    },
+                    "color_op": {
+                      "enum": [
+                        "add",
+                        "subtract",
+                        "reverse_subtract",
+                        "min",
+                        "max"
+                      ]
+                    },
+                    "src_alpha": {
+                      "enum": [
+                        "zero",
+                        "one",
+                        "src_alpha",
+                        "one_minus_src_alpha",
+                        "dst_alpha",
+                        "one_minus_dst_alpha",
+                        "constant",
+                        "one_minus_constant"
+                      ]
+                    },
+                    "dst_alpha": {
+                      "enum": [
+                        "zero",
+                        "one",
+                        "src_alpha",
+                        "one_minus_src_alpha",
+                        "dst_alpha",
+                        "one_minus_dst_alpha",
+                        "constant",
+                        "one_minus_constant"
+                      ]
+                    },
+                    "alpha_op": {
+                      "enum": [
+                        "add",
+                        "subtract",
+                        "reverse_subtract",
+                        "min",
+                        "max"
+                      ]
+                    },
+                    "write_mask": {
+                      "type": "string",
+                      "pattern": "^[rgba]{0,4}$"
+                    }
+                  }
+                }
+              }
+            },
+            "targets": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 8,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "format",
+                  "extent"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                  },
+                  "format": {
+                    "enum": [
+                      "r32_float",
+                      "r32_uint",
+                      "r32_sint",
+                      "r16_float",
+                      "r16_uint",
+                      "r16_sint",
+                      "r8_uint",
+                      "r8_sint",
+                      "r8_unorm",
+                      "r8_snorm",
+                      "rg32_float",
+                      "rg32_uint",
+                      "rg32_sint",
+                      "rg16_float",
+                      "rg16_uint",
+                      "rg16_sint",
+                      "rg8_uint",
+                      "rg8_sint",
+                      "rg8_unorm",
+                      "rg8_snorm",
+                      "rgba32_float",
+                      "rgba32_uint",
+                      "rgba32_sint",
+                      "rgba16_float",
+                      "rgba16_uint",
+                      "rgba16_sint",
+                      "rgba8_uint",
+                      "rgba8_sint",
+                      "rgba8_unorm",
+                      "rgba8_snorm"
+                    ]
+                  },
+                  "extent": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 16384
+                    }
+                  },
+                  "clear": {
+                    "type": "array",
+                    "minItems": 4,
+                    "maxItems": 4,
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  "blend": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "enable": {
+                        "type": "boolean"
+                      },
+                      "src_color": {
+                        "enum": [
+                          "zero",
+                          "one",
+                          "src_color",
+                          "one_minus_src_color",
+                          "dst_color",
+                          "one_minus_dst_color",
+                          "src_alpha",
+                          "one_minus_src_alpha",
+                          "dst_alpha",
+                          "one_minus_dst_alpha",
+                          "constant",
+                          "one_minus_constant",
+                          "src_alpha_saturate"
+                        ]
+                      },
+                      "dst_color": {
+                        "enum": [
+                          "zero",
+                          "one",
+                          "src_color",
+                          "one_minus_src_color",
+                          "dst_color",
+                          "one_minus_dst_color",
+                          "src_alpha",
+                          "one_minus_src_alpha",
+                          "dst_alpha",
+                          "one_minus_dst_alpha",
+                          "constant",
+                          "one_minus_constant",
+                          "src_alpha_saturate"
+                        ]
+                      },
+                      "color_op": {
+                        "enum": [
+                          "add",
+                          "subtract",
+                          "reverse_subtract",
+                          "min",
+                          "max"
+                        ]
+                      },
+                      "src_alpha": {
+                        "enum": [
+                          "zero",
+                          "one",
+                          "src_alpha",
+                          "one_minus_src_alpha",
+                          "dst_alpha",
+                          "one_minus_dst_alpha",
+                          "constant",
+                          "one_minus_constant"
+                        ]
+                      },
+                      "dst_alpha": {
+                        "enum": [
+                          "zero",
+                          "one",
+                          "src_alpha",
+                          "one_minus_src_alpha",
+                          "dst_alpha",
+                          "one_minus_dst_alpha",
+                          "constant",
+                          "one_minus_constant"
+                        ]
+                      },
+                      "alpha_op": {
+                        "enum": [
+                          "add",
+                          "subtract",
+                          "reverse_subtract",
+                          "min",
+                          "max"
+                        ]
+                      },
+                      "write_mask": {
+                        "type": "string",
+                        "pattern": "^[rgba]{0,4}$"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "samples": {
+              "enum": [
+                1,
+                2,
+                4,
+                8
+              ]
+            },
+            "alpha_to_coverage": {
+              "type": "boolean"
+            },
+            "blend_constants": {
+              "type": "array",
+              "minItems": 4,
+              "maxItems": 4,
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "depth_stencil": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "format"
+              ],
+              "properties": {
+                "format": {
+                  "enum": [
+                    "d32_float",
+                    "d32_float_s8_uint"
+                  ]
+                },
+                "depth_test": {
+                  "type": "boolean"
+                },
+                "depth_write": {
+                  "type": "boolean"
+                },
+                "depth_compare": {
+                  "enum": [
+                    "never",
+                    "less",
+                    "equal",
+                    "less_equal",
+                    "greater",
+                    "not_equal",
+                    "greater_equal",
+                    "always"
+                  ]
+                },
+                "clear_depth": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "clear_stencil": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 255
+                },
+                "stencil_test": {
+                  "type": "boolean"
+                },
+                "stencil_read_mask": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 255
+                },
+                "stencil_write_mask": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 255
+                },
+                "stencil_reference": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 255
+                },
+                "front": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "compare": {
+                      "enum": [
+                        "never",
+                        "less",
+                        "equal",
+                        "less_equal",
+                        "greater",
+                        "not_equal",
+                        "greater_equal",
+                        "always"
+                      ]
+                    },
+                    "fail": {
+                      "enum": [
+                        "keep",
+                        "zero",
+                        "replace",
+                        "increment_clamp",
+                        "decrement_clamp",
+                        "invert",
+                        "increment_wrap",
+                        "decrement_wrap"
+                      ]
+                    },
+                    "depth_fail": {
+                      "enum": [
+                        "keep",
+                        "zero",
+                        "replace",
+                        "increment_clamp",
+                        "decrement_clamp",
+                        "invert",
+                        "increment_wrap",
+                        "decrement_wrap"
+                      ]
+                    },
+                    "pass": {
+                      "enum": [
+                        "keep",
+                        "zero",
+                        "replace",
+                        "increment_clamp",
+                        "decrement_clamp",
+                        "invert",
+                        "increment_wrap",
+                        "decrement_wrap"
+                      ]
+                    }
+                  }
+                },
+                "back": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "compare": {
+                      "enum": [
+                        "never",
+                        "less",
+                        "equal",
+                        "less_equal",
+                        "greater",
+                        "not_equal",
+                        "greater_equal",
+                        "always"
+                      ]
+                    },
+                    "fail": {
+                      "enum": [
+                        "keep",
+                        "zero",
+                        "replace",
+                        "increment_clamp",
+                        "decrement_clamp",
+                        "invert",
+                        "increment_wrap",
+                        "decrement_wrap"
+                      ]
+                    },
+                    "depth_fail": {
+                      "enum": [
+                        "keep",
+                        "zero",
+                        "replace",
+                        "increment_clamp",
+                        "decrement_clamp",
+                        "invert",
+                        "increment_wrap",
+                        "decrement_wrap"
+                      ]
+                    },
+                    "pass": {
+                      "enum": [
+                        "keep",
+                        "zero",
+                        "replace",
+                        "increment_clamp",
+                        "decrement_clamp",
+                        "invert",
+                        "increment_wrap",
+                        "decrement_wrap"
+                      ]
+                    }
+                  }
+                },
+                "depth_output": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                },
+                "stencil_output": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                }
+              }
+            },
+            "draw": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "vertex_count": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 16777216
+                },
+                "index_count": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 16777216
+                },
+                "instance_count": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 16777216
+                },
+                "topology": {
+                  "enum": [
+                    "triangle_list",
+                    "point_list",
+                    "line_list",
+                    "patch_list"
+                  ]
+                },
+                "patch_control_points": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 32
+                },
+                "mesh_groups": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 4294967295
+                  }
+                }
+              }
+            },
+            "attributes": {
+              "type": "array",
+              "maxItems": 32,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "semantic",
+                  "location",
+                  "format",
+                  "offset"
+                ],
+                "properties": {
+                  "semantic": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                  },
+                  "semantic_index": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 31
+                  },
+                  "location": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 31
+                  },
+                  "slot": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 15
+                  },
+                  "offset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2047
+                  },
+                  "format": {
+                    "enum": [
+                      "r32_float",
+                      "r32_uint",
+                      "r32_sint",
+                      "r16_float",
+                      "r16_uint",
+                      "r16_sint",
+                      "r8_uint",
+                      "r8_sint",
+                      "r8_unorm",
+                      "r8_snorm",
+                      "rg32_float",
+                      "rg32_uint",
+                      "rg32_sint",
+                      "rg16_float",
+                      "rg16_uint",
+                      "rg16_sint",
+                      "rg8_uint",
+                      "rg8_sint",
+                      "rg8_unorm",
+                      "rg8_snorm",
+                      "rgba32_float",
+                      "rgba32_uint",
+                      "rgba32_sint",
+                      "rgba16_float",
+                      "rgba16_uint",
+                      "rgba16_sint",
+                      "rgba8_uint",
+                      "rgba8_sint",
+                      "rgba8_unorm",
+                      "rgba8_snorm"
+                    ]
+                  },
+                  "per_instance": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "selected_pass",
+            "passes"
+          ],
+          "properties": {
+            "type": {
+              "const": "compute_sequence"
+            },
+            "selected_pass": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+            },
+            "passes": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 16,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                  },
+                  "source": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "file",
+                      "entry",
+                      "profile",
+                      "options"
+                    ],
+                    "properties": {
+                      "file": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "entry": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                      },
+                      "profile": {
+                        "type": "string",
+                        "pattern": "^(cs|vs|ps|gs|hs|ds|ms|as|lib)_6_[0-8]$"
+                      },
+                      "options": {
+                        "type": "array",
+                        "maxItems": 16,
+                        "items": {
+                          "enum": [
+                            "-O0",
+                            "-O1",
+                            "-O2",
+                            "-O3",
+                            "-Ges",
+                            "-Gis",
+                            "-Gfa",
+                            "-Gfp",
+                            "-WX",
+                            "-Zpr",
+                            "-Zpc",
+                            "-enable-16bit-types"
+                          ]
+                        }
+                      },
+                      "definitions": {
+                        "type": "object",
+                        "maxProperties": 64,
+                        "propertyNames": {
+                          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                        },
+                        "additionalProperties": {
+                          "type": "string",
+                          "maxLength": 128,
+                          "pattern": "^[A-Za-z0-9_+(). -]*$"
+                        }
+                      },
+                      "dependencies": {
+                        "type": "array",
+                        "uniqueItems": true,
+                        "maxItems": 128,
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "stage": {
+                        "enum": [
+                          "raygeneration",
+                          "miss",
+                          "closesthit",
+                          "anyhit",
+                          "intersection",
+                          "callable"
+                        ]
+                      }
+                    }
+                  },
+                  "groups": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 16777216
+                    }
+                  },
+                  "elements": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 16777216
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "payload_bytes",
+            "attribute_bytes",
+            "max_recursion"
+          ],
+          "properties": {
+            "type": {
+              "const": "raytracing"
+            },
+            "stages": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "raygeneration": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "file",
+                    "entry",
+                    "profile",
+                    "options"
+                  ],
+                  "properties": {
+                    "file": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "entry": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                    },
+                    "profile": {
+                      "type": "string",
+                      "pattern": "^(cs|vs|ps|gs|hs|ds|ms|as|lib)_6_[0-8]$"
+                    },
+                    "options": {
+                      "type": "array",
+                      "maxItems": 16,
+                      "items": {
+                        "enum": [
+                          "-O0",
+                          "-O1",
+                          "-O2",
+                          "-O3",
+                          "-Ges",
+                          "-Gis",
+                          "-Gfa",
+                          "-Gfp",
+                          "-WX",
+                          "-Zpr",
+                          "-Zpc",
+                          "-enable-16bit-types"
+                        ]
+                      }
+                    },
+                    "definitions": {
+                      "type": "object",
+                      "maxProperties": 64,
+                      "propertyNames": {
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                      },
+                      "additionalProperties": {
+                        "type": "string",
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9_+(). -]*$"
+                      }
+                    },
+                    "dependencies": {
+                      "type": "array",
+                      "uniqueItems": true,
+                      "maxItems": 128,
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "stage": {
+                      "enum": [
+                        "raygeneration",
+                        "miss",
+                        "closesthit",
+                        "anyhit",
+                        "intersection",
+                        "callable"
+                      ]
+                    }
+                  }
+                },
+                "miss": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "file",
+                    "entry",
+                    "profile",
+                    "options"
+                  ],
+                  "properties": {
+                    "file": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "entry": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                    },
+                    "profile": {
+                      "type": "string",
+                      "pattern": "^(cs|vs|ps|gs|hs|ds|ms|as|lib)_6_[0-8]$"
+                    },
+                    "options": {
+                      "type": "array",
+                      "maxItems": 16,
+                      "items": {
+                        "enum": [
+                          "-O0",
+                          "-O1",
+                          "-O2",
+                          "-O3",
+                          "-Ges",
+                          "-Gis",
+                          "-Gfa",
+                          "-Gfp",
+                          "-WX",
+                          "-Zpr",
+                          "-Zpc",
+                          "-enable-16bit-types"
+                        ]
+                      }
+                    },
+                    "definitions": {
+                      "type": "object",
+                      "maxProperties": 64,
+                      "propertyNames": {
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                      },
+                      "additionalProperties": {
+                        "type": "string",
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9_+(). -]*$"
+                      }
+                    },
+                    "dependencies": {
+                      "type": "array",
+                      "uniqueItems": true,
+                      "maxItems": 128,
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "stage": {
+                      "enum": [
+                        "raygeneration",
+                        "miss",
+                        "closesthit",
+                        "anyhit",
+                        "intersection",
+                        "callable"
+                      ]
+                    }
+                  }
+                },
+                "closesthit": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "file",
+                    "entry",
+                    "profile",
+                    "options"
+                  ],
+                  "properties": {
+                    "file": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "entry": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                    },
+                    "profile": {
+                      "type": "string",
+                      "pattern": "^(cs|vs|ps|gs|hs|ds|ms|as|lib)_6_[0-8]$"
+                    },
+                    "options": {
+                      "type": "array",
+                      "maxItems": 16,
+                      "items": {
+                        "enum": [
+                          "-O0",
+                          "-O1",
+                          "-O2",
+                          "-O3",
+                          "-Ges",
+                          "-Gis",
+                          "-Gfa",
+                          "-Gfp",
+                          "-WX",
+                          "-Zpr",
+                          "-Zpc",
+                          "-enable-16bit-types"
+                        ]
+                      }
+                    },
+                    "definitions": {
+                      "type": "object",
+                      "maxProperties": 64,
+                      "propertyNames": {
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                      },
+                      "additionalProperties": {
+                        "type": "string",
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9_+(). -]*$"
+                      }
+                    },
+                    "dependencies": {
+                      "type": "array",
+                      "uniqueItems": true,
+                      "maxItems": 128,
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "stage": {
+                      "enum": [
+                        "raygeneration",
+                        "miss",
+                        "closesthit",
+                        "anyhit",
+                        "intersection",
+                        "callable"
+                      ]
+                    }
+                  }
+                },
+                "anyhit": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "file",
+                    "entry",
+                    "profile",
+                    "options"
+                  ],
+                  "properties": {
+                    "file": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "entry": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                    },
+                    "profile": {
+                      "type": "string",
+                      "pattern": "^(cs|vs|ps|gs|hs|ds|ms|as|lib)_6_[0-8]$"
+                    },
+                    "options": {
+                      "type": "array",
+                      "maxItems": 16,
+                      "items": {
+                        "enum": [
+                          "-O0",
+                          "-O1",
+                          "-O2",
+                          "-O3",
+                          "-Ges",
+                          "-Gis",
+                          "-Gfa",
+                          "-Gfp",
+                          "-WX",
+                          "-Zpr",
+                          "-Zpc",
+                          "-enable-16bit-types"
+                        ]
+                      }
+                    },
+                    "definitions": {
+                      "type": "object",
+                      "maxProperties": 64,
+                      "propertyNames": {
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                      },
+                      "additionalProperties": {
+                        "type": "string",
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9_+(). -]*$"
+                      }
+                    },
+                    "dependencies": {
+                      "type": "array",
+                      "uniqueItems": true,
+                      "maxItems": 128,
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "stage": {
+                      "enum": [
+                        "raygeneration",
+                        "miss",
+                        "closesthit",
+                        "anyhit",
+                        "intersection",
+                        "callable"
+                      ]
+                    }
+                  }
+                },
+                "intersection": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "file",
+                    "entry",
+                    "profile",
+                    "options"
+                  ],
+                  "properties": {
+                    "file": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "entry": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                    },
+                    "profile": {
+                      "type": "string",
+                      "pattern": "^(cs|vs|ps|gs|hs|ds|ms|as|lib)_6_[0-8]$"
+                    },
+                    "options": {
+                      "type": "array",
+                      "maxItems": 16,
+                      "items": {
+                        "enum": [
+                          "-O0",
+                          "-O1",
+                          "-O2",
+                          "-O3",
+                          "-Ges",
+                          "-Gis",
+                          "-Gfa",
+                          "-Gfp",
+                          "-WX",
+                          "-Zpr",
+                          "-Zpc",
+                          "-enable-16bit-types"
+                        ]
+                      }
+                    },
+                    "definitions": {
+                      "type": "object",
+                      "maxProperties": 64,
+                      "propertyNames": {
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                      },
+                      "additionalProperties": {
+                        "type": "string",
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9_+(). -]*$"
+                      }
+                    },
+                    "dependencies": {
+                      "type": "array",
+                      "uniqueItems": true,
+                      "maxItems": 128,
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "stage": {
+                      "enum": [
+                        "raygeneration",
+                        "miss",
+                        "closesthit",
+                        "anyhit",
+                        "intersection",
+                        "callable"
+                      ]
+                    }
+                  }
+                },
+                "callable": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "file",
+                    "entry",
+                    "profile",
+                    "options"
+                  ],
+                  "properties": {
+                    "file": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "entry": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                    },
+                    "profile": {
+                      "type": "string",
+                      "pattern": "^(cs|vs|ps|gs|hs|ds|ms|as|lib)_6_[0-8]$"
+                    },
+                    "options": {
+                      "type": "array",
+                      "maxItems": 16,
+                      "items": {
+                        "enum": [
+                          "-O0",
+                          "-O1",
+                          "-O2",
+                          "-O3",
+                          "-Ges",
+                          "-Gis",
+                          "-Gfa",
+                          "-Gfp",
+                          "-WX",
+                          "-Zpr",
+                          "-Zpc",
+                          "-enable-16bit-types"
+                        ]
+                      }
+                    },
+                    "definitions": {
+                      "type": "object",
+                      "maxProperties": 64,
+                      "propertyNames": {
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                      },
+                      "additionalProperties": {
+                        "type": "string",
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9_+(). -]*$"
+                      }
+                    },
+                    "dependencies": {
+                      "type": "array",
+                      "uniqueItems": true,
+                      "maxItems": 128,
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "stage": {
+                      "enum": [
+                        "raygeneration",
+                        "miss",
+                        "closesthit",
+                        "anyhit",
+                        "intersection",
+                        "callable"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "payload_bytes": {
+              "type": "integer",
+              "minimum": 4,
+              "maximum": 4096
+            },
+            "attribute_bytes": {
+              "type": "integer",
+              "minimum": 4,
+              "maximum": 32
+            },
+            "max_recursion": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8
+            },
+            "selected_shader": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+            },
+            "shaders": {
+              "type": "object",
+              "maxProperties": 31,
+              "propertyNames": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "file",
+                  "entry",
+                  "profile",
+                  "options"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "entry": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                  },
+                  "profile": {
+                    "type": "string",
+                    "pattern": "^(cs|vs|ps|gs|hs|ds|ms|as|lib)_6_[0-8]$"
+                  },
+                  "options": {
+                    "type": "array",
+                    "maxItems": 16,
+                    "items": {
+                      "enum": [
+                        "-O0",
+                        "-O1",
+                        "-O2",
+                        "-O3",
+                        "-Ges",
+                        "-Gis",
+                        "-Gfa",
+                        "-Gfp",
+                        "-WX",
+                        "-Zpr",
+                        "-Zpc",
+                        "-enable-16bit-types"
+                      ]
+                    }
+                  },
+                  "definitions": {
+                    "type": "object",
+                    "maxProperties": 64,
+                    "propertyNames": {
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 128,
+                      "pattern": "^[A-Za-z0-9_+(). -]*$"
+                    }
+                  },
+                  "dependencies": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "maxItems": 128,
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "stage": {
+                    "enum": [
+                      "raygeneration",
+                      "miss",
+                      "closesthit",
+                      "anyhit",
+                      "intersection",
+                      "callable"
+                    ]
+                  }
+                }
+              }
+            },
+            "local_constants": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "register",
+                "space",
+                "count"
+              ],
+              "properties": {
+                "register": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 31
+                },
+                "space": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 7
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 32
+                }
+              }
+            },
+            "tables": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "raygeneration",
+                "miss",
+                "hit_groups",
+                "hit",
+                "callable"
+              ],
+              "properties": {
+                "raygeneration": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "shader"
+                  ],
+                  "properties": {
+                    "shader": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+                    },
+                    "constants": {
+                      "type": "array",
+                      "maxItems": 32,
+                      "items": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 4294967295
+                      }
+                    }
+                  }
+                },
+                "miss": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 32,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "shader"
+                    ],
+                    "properties": {
+                      "shader": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+                      },
+                      "constants": {
+                        "type": "array",
+                        "maxItems": 32,
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 4294967295
+                        }
+                      }
+                    }
+                  }
+                },
+                "callable": {
+                  "type": "array",
+                  "maxItems": 32,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "shader"
+                    ],
+                    "properties": {
+                      "shader": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+                      },
+                      "constants": {
+                        "type": "array",
+                        "maxItems": 32,
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 4294967295
+                        }
+                      }
+                    }
+                  }
+                },
+                "hit": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 64,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "group"
+                    ],
+                    "properties": {
+                      "constants": {
+                        "type": "array",
+                        "maxItems": 32,
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 4294967295
+                        }
+                      },
+                      "group": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+                      }
+                    }
+                  }
+                },
+                "hit_groups": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 32,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "name",
+                      "closesthit"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+                      },
+                      "closesthit": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+                      },
+                      "anyhit": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+                      },
+                      "intersection": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "oneOf": [
+            {
+              "required": [
+                "stages"
+              ],
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "shaders"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "selected_shader"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "tables"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "local_constants"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "required": [
+                "shaders",
+                "selected_shader",
+                "tables"
+              ],
+              "not": {
+                "required": [
+                  "stages"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "dimensions": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 4294967295
+      }
+    },
+    "fixture": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "values": {
+          "type": "array",
+          "maxItems": 16777216,
+          "items": {}
+        },
+        "generator": {
+          "enum": [
+            "random",
+            "fill"
+          ]
+        },
+        "seed": {
+          "type": "integer"
+        },
+        "value": {}
+      },
+      "oneOf": [
+        {
+          "required": [
+            "file"
+          ]
+        },
+        {
+          "required": [
+            "values"
+          ]
+        },
+        {
+          "required": [
+            "generator"
+          ]
+        }
+      ]
+    }
+  }
+}

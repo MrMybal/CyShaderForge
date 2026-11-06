@@ -1,0 +1,2 @@
+struct O {float4 c0:SV_Target0;float4 c1:SV_Target1;float4 c2:SV_Target2;float4 c3:SV_Target3;float4 c4:SV_Target4;float4 c5:SV_Target5;float4 c6:SV_Target6;uint4 c7:SV_Target7;}; O main() { O o;o.c0=float4(1,.25,.5,1);o.c1=float4(2,.25,.5,1);o.c2=float4(3,.25,.5,1);o.c3=float4(4,.25,.5,1);o.c4=float4(5,.25,.5,1);o.c5=float4(6,.25,.5,1);o.c6=float4(7,.25,.5,1);o.c7=uint4(3,7,11,19);return o; }
+// Identity candidate; no speedup claim.

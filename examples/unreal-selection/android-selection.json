@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "selections": [
+    {"shader_type": "FCysfSmokeCS", "permutation": 0, "shader_format": "SF_VULKAN_ES31_ANDROID"},
+    {"shader_type": "FScreenVS", "permutation": 0, "shader_format": "SF_VULKAN_ES31_ANDROID"},
+    {"shader_type": "FScreenPS", "permutation": 0, "shader_format": "SF_VULKAN_ES31_ANDROID"},
+    {"shader_type": "FCysfSmokeCS", "permutation": 0, "shader_format": "SF_VULKAN_SM5_ANDROID"},
+    {"shader_type": "FScreenVS", "permutation": 0, "shader_format": "SF_VULKAN_SM5_ANDROID"},
+    {"shader_type": "FScreenPS", "permutation": 0, "shader_format": "SF_VULKAN_SM5_ANDROID"}
+  ]
+}

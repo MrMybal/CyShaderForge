@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "oracle": "point_array_emissive_v1",
+  "cases": [
+    {
+      "id": "base",
+      "texture": "a",
+      "layer": 0,
+      "uv_scale": [
+        1,
+        1
+      ],
+      "uv_offset": [
+        0,
+        0
+      ],
+      "gain": 1
+    },
+    {
+      "id": "last",
+      "texture": "a",
+      "layer": 2,
+      "uv_scale": [
+        1,
+        1
+      ],
+      "uv_offset": [
+        0,
+        0
+      ],
+      "gain": 1
+    },
+    {
+      "id": "custom_a",
+      "texture": "a",
+      "layer": 1,
+      "uv_scale": [
+        2,
+        -1
+      ],
+      "uv_offset": [
+        -0.25,
+        1.25
+      ],
+      "gain": 0.5
+    },
+    {
+      "id": "custom_b",
+      "texture": "b",
+      "layer": 1,
+      "uv_scale": [
+        1.5,
+        0.5
+      ],
+      "uv_offset": [
+        -0.125,
+        0.25
+      ],
+      "gain": 0.75
+    }
+  ]
+}

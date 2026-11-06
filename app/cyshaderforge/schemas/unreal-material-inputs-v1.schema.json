@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Controlled Unreal parameterized material inputs v1",
+  "type": "object", "additionalProperties": false,
+  "required": ["schemaVersion", "oracle", "cases"],
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "oracle": {"const": "linear_emissive_v1"},
+    "cases": {"type": "array", "minItems": 1, "maxItems": 32, "items": {
+      "type": "object", "additionalProperties": false, "required": ["id", "color", "gain", "bias"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"},
+        "color": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number", "minimum": -16, "maximum": 16, "multipleOf": 0.0625}},
+        "bias": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number", "minimum": -16, "maximum": 16, "multipleOf": 0.0625}},
+        "gain": {"type": "number", "minimum": -16, "maximum": 16, "multipleOf": 0.0625}
+      }
+    }}
+  }
+}

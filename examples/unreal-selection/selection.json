@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "selections": [
+    {"shader_type": "FCysfSmokeCS", "permutation": 0, "shader_format": "PCD3D_SM6"},
+    {"shader_type": "FScreenVS", "permutation": 0, "shader_format": "PCD3D_SM6"},
+    {"shader_type": "FScreenPS", "permutation": 0, "shader_format": "PCD3D_SM6"},
+    {"shader_type": "FCysfSmokeCS", "permutation": 0, "shader_format": "SF_VULKAN_SM6"},
+    {"shader_type": "FScreenVS", "permutation": 0, "shader_format": "SF_VULKAN_SM6"},
+    {"shader_type": "FScreenPS", "permutation": 0, "shader_format": "SF_VULKAN_SM6"},
+    {"shader_type": "FCysfSmokeCS", "permutation": 0, "shader_format": "SF_VULKAN_SM5"},
+    {"shader_type": "FScreenVS", "permutation": 0, "shader_format": "SF_VULKAN_SM5"},
+    {"shader_type": "FScreenPS", "permutation": 0, "shader_format": "SF_VULKAN_SM5"}
+  ]
+}

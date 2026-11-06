@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 2,
+  "purpose": "compile",
+  "name": "ray-library compilation only",
+  "backend": "d3d12",
+  "source": {
+    "file": "shader.hlsl",
+    "entry": "main",
+    "profile": "lib_6_3",
+    "options": [
+      "-O3"
+    ]
+  },
+  "resources": [],
+  "tests": [],
+  "constraints": {
+    "allow_precision_change": false,
+    "allow_approximation": false,
+    "allow_thread_group_change": false
+  },
+  "comparison": {
+    "absolute": 0,
+    "relative": 0,
+    "nonfinite": "reject"
+  },
+  "benchmark": {
+    "cases": [],
+    "warmup": 2,
+    "repetitions": 7,
+    "rounds": 2,
+    "max_cv": 0.2,
+    "min_gain": 0.03
+  }
+}

@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Controlled bilinear mip Material context v1",
+  "type": "object",
+  "required": [
+    "asset_path",
+    "asset_file",
+    "asset_sha256",
+    "shader_output_hash",
+    "input_suite",
+    "dependencies"
+  ],
+  "properties": {
+    "asset_path": {
+      "const": "/Game/CysfDemo/M_MipTextured"
+    },
+    "asset_file": {
+      "type": "string",
+      "minLength": 1
+    },
+    "asset_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "shader_output_hash": {
+      "type": "string",
+      "pattern": "^(?:[a-fA-F0-9]{16}|[a-fA-F0-9]{40})$"
+    },
+    "input_suite": {
+      "type": "object"
+    },
+    "dependencies": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "kind",
+          "asset_path",
+          "asset_file",
+          "asset_sha256",
+          "texels_file",
+          "texels_sha256",
+          "width",
+          "height",
+          "format",
+          "filter",
+          "address",
+          "mips",
+          "srgb",
+          "mip_layout"
+        ],
+        "properties": {
+          "key": {
+            "enum": [
+              "a",
+              "b"
+            ]
+          },
+          "kind": {
+            "const": "texture2d"
+          },
+          "asset_path": {
+            "type": "string"
+          },
+          "asset_file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "asset_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "texels_file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "texels_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16
+          },
+          "format": {
+            "const": "rgba16f_le"
+          },
+          "filter": {
+            "const": "bilinear"
+          },
+          "address": {
+            "enum": [
+              "wrap",
+              "clamp"
+            ]
+          },
+          "mips": {
+            "type": "integer",
+            "minimum": 3,
+            "maximum": 4
+          },
+          "srgb": {
+            "const": false
+          },
+          "mip_layout": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 4,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "width",
+                "height",
+                "offset"
+              ],
+              "properties": {
+                "width": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 8
+                },
+                "height": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 8
+                },
+                "offset": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1024
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

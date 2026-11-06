@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CyShaderForge controlled Unreal host validation v1",
+  "type": "object",
+  "required": ["schemaVersion", "workload_id", "context_id", "candidate_sha256", "artifact_sha256", "engine_version", "hardware", "plugin_sha256", "backend", "conditions", "outputs_validated", "benchmarked", "cases", "scope"],
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "workload_id": {"enum": ["controlled_global_v1", "controlled_runtime_global_v1"]},
+    "context_id": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "candidate_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "artifact_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "plugin_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "engine_version": {"type": "string"},
+    "backend": {"enum": ["D3D12", "Vulkan"]},
+    "hardware": {"type": "object", "required": ["name", "vendor_id", "device_id", "driver_version"], "properties": {
+      "name": {"type": "string", "minLength": 1}, "vendor_id": {"type": "integer"}, "device_id": {"type": "integer"}, "driver_version": {"type": "string", "minLength": 1}
+    }},
+    "conditions": {"type": "string", "minLength": 1},
+    "scope": {"type": "string", "minLength": 1},
+    "outputs_validated": {"type": "boolean"},
+    "benchmarked": {"const": false},
+    "cases": {"type": "array", "minItems": 7, "maxItems": 7, "items": {
+      "type": "object", "required": ["id", "count", "groups_x", "guard_elements", "passed", "failed_elements", "output", "sha256"],
+      "properties": {
+        "id": {"type": "string"}, "count": {"enum": [0, 1, 63, 64, 65, 257, 4097]}, "groups_x": {"type": "integer", "minimum": 1},
+        "guard_elements": {"const": 64}, "passed": {"type": "boolean"}, "failed_elements": {"type": "integer", "minimum": 0},
+        "output": {"type": "string"}, "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    }}
+  }
+}

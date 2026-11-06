@@ -1,0 +1,12 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "0.1.0",
+  "FriendlyName": "CyShaderForge Runtime Qualification Harness",
+  "Description": "Opt-in deterministic compute readbacks for editor/game/cooked runtime qualification; no optimizer or AI dependency.",
+  "Category": "Testing",
+  "EnabledByDefault": false,
+  "CanContainContent": false,
+  "SupportedTargetPlatforms": ["Win64"],
+  "Modules": [{"Name": "CyShaderForgeHarness", "Type": "Runtime", "LoadingPhase": "PostConfigInit"}]
+}

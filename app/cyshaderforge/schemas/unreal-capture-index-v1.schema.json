@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CyShaderForge native Unreal capture index v1",
+  "type": "object",
+  "required": ["schemaVersion", "kind", "engine_version", "completed", "captures", "errors"],
+  "properties": {
+    "schemaVersion": {"const": 1}, "kind": {"const": "CyShaderForge.UnrealCaptureIndex"},
+    "engine_version": {"type": "string", "pattern": "^5\\.[5-8]\\.[0-9]+-"},
+    "created": {"type": "string"}, "finished": {"type": "string"},
+    "completed": {"type": "boolean"}, "outputs_validated": {"const": false}, "benchmarked": {"const": false},
+    "selection_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "captures": {"type": "array", "maxItems": 4096, "items": {
+      "type": "object", "required": ["file", "sha256"], "properties": {
+        "file": {"type": "string", "minLength": 1}, "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "requested": {"type": "object", "additionalProperties": false, "properties": {
+          "shader_type": {"type": "string"}, "permutation": {"type": "integer", "minimum": 0}, "shader_format": {"type": "string"}
+        }}
+      }}},
+    "errors": {"type": "array", "maxItems": 4096, "items": {"type": "object", "required": ["error"],
+      "properties": {"error": {"type": "string"}, "requested": {"type": "object"}, "file": {"type": "string"}}}}
+  }
+}

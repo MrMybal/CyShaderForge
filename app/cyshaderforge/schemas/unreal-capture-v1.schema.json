@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cyshaderforge.local/schemas/unreal-capture-v1",
+  "title": "CyShaderForge Unreal compiler capture v1",
+  "type": "object",
+  "required": ["schemaVersion", "producer", "engine_version", "codec", "context_id", "source", "context", "selection", "files"],
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "producer": {"const": "CyShaderForge.Unreal"},
+    "engine_version": {"type": "string", "pattern": "^5\\.[5-8]\\.[0-9]+-"},
+    "codec": {"const": "FShaderCompileJob.SerializeWorkerInput"},
+    "identity_codec": {"const": "cysf-ue-input-v1"},
+    "preprocess_phase": {"enum": ["before_strip", "ready_for_compiler"]},
+    "context_id": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "source": {"const": "source.hlsl"},
+    "context": {"const": "job.bin"},
+    "uniform_buffer_layouts": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0, "maximum": 4294967295}},
+    "material_context": {"type": "object", "required": ["asset_path", "asset_file", "asset_sha256", "shader_output_hash"], "properties": {
+      "asset_path": {"type": "string"}, "asset_file": {"type": "string"},
+      "input_suite": {"type": "object", "description": "Controlled scalar/vector or texture inputs, validated by their public workload schema and retained in the immutable manifest"},
+      "dependencies": {"type": "array", "maxItems": 16, "items": {"type": "object"}, "description": "Material asset and texel snapshots; texture context validated against unreal-material-texture-context-v1.schema.json"},
+      "asset_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}, "shader_output_hash": {"type": "string", "pattern": "^(?:[a-fA-F0-9]{16}|[a-fA-F0-9]{40})$"}
+    }},
+    "files": {"type": "object", "minProperties": 2, "maxProperties": 256,
+      "additionalProperties": {"type": "string", "pattern": "^[0-9a-f]{64}$"}},
+    "selection": {
+      "type": "object", "required": ["family", "stage", "entry", "shader_format"],
+      "properties": {
+        "family": {"type": "string", "minLength": 1},
+        "stage": {"type": "string", "minLength": 1},
+        "entry": {"type": "string", "minLength": 1},
+        "shader_format": {"type": "string", "minLength": 1},
+        "shader_type": {"type": "string"},
+        "vertex_factory": {"type": "string"},
+        "shader_pipeline": {"type": "string"},
+        "permutation_id": {"type": "integer", "minimum": 0},
+        "virtual_source": {"type": "string"}
+      }
+    },
+    "execution_route": {"const": "unreal_host"},
+    "standalone_replay_ready": {"const": false}
+  }
+}

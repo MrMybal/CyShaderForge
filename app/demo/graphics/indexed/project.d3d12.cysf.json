@@ -1,0 +1,142 @@
+{
+  "schemaVersion": 2,
+  "name": "Offscreen indexed",
+  "backend": "d3d12",
+  "source": {
+    "file": "vertex.hlsl",
+    "entry": "main",
+    "profile": "vs_6_0",
+    "options": [
+      "-O3"
+    ],
+    "dependencies": [
+      "common.hlsli"
+    ]
+  },
+  "resources": [
+    {
+      "name": "Vertices",
+      "type": "vertex_buffer",
+      "kind": "vertex",
+      "register": 0,
+      "dtype": "struct",
+      "stride": 8,
+      "count": 3,
+      "fields": [
+        {
+          "name": "position",
+          "dtype": "float32",
+          "components": 2,
+          "offset": 0
+        }
+      ]
+    },
+    {
+      "name": "Indices",
+      "type": "index_buffer",
+      "kind": "index",
+      "register": 0,
+      "dtype": "uint16",
+      "count": 3
+    }
+  ],
+  "pipeline": {
+    "type": "graphics",
+    "stages": {
+      "pixel": {
+        "file": "pixel.hlsl",
+        "entry": "main",
+        "profile": "ps_6_0",
+        "options": [
+          "-O3"
+        ],
+        "dependencies": [
+          "common.hlsli"
+        ]
+      }
+    },
+    "target": {
+      "name": "Frame",
+      "format": "rgba32_float",
+      "extent": [
+        16,
+        8
+      ]
+    },
+    "draw": {
+      "instance_count": 1,
+      "topology": "triangle_list",
+      "index_count": 3
+    },
+    "attributes": [
+      {
+        "semantic": "POSITION",
+        "location": 0,
+        "slot": 0,
+        "format": "rg32_float",
+        "offset": 0
+      }
+    ]
+  },
+  "tests": [
+    {
+      "id": "frame",
+      "count": 128,
+      "constants": [],
+      "buffers": {
+        "Vertices": {
+          "values": [
+            {
+              "position": [
+                -1,
+                -1
+              ]
+            },
+            {
+              "position": [
+                -1,
+                3
+              ]
+            },
+            {
+              "position": [
+                3,
+                -1
+              ]
+            }
+          ]
+        },
+        "Indices": {
+          "values": [
+            0,
+            1,
+            2
+          ]
+        }
+      },
+      "expected": {
+        "Frame": "Frame.expected.bin"
+      }
+    }
+  ],
+  "comparison": {
+    "absolute": 0,
+    "relative": 0,
+    "nonfinite": "reject"
+  },
+  "constraints": {
+    "allow_precision_change": false,
+    "allow_approximation": false,
+    "allow_thread_group_change": true
+  },
+  "benchmark": {
+    "cases": [
+      "frame"
+    ],
+    "warmup": 2,
+    "repetitions": 7,
+    "rounds": 2,
+    "max_cv": 0.2,
+    "min_gain": 0.03
+  }
+}

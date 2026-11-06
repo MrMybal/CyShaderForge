@@ -1,0 +1,10 @@
+#include "/Engine/Private/Common.ush"
+#include "/Engine/Generated/Material.ush"
+
+float4 MainPS(float4 Position : SV_Position) : SV_Target0
+{
+    FMaterialPixelParameters Parameters = MakeInitializedMaterialPixelParameters();
+    FPixelMaterialInputs Inputs = (FPixelMaterialInputs)0;
+    CalcMaterialParameters(Parameters, Inputs, Position, true);
+    return float4(GetMaterialEmissive(Inputs), 1.0f);
+}

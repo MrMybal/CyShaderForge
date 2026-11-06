@@ -1,0 +1,136 @@
+{
+  "schemaVersion": 2,
+  "name": "numeric-uint64",
+  "backend": "vulkan",
+  "source": {
+    "file": "shader.hlsl",
+    "entry": "main",
+    "profile": "cs_6_0",
+    "options": [
+      "-O3"
+    ]
+  },
+  "resources": [
+    {
+      "name": "Input",
+      "type": "structured_buffer",
+      "kind": "srv",
+      "register": 0,
+      "dtype": "uint64",
+      "components": 1
+    },
+    {
+      "name": "Output",
+      "type": "structured_buffer",
+      "kind": "uav",
+      "register": 0,
+      "dtype": "uint64",
+      "components": 1
+    }
+  ],
+  "tests": [
+    {
+      "id": "fixture",
+      "count": 65,
+      "constants": [],
+      "buffers": {
+        "Input": {
+          "values": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32,
+            33,
+            34,
+            35,
+            36,
+            37,
+            38,
+            39,
+            40,
+            41,
+            42,
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            56,
+            57,
+            58,
+            59,
+            60,
+            61,
+            62,
+            63,
+            64
+          ]
+        },
+        "Output": {
+          "generator": "fill",
+          "value": 0
+        }
+      },
+      "expected": {
+        "Output": "Output.expected.bin"
+      }
+    }
+  ],
+  "comparison": {
+    "absolute": 0,
+    "relative": 0,
+    "nonfinite": "reject"
+  },
+  "constraints": {
+    "allow_precision_change": true,
+    "allow_approximation": false,
+    "allow_thread_group_change": true
+  },
+  "benchmark": {
+    "cases": [
+      "fixture"
+    ],
+    "warmup": 2,
+    "repetitions": 7,
+    "rounds": 2,
+    "max_cv": 0.2,
+    "min_gain": 0.03
+  }
+}

@@ -1,0 +1,8 @@
+#include "/Engine/Public/Platform.ush"
+RWStructuredBuffer<uint> Output;
+uint Count;
+[numthreads(64, 1, 1)]
+void MainCS(uint3 Id : SV_DispatchThreadID)
+{
+    if (Id.x < Count) Output[Id.x] = (Id.x * 17u) ^ 0x5a5au;
+}

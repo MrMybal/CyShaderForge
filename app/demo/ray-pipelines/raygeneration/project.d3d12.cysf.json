@@ -1,0 +1,1980 @@
+{
+  "schemaVersion": 2,
+  "name": "ray-raygeneration",
+  "backend": "d3d12",
+  "source": {
+    "file": "raygeneration.hlsl",
+    "entry": "RayGeneration",
+    "stage": "raygeneration",
+    "profile": "lib_6_3",
+    "options": [
+      "-O3"
+    ],
+    "dependencies": [
+      "common.hlsli"
+    ]
+  },
+  "resources": [
+    {
+      "name": "Scene",
+      "type": "acceleration_structure",
+      "kind": "srv",
+      "register": 0,
+      "space": 1,
+      "dtype": "float32",
+      "components": 3,
+      "count": 6,
+      "geometry": "triangles",
+      "opaque": true,
+      "instances": [
+        {
+          "transform": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          "id": 7,
+          "mask": 1
+        },
+        {
+          "transform": [
+            1,
+            0,
+            0,
+            4,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1,
+            1
+          ],
+          "id": 12,
+          "mask": 2
+        },
+        {
+          "transform": [
+            1,
+            0,
+            0,
+            8,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          "id": 29,
+          "mask": 0
+        }
+      ]
+    },
+    {
+      "name": "Rays",
+      "type": "structured_buffer",
+      "kind": "srv",
+      "register": 1,
+      "space": 1,
+      "dtype": "struct",
+      "stride": 32,
+      "fields": [
+        {
+          "name": "origin",
+          "dtype": "float32",
+          "components": 3,
+          "offset": 0
+        },
+        {
+          "name": "tmin",
+          "dtype": "float32",
+          "components": 1,
+          "offset": 12
+        },
+        {
+          "name": "direction",
+          "dtype": "float32",
+          "components": 3,
+          "offset": 16
+        },
+        {
+          "name": "tmax",
+          "dtype": "float32",
+          "components": 1,
+          "offset": 28
+        }
+      ]
+    },
+    {
+      "name": "Output",
+      "type": "structured_buffer",
+      "kind": "uav",
+      "register": 0,
+      "dtype": "struct",
+      "stride": 16,
+      "fields": [
+        {
+          "name": "hit",
+          "dtype": "uint32",
+          "offset": 0
+        },
+        {
+          "name": "instance",
+          "dtype": "uint32",
+          "offset": 4
+        },
+        {
+          "name": "primitive",
+          "dtype": "uint32",
+          "offset": 8
+        },
+        {
+          "name": "distance",
+          "dtype": "float32",
+          "offset": 12
+        }
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "id": "n1-mask1",
+      "count": 1,
+      "elements": [
+        1,
+        1,
+        1
+      ],
+      "constants": [
+        1,
+        1,
+        0,
+        0
+      ],
+      "buffers": {
+        "Scene": {
+          "values": [
+            [
+              -1,
+              -1,
+              2
+            ],
+            [
+              1,
+              -1,
+              2
+            ],
+            [
+              0,
+              1,
+              2
+            ],
+            [
+              -1,
+              -1,
+              4
+            ],
+            [
+              1,
+              -1,
+              4
+            ],
+            [
+              0,
+              1,
+              4
+            ]
+          ]
+        },
+        "Rays": {
+          "values": [
+            {
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            }
+          ]
+        },
+        "Output": {
+          "generator": "fill",
+          "value": {
+            "hit": 0,
+            "instance": 0,
+            "primitive": 0,
+            "distance": 0
+          }
+        }
+      },
+      "expected": {
+        "Output": "n1-mask1.expected.bin"
+      }
+    },
+    {
+      "id": "n8-mask0",
+      "count": 8,
+      "elements": [
+        4,
+        2,
+        1
+      ],
+      "constants": [
+        8,
+        0,
+        0,
+        0
+      ],
+      "buffers": {
+        "Scene": {
+          "values": [
+            [
+              -1,
+              -1,
+              2
+            ],
+            [
+              1,
+              -1,
+              2
+            ],
+            [
+              0,
+              1,
+              2
+            ],
+            [
+              -1,
+              -1,
+              4
+            ],
+            [
+              1,
+              -1,
+              4
+            ],
+            [
+              0,
+              1,
+              4
+            ]
+          ]
+        },
+        "Rays": {
+          "values": [
+            {
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                4,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                2,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 1
+            },
+            {
+              "origin": [
+                0,
+                0,
+                2
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0.1,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0,
+                0,
+                6
+              ],
+              "direction": [
+                0,
+                0,
+                -1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                8,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0.125,
+                -0.25,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            }
+          ]
+        },
+        "Output": {
+          "generator": "fill",
+          "value": {
+            "hit": 0,
+            "instance": 0,
+            "primitive": 0,
+            "distance": 0
+          }
+        }
+      },
+      "expected": {
+        "Output": "n8-mask0.expected.bin"
+      }
+    },
+    {
+      "id": "n8-mask1",
+      "count": 8,
+      "elements": [
+        2,
+        2,
+        2
+      ],
+      "constants": [
+        8,
+        1,
+        0,
+        0
+      ],
+      "buffers": {
+        "Scene": {
+          "values": [
+            [
+              -1,
+              -1,
+              2
+            ],
+            [
+              1,
+              -1,
+              2
+            ],
+            [
+              0,
+              1,
+              2
+            ],
+            [
+              -1,
+              -1,
+              4
+            ],
+            [
+              1,
+              -1,
+              4
+            ],
+            [
+              0,
+              1,
+              4
+            ]
+          ]
+        },
+        "Rays": {
+          "values": [
+            {
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                4,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                2,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 1
+            },
+            {
+              "origin": [
+                0,
+                0,
+                2
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0.1,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0,
+                0,
+                6
+              ],
+              "direction": [
+                0,
+                0,
+                -1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                8,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0.125,
+                -0.25,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            }
+          ]
+        },
+        "Output": {
+          "generator": "fill",
+          "value": {
+            "hit": 0,
+            "instance": 0,
+            "primitive": 0,
+            "distance": 0
+          }
+        }
+      },
+      "expected": {
+        "Output": "n8-mask1.expected.bin"
+      }
+    },
+    {
+      "id": "n8-mask2",
+      "count": 8,
+      "elements": [
+        8,
+        1,
+        1
+      ],
+      "constants": [
+        8,
+        2,
+        0,
+        0
+      ],
+      "buffers": {
+        "Scene": {
+          "values": [
+            [
+              -1,
+              -1,
+              2
+            ],
+            [
+              1,
+              -1,
+              2
+            ],
+            [
+              0,
+              1,
+              2
+            ],
+            [
+              -1,
+              -1,
+              4
+            ],
+            [
+              1,
+              -1,
+              4
+            ],
+            [
+              0,
+              1,
+              4
+            ]
+          ]
+        },
+        "Rays": {
+          "values": [
+            {
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                4,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                2,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 1
+            },
+            {
+              "origin": [
+                0,
+                0,
+                2
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0.1,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0,
+                0,
+                6
+              ],
+              "direction": [
+                0,
+                0,
+                -1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                8,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0.125,
+                -0.25,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            }
+          ]
+        },
+        "Output": {
+          "generator": "fill",
+          "value": {
+            "hit": 0,
+            "instance": 0,
+            "primitive": 0,
+            "distance": 0
+          }
+        }
+      },
+      "expected": {
+        "Output": "n8-mask2.expected.bin"
+      }
+    },
+    {
+      "id": "n8-mask3",
+      "count": 8,
+      "elements": [
+        4,
+        2,
+        1
+      ],
+      "constants": [
+        8,
+        3,
+        0,
+        0
+      ],
+      "buffers": {
+        "Scene": {
+          "values": [
+            [
+              -1,
+              -1,
+              2
+            ],
+            [
+              1,
+              -1,
+              2
+            ],
+            [
+              0,
+              1,
+              2
+            ],
+            [
+              -1,
+              -1,
+              4
+            ],
+            [
+              1,
+              -1,
+              4
+            ],
+            [
+              0,
+              1,
+              4
+            ]
+          ]
+        },
+        "Rays": {
+          "values": [
+            {
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                4,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                2,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 1
+            },
+            {
+              "origin": [
+                0,
+                0,
+                2
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0.1,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0,
+                0,
+                6
+              ],
+              "direction": [
+                0,
+                0,
+                -1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                8,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0.125,
+                -0.25,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            }
+          ]
+        },
+        "Output": {
+          "generator": "fill",
+          "value": {
+            "hit": 0,
+            "instance": 0,
+            "primitive": 0,
+            "distance": 0
+          }
+        }
+      },
+      "expected": {
+        "Output": "n8-mask3.expected.bin"
+      }
+    },
+    {
+      "id": "n65-mask3",
+      "count": 65,
+      "elements": [
+        5,
+        3,
+        5
+      ],
+      "constants": [
+        65,
+        3,
+        0,
+        0
+      ],
+      "buffers": {
+        "Scene": {
+          "values": [
+            [
+              -1,
+              -1,
+              2
+            ],
+            [
+              1,
+              -1,
+              2
+            ],
+            [
+              0,
+              1,
+              2
+            ],
+            [
+              -1,
+              -1,
+              4
+            ],
+            [
+              1,
+              -1,
+              4
+            ],
+            [
+              0,
+              1,
+              4
+            ]
+          ]
+        },
+        "Rays": {
+          "values": [
+            {
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                4,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                2,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 1
+            },
+            {
+              "origin": [
+                0,
+                0,
+                2
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0.1,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0,
+                0,
+                6
+              ],
+              "direction": [
+                0,
+                0,
+                -1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                8,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0.125,
+                -0.25,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                4,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                2,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 1
+            },
+            {
+              "origin": [
+                0,
+                0,
+                2
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0.1,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0,
+                0,
+                6
+              ],
+              "direction": [
+                0,
+                0,
+                -1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                8,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0.125,
+                -0.25,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                4,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                2,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 1
+            },
+            {
+              "origin": [
+                0,
+                0,
+                2
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0.1,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0,
+                0,
+                6
+              ],
+              "direction": [
+                0,
+                0,
+                -1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                8,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0.125,
+                -0.25,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                4,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                2,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 1
+            },
+            {
+              "origin": [
+                0,
+                0,
+                2
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0.1,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0,
+                0,
+                6
+              ],
+              "direction": [
+                0,
+                0,
+                -1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                8,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0.125,
+                -0.25,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                4,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                2,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 1
+            },
+            {
+              "origin": [
+                0,
+                0,
+                2
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0.1,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0,
+                0,
+                6
+              ],
+              "direction": [
+                0,
+                0,
+                -1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                8,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0.125,
+                -0.25,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                4,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                2,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 1
+            },
+            {
+              "origin": [
+                0,
+                0,
+                2
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0.1,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0,
+                0,
+                6
+              ],
+              "direction": [
+                0,
+                0,
+                -1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                8,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0.125,
+                -0.25,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                4,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                2,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 1
+            },
+            {
+              "origin": [
+                0,
+                0,
+                2
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0.1,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0,
+                0,
+                6
+              ],
+              "direction": [
+                0,
+                0,
+                -1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                8,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0.125,
+                -0.25,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                4,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                2,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 1
+            },
+            {
+              "origin": [
+                0,
+                0,
+                2
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0.1,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0,
+                0,
+                6
+              ],
+              "direction": [
+                0,
+                0,
+                -1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                8,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0.125,
+                -0.25,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            },
+            {
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "tmin": 0,
+              "tmax": 10
+            }
+          ]
+        },
+        "Output": {
+          "generator": "fill",
+          "value": {
+            "hit": 0,
+            "instance": 0,
+            "primitive": 0,
+            "distance": 0
+          }
+        }
+      },
+      "expected": {
+        "Output": "n65-mask3.expected.bin"
+      }
+    }
+  ],
+  "comparison": {
+    "absolute": 0.0001,
+    "relative": 0,
+    "nonfinite": "reject"
+  },
+  "constraints": {
+    "allow_precision_change": false,
+    "allow_approximation": false,
+    "allow_thread_group_change": false
+  },
+  "benchmark": {
+    "cases": [
+      "n65-mask3"
+    ],
+    "warmup": 2,
+    "repetitions": 7,
+    "rounds": 2,
+    "max_cv": 0.2,
+    "min_gain": 0.03
+  },
+  "pipeline": {
+    "type": "raytracing",
+    "stages": {
+      "miss": {
+        "file": "miss.hlsl",
+        "entry": "Miss",
+        "stage": "miss",
+        "profile": "lib_6_3",
+        "options": [
+          "-O3"
+        ],
+        "dependencies": [
+          "common.hlsli"
+        ]
+      },
+      "closesthit": {
+        "file": "closesthit.hlsl",
+        "entry": "ClosestHit",
+        "stage": "closesthit",
+        "profile": "lib_6_3",
+        "options": [
+          "-O3"
+        ],
+        "dependencies": [
+          "common.hlsli"
+        ]
+      }
+    },
+    "payload_bytes": 16,
+    "attribute_bytes": 8,
+    "max_recursion": 1
+  }
+}

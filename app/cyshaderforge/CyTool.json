@@ -1,0 +1,3853 @@
+{
+  "schemaVersion": 1,
+  "protocolVersion": "1.0",
+  "id": "cy.shaderforge",
+  "name": "CyShaderForge",
+  "version": "0.19.0",
+  "description": "HLSL experiments on D3D12/Vulkan plus Unreal shader capture and native compilation, controlled through CyToolsCore MCP/SDK",
+  "vendor": "Cyberalien",
+  "author": "Cyberalien",
+  "executable": "runtime/python/Scripts/python.exe app/tool.py",
+  "categories": [
+    "development"
+  ],
+  "tags": [
+    "shader",
+    "gpu",
+    "benchmark"
+  ],
+  "capabilities": [
+    "jobs",
+    "cancellation",
+    "progress"
+  ],
+  "backends": [],
+  "platforms": [
+    {
+      "os": "Windows",
+      "architecture": "x64",
+      "status": "Experimental",
+      "computeBackends": []
+    }
+  ],
+  "interfaces": [
+    "Native",
+    "CLI",
+    "JSONL",
+    "HTTP",
+    "MCP",
+    "ImGui"
+  ],
+  "runtimeRequirements": [],
+  "concurrency": {
+    "policy": "Sequential",
+    "maxWorkers": 1
+  },
+  "operations": [
+    {
+      "id": "devices",
+      "name": "devices",
+      "description": "List actual hardware adapters for D3D12 or Vulkan; no software fallback",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "backend": {
+            "enum": [
+              "d3d12",
+              "vulkan"
+            ],
+            "default": "d3d12"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "adapters": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "adapters"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "capabilities",
+      "name": "capabilities",
+      "description": "Describe shader compilation, execution, validation and benchmark coverage separately, with device features and remaining limitations",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "backend": {
+            "enum": [
+              "d3d12",
+              "vulkan"
+            ],
+            "default": "d3d12"
+          },
+          "adapter": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "capabilities": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "capabilities"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "compile",
+      "name": "compile",
+      "description": "Compile an HLSL stage, raster pipeline or compute sequence to DXIL/SPIR-V. Compilation alone does not validate outputs or measure GPU performance.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1
+          },
+          "destination": {
+            "type": "string",
+            "default": ""
+          },
+          "backend": {
+            "enum": [
+              "auto",
+              "d3d12",
+              "vulkan"
+            ],
+            "default": "auto",
+            "description": "auto uses the project or saved experiment backend; adapter indices are backend-specific"
+          },
+          "adapter": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0
+          },
+          "worker_timeout": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 600,
+            "default": 60
+          },
+          "debug": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "artifact": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          },
+          "compile_ms": {
+            "type": "number"
+          },
+          "scope": {
+            "const": "compilation_only"
+          },
+          "validated": {
+            "const": false
+          },
+          "benchmarked": {
+            "const": false
+          }
+        },
+        "required": [
+          "directory",
+          "artifact",
+          "format",
+          "compile_ms",
+          "scope",
+          "validated",
+          "benchmarked"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "run",
+      "name": "run",
+      "description": "Snapshot a project, compile the reference, validate and measure on hardware",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Absolute project.cysf.json path. Declared shader, includes and test data are copied privately as one bundle."
+          },
+          "conditions": {
+            "type": "string",
+            "maxLength": 4000,
+            "default": "Unspecified load/power/thermal conditions"
+          },
+          "backend": {
+            "enum": [
+              "auto",
+              "d3d12",
+              "vulkan"
+            ],
+            "default": "auto",
+            "description": "auto uses the project or saved experiment backend; adapter indices are backend-specific"
+          },
+          "adapter": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0
+          },
+          "worker_timeout": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 600,
+            "default": 60
+          },
+          "debug": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "experiment": {
+            "type": "string"
+          },
+          "report": {
+            "type": "object",
+            "required": [
+              "schemaVersion",
+              "configuration_id",
+              "environment",
+              "project",
+              "baseline",
+              "selected",
+              "variants",
+              "rankings"
+            ],
+            "properties": {
+              "schemaVersion": {
+                "const": 1
+              },
+              "configuration_id": {
+                "type": "string"
+              },
+              "environment": {
+                "type": "object"
+              },
+              "project": {
+                "type": "object"
+              },
+              "baseline": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "selected": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "variants": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "rankings": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "experiment",
+          "report"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": [
+        "gpu"
+      ]
+    },
+    {
+      "id": "candidate",
+      "name": "candidate",
+      "description": "Compile, validate and benchmark a candidate against the original; retain every outcome",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "experiment": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Absolute path to a saved CyShaderForge experiment bundle"
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "x-cy-kind": "File",
+            "description": "Absolute candidate HLSL path, automatically imported privately"
+          },
+          "parent": {
+            "type": "string",
+            "default": ""
+          },
+          "backend": {
+            "enum": [
+              "auto",
+              "d3d12",
+              "vulkan"
+            ],
+            "default": "auto",
+            "description": "auto uses the project or saved experiment backend; adapter indices are backend-specific"
+          },
+          "adapter": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0
+          },
+          "worker_timeout": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 600,
+            "default": 60
+          },
+          "debug": {
+            "type": "boolean",
+            "default": false
+          },
+          "transformation": {
+            "title": "Reusable transformation recipe v1",
+            "type": "object",
+            "required": [
+              "key",
+              "title",
+              "strategy",
+              "recipe"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "key": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9_.-]{0,127}$"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "strategy": {
+                "enum": [
+                  "memory_access",
+                  "data_reuse",
+                  "shared_memory",
+                  "work_partition",
+                  "thread_groups",
+                  "loop_unroll",
+                  "redundant_math",
+                  "manual"
+                ]
+              },
+              "recipe": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16000
+              },
+              "preconditions": {
+                "type": "array",
+                "maxItems": 64,
+                "items": {
+                  "type": "string",
+                  "maxLength": 2000
+                }
+              },
+              "scope": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "mode": {
+                    "enum": [
+                      "standalone",
+                      "unreal_host"
+                    ]
+                  },
+                  "backend": {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "stage": {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "family": {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "engine_version": {
+                    "type": "string",
+                    "maxLength": 256
+                  }
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "experiment",
+          "source"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "experiment": {
+            "type": "string"
+          },
+          "variant": {
+            "type": "string"
+          },
+          "report": {
+            "type": "object",
+            "required": [
+              "schemaVersion",
+              "configuration_id",
+              "environment",
+              "project",
+              "baseline",
+              "selected",
+              "variants",
+              "rankings"
+            ],
+            "properties": {
+              "schemaVersion": {
+                "const": 1
+              },
+              "configuration_id": {
+                "type": "string"
+              },
+              "environment": {
+                "type": "object"
+              },
+              "project": {
+                "type": "object"
+              },
+              "baseline": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "selected": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "variants": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "rankings": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "experiment",
+          "variant",
+          "report"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": [
+        "gpu"
+      ]
+    },
+    {
+      "id": "optimize",
+      "name": "optimize",
+      "description": "Explore constrained transformations with an OpenAI-compatible LLM API",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "experiment": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Absolute path to a saved CyShaderForge experiment bundle"
+          },
+          "parent": {
+            "type": "string",
+            "default": ""
+          },
+          "iterations": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 3
+          },
+          "strategies": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 7,
+            "items": {
+              "enum": [
+                "memory_access",
+                "data_reuse",
+                "shared_memory",
+                "work_partition",
+                "thread_groups",
+                "loop_unroll",
+                "redundant_math"
+              ]
+            }
+          },
+          "url": {
+            "type": "string",
+            "default": "",
+            "description": "OpenAI-compatible base URL, without credentials. Empty uses CYSF_LLM_URL."
+          },
+          "model": {
+            "type": "string",
+            "default": "",
+            "description": "Provider model ID. Empty uses CYSF_LLM_MODEL."
+          },
+          "llm_timeout": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 600,
+            "default": 120
+          },
+          "backend": {
+            "enum": [
+              "auto",
+              "d3d12",
+              "vulkan"
+            ],
+            "default": "auto",
+            "description": "auto uses the project or saved experiment backend; adapter indices are backend-specific"
+          },
+          "adapter": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0
+          },
+          "worker_timeout": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 600,
+            "default": 60
+          },
+          "debug": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "experiment"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "experiment": {
+            "type": "string"
+          },
+          "variants": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "report": {
+            "type": "object",
+            "required": [
+              "schemaVersion",
+              "configuration_id",
+              "environment",
+              "project",
+              "baseline",
+              "selected",
+              "variants",
+              "rankings"
+            ],
+            "properties": {
+              "schemaVersion": {
+                "const": 1
+              },
+              "configuration_id": {
+                "type": "string"
+              },
+              "environment": {
+                "type": "object"
+              },
+              "project": {
+                "type": "object"
+              },
+              "baseline": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "selected": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "variants": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "rankings": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "experiment",
+          "variants",
+          "report"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": [
+        "gpu"
+      ]
+    },
+    {
+      "id": "inspect",
+      "name": "inspect",
+      "description": "Read graph, acceptance reasons, tested cases, raw statistics and configuration rankings",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "experiment": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Absolute path to a saved CyShaderForge experiment bundle"
+          }
+        },
+        "required": [
+          "experiment"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "report": {
+            "type": "object",
+            "required": [
+              "schemaVersion",
+              "configuration_id",
+              "environment",
+              "project",
+              "baseline",
+              "selected",
+              "variants",
+              "rankings"
+            ],
+            "properties": {
+              "schemaVersion": {
+                "const": 1
+              },
+              "configuration_id": {
+                "type": "string"
+              },
+              "environment": {
+                "type": "object"
+              },
+              "project": {
+                "type": "object"
+              },
+              "baseline": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "selected": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "variants": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "rankings": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "report"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "prepare",
+      "name": "prepare",
+      "description": "Return code, includes, hardware, constraints and one transformation for the calling MCP/SDK agent; no built-in model required",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "experiment": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Absolute path to a saved CyShaderForge experiment bundle"
+          },
+          "parent": {
+            "type": "string",
+            "default": ""
+          },
+          "strategy": {
+            "enum": [
+              "memory_access",
+              "data_reuse",
+              "shared_memory",
+              "work_partition",
+              "thread_groups",
+              "loop_unroll",
+              "redundant_math"
+            ],
+            "default": "loop_unroll"
+          }
+        },
+        "required": [
+          "experiment"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "parent": {
+            "type": "string"
+          },
+          "configuration_id": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "object",
+            "required": [
+              "source",
+              "dependencies",
+              "hardware",
+              "project",
+              "transformation"
+            ]
+          }
+        },
+        "required": [
+          "parent",
+          "configuration_id",
+          "prompt"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "propose",
+      "name": "propose",
+      "description": "Evaluate an agent's complete HLSL source using the same isolated validation and GPU pipeline; retain intermediate nodes and provenance",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "experiment": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Absolute path to a saved CyShaderForge experiment bundle"
+          },
+          "parent": {
+            "type": "string",
+            "default": ""
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2097152
+          },
+          "provider": {
+            "type": "string",
+            "maxLength": 256,
+            "default": "external-mcp-sdk"
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 256,
+            "default": "unspecified"
+          },
+          "strategy": {
+            "type": "string",
+            "maxLength": 256,
+            "default": "manual"
+          },
+          "changes": {
+            "type": "string",
+            "maxLength": 16000,
+            "default": ""
+          },
+          "backend": {
+            "enum": [
+              "auto",
+              "d3d12",
+              "vulkan"
+            ],
+            "default": "auto",
+            "description": "auto uses the project or saved experiment backend; adapter indices are backend-specific"
+          },
+          "adapter": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0
+          },
+          "worker_timeout": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 600,
+            "default": 60
+          },
+          "debug": {
+            "type": "boolean",
+            "default": false
+          },
+          "transformation": {
+            "title": "Reusable transformation recipe v1",
+            "type": "object",
+            "required": [
+              "key",
+              "title",
+              "strategy",
+              "recipe"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "key": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9_.-]{0,127}$"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "strategy": {
+                "enum": [
+                  "memory_access",
+                  "data_reuse",
+                  "shared_memory",
+                  "work_partition",
+                  "thread_groups",
+                  "loop_unroll",
+                  "redundant_math",
+                  "manual"
+                ]
+              },
+              "recipe": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16000
+              },
+              "preconditions": {
+                "type": "array",
+                "maxItems": 64,
+                "items": {
+                  "type": "string",
+                  "maxLength": 2000
+                }
+              },
+              "scope": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "mode": {
+                    "enum": [
+                      "standalone",
+                      "unreal_host"
+                    ]
+                  },
+                  "backend": {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "stage": {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "family": {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "engine_version": {
+                    "type": "string",
+                    "maxLength": 256
+                  }
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "experiment",
+          "code"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "experiment": {
+            "type": "string"
+          },
+          "variant": {
+            "type": "string"
+          },
+          "report": {
+            "type": "object",
+            "required": [
+              "schemaVersion",
+              "configuration_id",
+              "environment",
+              "project",
+              "baseline",
+              "selected",
+              "variants",
+              "rankings"
+            ],
+            "properties": {
+              "schemaVersion": {
+                "const": 1
+              },
+              "configuration_id": {
+                "type": "string"
+              },
+              "environment": {
+                "type": "object"
+              },
+              "project": {
+                "type": "object"
+              },
+              "baseline": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "selected": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "variants": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "rankings": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "experiment",
+          "variant",
+          "report"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": [
+        "gpu"
+      ]
+    },
+    {
+      "id": "select",
+      "name": "select",
+      "description": "Select a validated intermediate or winning node as a branch parent",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "experiment": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Absolute path to a saved CyShaderForge experiment bundle"
+          },
+          "variant": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "experiment",
+          "variant"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "selected": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "selected"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "export",
+      "name": "export",
+      "description": "Export source, includes, DXIL/SPIR-V, patch, test bundle and measurement evidence without an AI runtime",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "experiment": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Absolute path to a saved CyShaderForge experiment bundle"
+          },
+          "variant": {
+            "type": "string",
+            "default": ""
+          },
+          "destination": {
+            "type": "string",
+            "default": "",
+            "description": "Explicit new directory to export permanently; empty exports in the job"
+          }
+        },
+        "required": [
+          "experiment"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "report": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "directory",
+          "report"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "unreal_jobs",
+      "name": "unreal_jobs",
+      "description": "Inventory native capture indexes and observed debug shader jobs with family, stage, VF and permutation filters, stable IDs, coverage cells and pagination; never execute dump command text.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1
+          },
+          "query": {
+            "type": "string",
+            "default": ""
+          },
+          "family": {
+            "type": "string",
+            "default": ""
+          },
+          "stage": {
+            "type": "string",
+            "default": ""
+          },
+          "shader_type": {
+            "type": "string",
+            "default": ""
+          },
+          "vertex_factory": {
+            "type": "string",
+            "default": ""
+          },
+          "permutation": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "default": 100
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "engine_version": {
+            "type": "string"
+          },
+          "material": {
+            "type": "string"
+          },
+          "jobs": {
+            "type": "array"
+          },
+          "errors": {
+            "type": "array"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "next_offset": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "scope": {
+            "type": "string"
+          },
+          "coverage": {
+            "type": "object"
+          },
+          "capture_completed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "index",
+          "sha256",
+          "engine_version",
+          "material",
+          "jobs",
+          "errors",
+          "total",
+          "offset",
+          "next_offset",
+          "scope",
+          "coverage"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "unreal_batch_create",
+      "name": "unreal_batch_create",
+      "description": "Snapshot selected observed shader jobs into a restartable compilation batch, without changing their original capture index.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1
+          },
+          "job_ids": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "destination": {
+            "type": "string",
+            "default": ""
+          }
+        },
+        "required": [
+          "source",
+          "job_ids"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "batch": {
+            "type": "object"
+          },
+          "counts": {
+            "type": "object"
+          },
+          "coverage": {
+            "type": "object"
+          },
+          "finished": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "directory",
+          "batch",
+          "counts",
+          "finished",
+          "coverage"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "unreal_batch_run",
+      "name": "unreal_batch_run",
+      "description": "Capture and compile pending jobs independently with native Unreal; persist each attempt and skip completed jobs on resume. No output or performance claim.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "batch": {
+            "type": "string",
+            "minLength": 1
+          },
+          "engine_root": {
+            "type": "string",
+            "minLength": 1
+          },
+          "host_project": {
+            "type": "string",
+            "minLength": 1
+          },
+          "worker_timeout": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 1800,
+            "default": 300
+          },
+          "max_jobs": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64,
+            "default": 64
+          },
+          "retry_errors": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "batch",
+          "engine_root",
+          "host_project"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "batch": {
+            "type": "object"
+          },
+          "counts": {
+            "type": "object"
+          },
+          "coverage": {
+            "type": "object"
+          },
+          "finished": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "directory",
+          "batch",
+          "counts",
+          "finished",
+          "coverage"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": [
+        "gpu"
+      ]
+    },
+    {
+      "id": "unreal_batch_inspect",
+      "name": "unreal_batch_inspect",
+      "description": "Inspect saved batch progress, attempts and compiler results, checking source and experiment integrity.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "batch": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "batch"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "batch": {
+            "type": "object"
+          },
+          "counts": {
+            "type": "object"
+          },
+          "coverage": {
+            "type": "object"
+          },
+          "finished": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "directory",
+          "batch",
+          "counts",
+          "finished",
+          "coverage"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "unreal_batch_export",
+      "name": "unreal_batch_export",
+      "description": "Export a portable batch, snapshots, all attempts and experiment databases before MCP task cleanup.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "batch": {
+            "type": "string",
+            "minLength": 1
+          },
+          "destination": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "batch",
+          "destination"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "manifest": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "directory",
+          "manifest"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "unreal_stage",
+      "name": "unreal_stage",
+      "description": "Prepare a validation-only source override package with exact context and base hashes. Requires the optional engine hook; never enables cooking an unvalidated proposal.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "experiment": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Absolute path to a saved CyShaderForge experiment bundle"
+          },
+          "variant": {
+            "type": "string",
+            "minLength": 1
+          },
+          "destination": {
+            "type": "string",
+            "minLength": 1
+          },
+          "validation_id": {
+            "type": "string",
+            "default": "",
+            "description": "Optional passing scene validation id for this exact native engine-job capture; debug dumps remain ineligible. Staging does not install or qualify a cook."
+          }
+        },
+        "required": [
+          "experiment",
+          "variant",
+          "destination"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "manifest": {
+            "type": "string"
+          },
+          "cook_enabled": {
+            "const": false
+          },
+          "cook_eligible": {
+            "type": "boolean"
+          },
+          "cook_tested": {
+            "const": false
+          }
+        },
+        "required": [
+          "directory",
+          "manifest",
+          "cook_enabled",
+          "cook_eligible",
+          "cook_tested"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "unreal_capture",
+      "name": "unreal_capture",
+      "description": "Catalog current project shader types, capture a global/material/debug job or run controlled host demos through the Unreal plugin",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": [
+              "catalog",
+              "global",
+              "material",
+              "debug_dump",
+              "global_demo",
+              "material_demo",
+              "material_fixture",
+              "material_parameters_fixture",
+              "material_texture_fixture",
+              "material_mips_fixture",
+              "material_trilinear_fixture",
+              "material_array_fixture"
+            ]
+          },
+          "engine_root": {
+            "type": "string",
+            "minLength": 1
+          },
+          "host_project": {
+            "type": "string",
+            "minLength": 1
+          },
+          "destination": {
+            "type": "string",
+            "default": ""
+          },
+          "worker_timeout": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 1800,
+            "default": 300
+          },
+          "backend": {
+            "enum": [
+              "d3d12",
+              "vulkan"
+            ],
+            "default": "d3d12"
+          },
+          "adapter": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0
+          },
+          "shader_type": {
+            "type": "string"
+          },
+          "permutation": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0
+          },
+          "material": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "shader_format": {
+            "type": "string"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "entry": {
+            "type": "string"
+          },
+          "family": {
+            "type": "string"
+          },
+          "vertex_factory": {
+            "type": "string"
+          },
+          "shader_pipeline": {
+            "type": "string"
+          },
+          "material_texture_inputs": {
+            "oneOf": [
+              {
+                "title": "Controlled Unreal point texture Material inputs v1",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "schemaVersion",
+                  "oracle",
+                  "cases"
+                ],
+                "properties": {
+                  "schemaVersion": {
+                    "const": 1
+                  },
+                  "oracle": {
+                    "const": "point_texture_emissive_v1"
+                  },
+                  "cases": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 16,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "texture",
+                        "uv_scale",
+                        "uv_offset",
+                        "gain"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+                        },
+                        "texture": {
+                          "enum": [
+                            "a",
+                            "b"
+                          ]
+                        },
+                        "uv_scale": {
+                          "type": "array",
+                          "minItems": 2,
+                          "maxItems": 2,
+                          "items": {
+                            "type": "number",
+                            "minimum": -4,
+                            "maximum": 4,
+                            "multipleOf": 0.0625
+                          }
+                        },
+                        "uv_offset": {
+                          "type": "array",
+                          "minItems": 2,
+                          "maxItems": 2,
+                          "items": {
+                            "type": "number",
+                            "minimum": -4,
+                            "maximum": 4,
+                            "multipleOf": 0.0625
+                          }
+                        },
+                        "gain": {
+                          "type": "number",
+                          "minimum": -4,
+                          "maximum": 4,
+                          "multipleOf": 0.0625
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "title": "Controlled bilinear integer-LOD Material inputs v1",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "schemaVersion",
+                  "oracle",
+                  "cases"
+                ],
+                "properties": {
+                  "schemaVersion": {
+                    "const": 1
+                  },
+                  "oracle": {
+                    "const": "bilinear_mip_emissive_grid16_v1"
+                  },
+                  "cases": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 16,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "texture",
+                        "uv_scale",
+                        "uv_offset",
+                        "gain",
+                        "lod"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+                        },
+                        "texture": {
+                          "enum": [
+                            "a",
+                            "b"
+                          ]
+                        },
+                        "uv_scale": {
+                          "type": "array",
+                          "minItems": 2,
+                          "maxItems": 2,
+                          "items": {
+                            "type": "number",
+                            "minimum": -4,
+                            "maximum": 4,
+                            "multipleOf": 0.0625
+                          }
+                        },
+                        "uv_offset": {
+                          "type": "array",
+                          "minItems": 2,
+                          "maxItems": 2,
+                          "items": {
+                            "type": "number",
+                            "minimum": -4,
+                            "maximum": 4,
+                            "multipleOf": 0.0625
+                          }
+                        },
+                        "gain": {
+                          "type": "number",
+                          "minimum": -4,
+                          "maximum": 4,
+                          "multipleOf": 0.0625
+                        },
+                        "lod": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 3
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "title": "Controlled trilinear fractional-LOD Material inputs v1",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "schemaVersion",
+                  "oracle",
+                  "cases"
+                ],
+                "properties": {
+                  "schemaVersion": {
+                    "const": 1
+                  },
+                  "oracle": {
+                    "const": "trilinear_emissive_coarse_grid4_v1"
+                  },
+                  "cases": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 16,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "texture",
+                        "uv_scale",
+                        "uv_offset",
+                        "gain",
+                        "lod"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+                        },
+                        "texture": {
+                          "enum": [
+                            "a",
+                            "b"
+                          ]
+                        },
+                        "uv_scale": {
+                          "type": "array",
+                          "minItems": 2,
+                          "maxItems": 2,
+                          "items": {
+                            "type": "number",
+                            "minimum": -4,
+                            "maximum": 4,
+                            "multipleOf": 0.0625
+                          }
+                        },
+                        "uv_offset": {
+                          "type": "array",
+                          "minItems": 2,
+                          "maxItems": 2,
+                          "items": {
+                            "type": "number",
+                            "minimum": -4,
+                            "maximum": 4,
+                            "multipleOf": 0.0625
+                          }
+                        },
+                        "gain": {
+                          "type": "number",
+                          "minimum": -4,
+                          "maximum": 4,
+                          "multipleOf": 0.0625
+                        },
+                        "lod": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 3,
+                          "multipleOf": 0.0625
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "title": "Controlled Texture2DArray Material inputs v1",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "schemaVersion",
+                  "oracle",
+                  "cases"
+                ],
+                "properties": {
+                  "schemaVersion": {
+                    "const": 1
+                  },
+                  "oracle": {
+                    "const": "point_array_emissive_v1"
+                  },
+                  "cases": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 16,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "texture",
+                        "uv_scale",
+                        "uv_offset",
+                        "gain",
+                        "layer"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+                        },
+                        "texture": {
+                          "enum": [
+                            "a",
+                            "b"
+                          ]
+                        },
+                        "uv_scale": {
+                          "type": "array",
+                          "minItems": 2,
+                          "maxItems": 2,
+                          "items": {
+                            "type": "number",
+                            "minimum": -4,
+                            "maximum": 4,
+                            "multipleOf": 0.0625
+                          }
+                        },
+                        "uv_offset": {
+                          "type": "array",
+                          "minItems": 2,
+                          "maxItems": 2,
+                          "items": {
+                            "type": "number",
+                            "minimum": -4,
+                            "maximum": 4,
+                            "multipleOf": 0.0625
+                          }
+                        },
+                        "gain": {
+                          "type": "number",
+                          "minimum": -4,
+                          "maximum": 4,
+                          "multipleOf": 0.0625
+                        },
+                        "layer": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "material_inputs": {
+            "title": "Controlled Unreal parameterized material inputs v1",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "schemaVersion",
+              "oracle",
+              "cases"
+            ],
+            "properties": {
+              "schemaVersion": {
+                "const": 1
+              },
+              "oracle": {
+                "const": "linear_emissive_v1"
+              },
+              "cases": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 32,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "color",
+                    "gain",
+                    "bias"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+                    },
+                    "color": {
+                      "type": "array",
+                      "minItems": 3,
+                      "maxItems": 3,
+                      "items": {
+                        "type": "number",
+                        "minimum": -16,
+                        "maximum": 16,
+                        "multipleOf": 0.0625
+                      }
+                    },
+                    "bias": {
+                      "type": "array",
+                      "minItems": 3,
+                      "maxItems": 3,
+                      "items": {
+                        "type": "number",
+                        "minimum": -16,
+                        "maximum": 16,
+                        "multipleOf": 0.0625
+                      }
+                    },
+                    "gain": {
+                      "type": "number",
+                      "minimum": -16,
+                      "maximum": 16,
+                      "multipleOf": 0.0625
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "feature_level": {
+            "enum": [
+              "sm5",
+              "sm6"
+            ],
+            "default": "sm6",
+            "description": "D3D12 uses SM6; Vulkan supports explicit SM5 or SM6. The captured format controls later replay."
+          }
+        },
+        "required": [
+          "kind",
+          "engine_root",
+          "host_project"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "metadata": {
+            "type": "object"
+          },
+          "log": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "directory",
+          "metadata",
+          "log"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": [
+        "gpu"
+      ]
+    },
+    {
+      "id": "unreal_import",
+      "name": "unreal_import",
+      "description": "Import an immutable Unreal compiler capture, preserving all shader families and native context. Does not imply executable standalone replay.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "capture": {
+            "type": "string",
+            "minLength": 1
+          },
+          "destination": {
+            "type": "string",
+            "default": ""
+          }
+        },
+        "required": [
+          "capture"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "experiment": {
+            "type": "string"
+          },
+          "report": {
+            "type": "object",
+            "required": [
+              "schemaVersion",
+              "mode",
+              "capture",
+              "baseline",
+              "variants",
+              "gain_claim"
+            ]
+          }
+        },
+        "required": [
+          "experiment",
+          "report"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "unreal_inspect",
+      "name": "unreal_inspect",
+      "description": "Read an Unreal compilation experiment, branches and compiler/ABI rejection reasons",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "experiment": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Absolute path to a saved CyShaderForge experiment bundle"
+          }
+        },
+        "required": [
+          "experiment"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "report": {
+            "type": "object",
+            "required": [
+              "schemaVersion",
+              "mode",
+              "capture",
+              "baseline",
+              "variants",
+              "gain_claim"
+            ]
+          }
+        },
+        "required": [
+          "report"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "unreal_prepare",
+      "name": "unreal_prepare",
+      "description": "Prepare selected Unreal HLSL and its material/VF/permutation context for the calling agent",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "experiment": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Absolute path to a saved CyShaderForge experiment bundle"
+          },
+          "parent": {
+            "type": "string",
+            "default": ""
+          },
+          "strategy": {
+            "enum": [
+              "memory_access",
+              "data_reuse",
+              "shared_memory",
+              "work_partition",
+              "thread_groups",
+              "loop_unroll",
+              "redundant_math"
+            ],
+            "default": "redundant_math"
+          },
+          "scene": {
+            "type": "string",
+            "default": ""
+          }
+        },
+        "required": [
+          "experiment"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "parent": {
+            "type": "string"
+          },
+          "context_id": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "parent",
+          "context_id",
+          "prompt"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "unreal_propose",
+      "name": "unreal_propose",
+      "description": "Compile a complete Unreal HLSL proposal in an isolated editor process; reject compiler or binding ABI errors. Output equivalence is a separate host validation.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "experiment": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Absolute path to a saved CyShaderForge experiment bundle"
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8388608
+          },
+          "parent": {
+            "type": "string",
+            "default": ""
+          },
+          "engine_root": {
+            "type": "string",
+            "minLength": 1
+          },
+          "host_project": {
+            "type": "string",
+            "minLength": 1
+          },
+          "worker_timeout": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 1800,
+            "default": 300
+          },
+          "provider": {
+            "type": "string",
+            "maxLength": 256,
+            "default": "external-mcp-sdk"
+          },
+          "changes": {
+            "type": "string",
+            "maxLength": 16000,
+            "default": ""
+          },
+          "transformation": {
+            "title": "Reusable transformation recipe v1",
+            "type": "object",
+            "required": [
+              "key",
+              "title",
+              "strategy",
+              "recipe"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "key": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9_.-]{0,127}$"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "strategy": {
+                "enum": [
+                  "memory_access",
+                  "data_reuse",
+                  "shared_memory",
+                  "work_partition",
+                  "thread_groups",
+                  "loop_unroll",
+                  "redundant_math",
+                  "manual"
+                ]
+              },
+              "recipe": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16000
+              },
+              "preconditions": {
+                "type": "array",
+                "maxItems": 64,
+                "items": {
+                  "type": "string",
+                  "maxLength": 2000
+                }
+              },
+              "scope": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "mode": {
+                    "enum": [
+                      "standalone",
+                      "unreal_host"
+                    ]
+                  },
+                  "backend": {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "stage": {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "family": {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "engine_version": {
+                    "type": "string",
+                    "maxLength": 256
+                  }
+                }
+              }
+            }
+          },
+          "strategy": {
+            "type": "string",
+            "maxLength": 256,
+            "default": "manual"
+          }
+        },
+        "required": [
+          "experiment",
+          "code",
+          "engine_root",
+          "host_project"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "experiment": {
+            "type": "string"
+          },
+          "variant": {
+            "type": "string"
+          },
+          "report": {
+            "type": "object",
+            "required": [
+              "schemaVersion",
+              "mode",
+              "capture",
+              "baseline",
+              "variants",
+              "gain_claim"
+            ]
+          }
+        },
+        "required": [
+          "experiment",
+          "variant",
+          "report"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": [
+        "gpu"
+      ]
+    },
+    {
+      "id": "unreal_export",
+      "name": "unreal_export",
+      "description": "Persist an Unreal experiment before MCP task cleanup, including native context, branches, diagnostics and compiled artifacts",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "experiment": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Absolute path to a saved CyShaderForge experiment bundle"
+          },
+          "destination": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "experiment",
+          "destination"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "report": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "directory",
+          "report"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "unreal_capture_set",
+      "name": "unreal_capture_set",
+      "description": "Capture explicit Global Shader type/permutation/format selections with NullRHI; retain partial native captures and per-selection errors. No GPU validation.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "selections": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "uniqueItems": true,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "shader_type",
+                "permutation",
+                "shader_format"
+              ],
+              "properties": {
+                "shader_type": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "permutation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "shader_format": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                }
+              }
+            }
+          },
+          "destination": {
+            "type": "string",
+            "default": ""
+          },
+          "engine_root": {
+            "type": "string",
+            "minLength": 1
+          },
+          "host_project": {
+            "type": "string",
+            "minLength": 1
+          },
+          "worker_timeout": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 1800,
+            "default": 300
+          }
+        },
+        "required": [
+          "selections",
+          "engine_root",
+          "host_project"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "index": {
+            "type": "string"
+          },
+          "metadata": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "directory",
+          "index",
+          "metadata"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": [
+        "gpu"
+      ]
+    },
+    {
+      "id": "unreal_workloads",
+      "name": "unreal_workloads",
+      "description": "List explicit host workload adapters and their applicability; catalog membership or compilation never implies output validation.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "experiment": {
+            "type": "string",
+            "default": ""
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "workloads": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "scope": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workloads",
+          "scope"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "unreal_validate",
+      "name": "unreal_validate",
+      "description": "Execute original and selected compiled artifact on the Unreal RHI using a bounded controlled compute/raster/material workload, independently check readbacks and companion identity, retain per-configuration validation. No benchmark or cook authorization.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "experiment": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Absolute path to a saved CyShaderForge experiment bundle"
+          },
+          "variant": {
+            "type": "string",
+            "default": ""
+          },
+          "workload": {
+            "enum": [
+              "auto",
+              "controlled_global_v1",
+              "controlled_runtime_global_v1",
+              "controlled_vertex_v1",
+              "controlled_pixel_v1",
+              "controlled_material_v1",
+              "controlled_material_parameters_v1",
+              "controlled_material_texture_v1",
+              "controlled_material_mips_v1",
+              "controlled_material_trilinear_v1",
+              "controlled_material_array_v1"
+            ],
+            "default": "auto"
+          },
+          "engine_root": {
+            "type": "string",
+            "minLength": 1
+          },
+          "host_project": {
+            "type": "string",
+            "minLength": 1
+          },
+          "backend": {
+            "enum": [
+              "d3d12",
+              "vulkan"
+            ],
+            "default": "d3d12"
+          },
+          "adapter": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0
+          },
+          "worker_timeout": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 1800,
+            "default": 300
+          }
+        },
+        "required": [
+          "experiment",
+          "engine_root",
+          "host_project"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "experiment": {
+            "type": "string"
+          },
+          "variant": {
+            "type": "string"
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "validation": {
+            "type": "object"
+          },
+          "report": {
+            "type": "object",
+            "required": [
+              "schemaVersion",
+              "mode",
+              "capture",
+              "baseline",
+              "variants",
+              "gain_claim"
+            ]
+          }
+        },
+        "required": [
+          "experiment",
+          "variant",
+          "passed",
+          "validation",
+          "report"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": [
+        "gpu"
+      ]
+    },
+    {
+      "id": "memory_record",
+      "name": "memory_record",
+      "description": "Store one saved transformation and its verified evidence. Reimporting copies or identical executable pairs does not increase its score.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "experiment": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Absolute path to a saved CyShaderForge experiment bundle"
+          },
+          "variant": {
+            "type": "string",
+            "minLength": 1
+          },
+          "transformation": {
+            "title": "Reusable transformation recipe v1",
+            "type": "object",
+            "required": [
+              "key",
+              "title",
+              "strategy",
+              "recipe"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "key": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9_.-]{0,127}$"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "strategy": {
+                "enum": [
+                  "memory_access",
+                  "data_reuse",
+                  "shared_memory",
+                  "work_partition",
+                  "thread_groups",
+                  "loop_unroll",
+                  "redundant_math",
+                  "manual"
+                ]
+              },
+              "recipe": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16000
+              },
+              "preconditions": {
+                "type": "array",
+                "maxItems": 64,
+                "items": {
+                  "type": "string",
+                  "maxLength": 2000
+                }
+              },
+              "scope": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "mode": {
+                    "enum": [
+                      "standalone",
+                      "unreal_host"
+                    ]
+                  },
+                  "backend": {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "stage": {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "family": {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "engine_version": {
+                    "type": "string",
+                    "maxLength": 256
+                  }
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "experiment",
+          "variant"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "recorded": {
+            "type": "boolean"
+          },
+          "evidence_id": {
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "measured_gain",
+              "no_gain",
+              "rejected_validation",
+              "rejected_compile",
+              "rejected_abi",
+              "compile_only",
+              "inconclusive",
+              "binary_identical",
+              "lineage_gain_unattributed",
+              "unstable",
+              "validated_only",
+              "rejected_host_validation"
+            ]
+          },
+          "pattern": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "recorded",
+          "evidence_id",
+          "outcome",
+          "pattern"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "memory_search",
+      "name": "memory_search",
+      "description": "Find reusable transformation recipes, preconditions, historical scores per configuration and empirical examples. No automatic application.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "default": "",
+            "maxLength": 4000
+          },
+          "strategy": {
+            "type": "string",
+            "default": ""
+          },
+          "context": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "mode": {
+                "type": "string"
+              },
+              "backend": {
+                "type": "string"
+              },
+              "stage": {
+                "type": "string"
+              },
+              "family": {
+                "type": "string"
+              },
+              "engine_version": {
+                "type": "string"
+              },
+              "configuration_id": {
+                "type": "string"
+              },
+              "gpu_name": {
+                "type": "string"
+              }
+            }
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 5
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "matches": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "usage": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "directory",
+          "matches",
+          "usage"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "memory_export",
+      "name": "memory_export",
+      "description": "Export local evidence JSONL with before/after sources, constraints, raw measurements, labels and grouped train/validation split. No training or upload.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "destination": {
+            "type": "string",
+            "minLength": 1
+          },
+          "outcomes": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "measured_gain",
+                "no_gain",
+                "rejected_validation",
+                "rejected_compile",
+                "rejected_abi",
+                "compile_only",
+                "inconclusive",
+                "binary_identical",
+                "lineage_gain_unattributed",
+                "unstable",
+                "validated_only",
+                "rejected_host_validation"
+              ]
+            }
+          }
+        },
+        "required": [
+          "destination"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "dataset": {
+            "type": "string"
+          },
+          "manifest": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "directory",
+          "dataset",
+          "manifest"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "unreal_override_install",
+      "name": "unreal_override_install",
+      "description": "Preflight actual compiled engine hooks, independently verify scene evidence, install a persistent project-only override manifest with backups and a guarded rollback transaction. No engine mutation or cook claim.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "package": {
+            "type": "string",
+            "minLength": 1
+          },
+          "engine_root": {
+            "type": "string",
+            "minLength": 1
+          },
+          "host_project": {
+            "type": "string",
+            "minLength": 1
+          },
+          "worker_timeout": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 1800,
+            "default": 300
+          }
+        },
+        "required": [
+          "package",
+          "engine_root",
+          "host_project"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "transaction": {
+            "type": "string"
+          },
+          "directory": {
+            "type": "string"
+          },
+          "manifest": {
+            "type": "string"
+          },
+          "installed": {
+            "const": true
+          },
+          "cook_tested": {
+            "const": false
+          }
+        },
+        "required": [
+          "transaction",
+          "directory",
+          "manifest",
+          "installed",
+          "cook_tested"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "unreal_override_rollback",
+      "name": "unreal_override_rollback",
+      "description": "Restore the preceding project override manifest only if no later edits occurred; preserve installed immutable packages and transaction provenance.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "host_project": {
+            "type": "string",
+            "minLength": 1
+          },
+          "transaction": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          }
+        },
+        "required": [
+          "host_project",
+          "transaction"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "transaction": {
+            "type": "string"
+          },
+          "restored": {
+            "const": true
+          },
+          "packages_retained": {
+            "const": true
+          }
+        },
+        "required": [
+          "transaction",
+          "restored",
+          "packages_retained"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "unreal_scene_fixture",
+      "name": "unreal_scene_fixture",
+      "description": "Create an ordinary surface, lit or post-process Unreal material in a saved map; snapshot recursive asset dependencies, resident shader identities and observed compiler jobs.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "engine_root": {
+            "type": "string",
+            "minLength": 1
+          },
+          "host_project": {
+            "type": "string",
+            "minLength": 1
+          },
+          "backend": {
+            "enum": [
+              "d3d12",
+              "vulkan"
+            ],
+            "default": "d3d12"
+          },
+          "adapter": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0
+          },
+          "worker_timeout": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 1800,
+            "default": 300
+          },
+          "kind": {
+            "enum": [
+              "surface",
+              "lit",
+              "post_process"
+            ],
+            "default": "surface"
+          },
+          "destination": {
+            "type": "string",
+            "default": ""
+          }
+        },
+        "required": [
+          "engine_root",
+          "host_project"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "scene": {
+            "type": "string"
+          },
+          "index": {
+            "type": "string"
+          },
+          "metadata": {
+            "type": "object"
+          },
+          "log": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "directory",
+          "scene",
+          "index",
+          "metadata",
+          "log"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": [
+        "gpu"
+      ]
+    },
+    {
+      "id": "unreal_scene_inspect",
+      "name": "unreal_scene_inspect",
+      "description": "Verify a scene bundle and inspect its cameras, assets and exact resident shader identities; no execution claim.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "scene": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "scene"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "scene": {
+            "type": "object"
+          },
+          "scene_sha256": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "benchmarked": {
+            "const": false
+          },
+          "cook_enabled": {
+            "const": false
+          }
+        },
+        "required": [
+          "scene",
+          "scene_sha256",
+          "scope",
+          "benchmarked",
+          "cook_enabled"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "unreal_scene_export",
+      "name": "unreal_scene_export",
+      "description": "Export scene assets, camera definitions, resident shader ids and observed debug jobs with checksums before MCP session cleanup.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "scene": {
+            "type": "string",
+            "minLength": 1
+          },
+          "destination": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "scene",
+          "destination"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "scene": {
+            "type": "string"
+          },
+          "index": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "directory",
+          "scene",
+          "index"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "unreal_scene_capture",
+      "name": "unreal_scene_capture",
+      "description": "Snapshot an existing project map, target material, recursive on-disk dependencies, cameras and selected resident Global shaders; capture observed material compiler jobs without saving project assets.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "object"
+          },
+          "destination": {
+            "type": "string",
+            "default": ""
+          },
+          "engine_root": {
+            "type": "string",
+            "minLength": 1
+          },
+          "host_project": {
+            "type": "string",
+            "minLength": 1
+          },
+          "backend": {
+            "enum": [
+              "d3d12",
+              "vulkan"
+            ],
+            "default": "d3d12"
+          },
+          "adapter": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0
+          },
+          "worker_timeout": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 1800,
+            "default": 300
+          }
+        },
+        "required": [
+          "plan",
+          "engine_root",
+          "host_project"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "scene": {
+            "type": "string"
+          },
+          "index": {
+            "type": "string"
+          },
+          "metadata": {
+            "type": "object"
+          },
+          "log": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "directory",
+          "scene",
+          "index",
+          "metadata",
+          "log"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": [
+        "gpu"
+      ]
+    },
+    {
+      "id": "unreal_scene_validate",
+      "name": "unreal_scene_validate",
+      "description": "Substitute an ABI-compatible compiled Global/Material/Mesh Material shader in an isolated Unreal editor; render the declared map and cameras, compare repeated/restored originals and candidate, require a different coverage probe in every case, and retain readbacks. No benchmark/cook authorization.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "experiment": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Absolute path to a saved CyShaderForge experiment bundle"
+          },
+          "variant": {
+            "type": "string",
+            "default": ""
+          },
+          "probe_variant": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scene": {
+            "type": "string",
+            "minLength": 1
+          },
+          "engine_root": {
+            "type": "string",
+            "minLength": 1
+          },
+          "host_project": {
+            "type": "string",
+            "minLength": 1
+          },
+          "backend": {
+            "enum": [
+              "d3d12",
+              "vulkan"
+            ],
+            "default": "d3d12"
+          },
+          "adapter": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0
+          },
+          "worker_timeout": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 1800,
+            "default": 300
+          }
+        },
+        "required": [
+          "experiment",
+          "probe_variant",
+          "scene",
+          "engine_root",
+          "host_project"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "experiment": {
+            "type": "string"
+          },
+          "variant": {
+            "type": "string"
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "validation": {
+            "type": "object"
+          },
+          "report": {
+            "type": "object",
+            "required": [
+              "schemaVersion",
+              "mode",
+              "capture",
+              "baseline",
+              "variants",
+              "gain_claim"
+            ]
+          }
+        },
+        "required": [
+          "experiment",
+          "variant",
+          "passed",
+          "validation",
+          "report"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": [
+        "gpu"
+      ]
+    },
+    {
+      "id": "unreal_cook",
+      "name": "unreal_cook",
+      "description": "Cook declared Windows maps in an isolated Unreal process using actual source-engine hooks; retain exact compiler captures, applied-override audit and cooked-file hashes. Missing selected jobs remain unexercised; no packaged runtime equivalence or performance claim.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "maps": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^/(Game|[A-Za-z][A-Za-z0-9_]*)/[A-Za-z0-9_/]+$"
+            }
+          },
+          "destination": {
+            "type": "string",
+            "default": ""
+          },
+          "capture_filter": {
+            "type": "string",
+            "default": "",
+            "maxLength": 256
+          },
+          "required_contexts": {
+            "type": "array",
+            "maxItems": 256,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "default": []
+          },
+          "engine_root": {
+            "type": "string",
+            "minLength": 1
+          },
+          "host_project": {
+            "type": "string",
+            "minLength": 1
+          },
+          "worker_timeout": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 7200,
+            "default": 1800
+          }
+        },
+        "required": [
+          "maps",
+          "engine_root",
+          "host_project"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "metadata": {
+            "type": "object"
+          },
+          "log": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "directory",
+          "metadata",
+          "log"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": [
+        "gpu"
+      ]
+    },
+    {
+      "id": "unreal_runtime_run",
+      "name": "unreal_runtime_run",
+      "description": "Run the opt-in Unreal Runtime Qualification Harness in an isolated game process; verify seven GPU readbacks and guards against an independent integer CPU oracle and optionally require the selected compiler output hash. No general game performance claim.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "game_executable": {
+            "type": "string",
+            "minLength": 1
+          },
+          "project": {
+            "type": "string",
+            "default": ""
+          },
+          "destination": {
+            "type": "string",
+            "default": ""
+          },
+          "backend": {
+            "enum": [
+              "d3d12",
+              "vulkan"
+            ],
+            "default": "d3d12"
+          },
+          "adapter": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0
+          },
+          "worker_timeout": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 1800,
+            "default": 300
+          },
+          "require_cooked": {
+            "type": "boolean",
+            "default": true
+          },
+          "expected_output_hash": {
+            "type": "string",
+            "default": "",
+            "pattern": "^(?:[a-fA-F0-9]{16}|[a-fA-F0-9]{40})?$"
+          }
+        },
+        "required": [
+          "game_executable"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "metadata": {
+            "type": "object"
+          },
+          "log": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "directory",
+          "metadata",
+          "log"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": [
+        "gpu"
+      ]
+    }
+  ],
+  "standaloneExecutable": "CyShaderForge.exe"
+}

@@ -1,0 +1,32 @@
+# Local runtimes, downloaded dependencies, measurements and private experiments.
+/runtime/
+/external/
+/data/
+/NVIDIA Corporation/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+*.py[cod]
+.venv/
+.env
+.env.*
+!.env.example
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.pdb
+*.dmp
+*.sqlite3*
+*.log
+/CyShaderForge.exe
+/integrations/unreal/**/Binaries/
+/integrations/unreal/**/Intermediate/
+/integrations/unreal/**/Saved/
+/integrations/unreal/**/DerivedDataCache/
+/integrations/unreal/Host/Content/
+# The editor can add credentials and machine settings here. Publish a template.
+/integrations/unreal/Host/Config/DefaultEngine.ini
+/integrations/unreal/Host/Config/DefaultEditor.ini
+/integrations/unreal/Host/Config/DefaultEditorPerProjectUserSettings.ini

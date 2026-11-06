@@ -1,0 +1,7 @@
+cbuffer Root:register(b0) { uint Count; uint Mask; uint2 Reserved; }
+RaytracingAccelerationStructure Scene:register(t0,space1);
+struct Ray { float3 origin; float tmin; float3 direction; float tmax; };
+struct Result { uint hit; uint instance; uint primitive; float distance; };
+struct CallData { uint tag; };
+StructuredBuffer<Ray> Rays:register(t1,space1);
+RWStructuredBuffer<Result> Output:register(u0);

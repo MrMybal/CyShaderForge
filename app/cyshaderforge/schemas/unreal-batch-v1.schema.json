@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CyShaderForge observed Unreal compilation batch v1",
+  "type": "object", "additionalProperties": false,
+  "required": ["schemaVersion", "kind", "created", "engine_version", "index_sha256", "material", "jobs", "scope"],
+  "properties": {
+    "schemaVersion": {"const": 1}, "kind": {"const": "CyShaderForge.UnrealBatch"},
+    "created": {"type": "string"}, "engine_version": {"type": "string", "pattern": "^5\\.[5-8]\\.[0-9]+-"},
+    "index_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}, "material": {"type": "string"}, "scope": {"type": "string"},
+    "material_context": {"type": "object", "required": ["asset_path", "asset_file", "asset_sha256", "shader_output_hash"], "properties": {
+      "asset_path": {"type": "string"}, "asset_file": {"type": "string"},
+      "input_suite": {"type": "object", "description": "Immutable controlled Material inputs v1; must match the snapshotted source index"},
+      "dependencies": {"type": "array", "maxItems": 16, "items": {"type": "object"}, "description": "Retained material dependencies; identities must match the source index"},
+      "asset_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}, "shader_output_hash": {"type": "string", "pattern": "^(?:[a-fA-F0-9]{16}|[a-fA-F0-9]{40})$"}
+    }},
+    "jobs": {"type": "array", "minItems": 1, "maxItems": 64, "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "selection", "file", "sha256", "origin", "state", "attempts"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-f0-9]{64}$"}, "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "file": {"type": "string"}, "origin": {"type": "string"},
+        "source_kind": {"enum": ["native_capture"]},
+        "state": {"enum": ["pending", "running", "compiled", "rejected_compile", "error"]},
+        "selection": {"type": "object", "required": ["shader_format", "stage", "entry", "shader_type", "family", "vertex_factory", "permutation"],
+          "additionalProperties": false, "properties": {
+            "shader_format": {"type": "string"}, "stage": {"type": "string"}, "entry": {"type": "string"}, "shader_type": {"type": "string"},
+            "family": {"type": "string"}, "vertex_factory": {"type": "string"}, "permutation": {"type": "integer", "minimum": 0}
+          }},
+        "attempts": {"type": "array", "items": {"type": "object", "additionalProperties": false,
+          "required": ["id", "directory", "state", "started"], "properties": {
+            "id": {"type": "string"}, "directory": {"type": "string"}, "started": {"type": "string"}, "finished": {"type": "string"},
+            "state": {"enum": ["running", "compiled", "rejected_compile", "error", "interrupted"]},
+            "experiment": {"type": "string"}, "error": {"type": "string"}
+          }}}
+      }
+    }}
+  }
+}

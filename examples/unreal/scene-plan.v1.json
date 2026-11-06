@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "kind": "unreal_scene_v1",
+  "map": "/Game/CysfScene/Scene",
+  "material": "/Game/CysfScene/M_Surface",
+  "global_shaders": [
+    {"shader_type": "FSceneCapturePS", "permutation_id": 0},
+    {"shader_type": "FScreenVS", "permutation_id": 0}
+  ],
+  "warmup_frames": 2,
+  "comparison": {"absolute": 0.0001, "relative": 0.0001},
+  "rendering": {"capture_source": "scene_color_hdr", "nanite": false, "post_processing": false, "tone_mapper": false},
+  "cases": [
+    {"id": "front", "width": 96, "height": 96, "location": [180, 0, 0], "rotation": [0, 180, 0], "fov": 60},
+    {"id": "side", "width": 96, "height": 64, "location": [180, 70, 0], "rotation": [0, 201.25, 0], "fov": 60}
+  ]
+}
