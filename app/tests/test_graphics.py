@@ -27,7 +27,8 @@ def test_real_offscreen_shader_pipeline_validation_export(tmp_path,scene):
         actor=runtime.authenticate(runtime.create_client('raster fixture')['token']); session=runtime.create_session(actor,temporary=False)['sessionId']
         def invoke(op,p):
             job=wait(runtime,actor,runtime.submit(actor,session,op,p)); assert job['state']=='Completed',job.get('error'); return job['outputs']
-        gpu={'adapter':adapter,'debug':os.getenv('CYSF_EXTENDED_DEBUG')=='1'}
+        gpu={'adapter':adapter,'debug':os.getenv('CYSF_EXTENDED_DEBUG')=='1',
+             'execution_target':os.getenv('CYSF_EXECUTION_TARGET','desktop'),'android_device':os.getenv('CYSF_ANDROID_DEVICE','')}
         original=invoke('run',{'project':str(file),**gpu,'conditions':'Offscreen raster conformance; uncontrolled clocks/thermals; no game frame performance claim'})
         baseline=original['report']['variants'][0]
         context=invoke('prepare',{'experiment':original['experiment'],'strategy':'loop_unroll'})

@@ -28,6 +28,25 @@ Each path used three views at 64×96, 96×96, and 96×64, two warmup frames, and
 
 The matrix retained 390 RGBA32F image readbacks, excluding export duplicates. Numerical comparisons used absolute/relative tolerances of 0.0001 and rejected non-finite values. Simulation was frozen; TAA, motion blur, and auto exposure were disabled. These checks concern declared output images, not every internal buffer or every game scene.
 
+## Existing-project Slate UI extension
+
+The subsequent UIMaterialLab trial exercises its saved linear-gradient UI Material through
+`TSlateMaterialShaderPSDefault` and non-instanced `TSlateMaterialShaderVSfalse`, permutation
+0, under the installed UE 5.5.4 build. D3D12 and Vulkan SM5/SM6 pass correct/wrong/probe
+controls on the RTX 3090 and AMD integrated GPU. Three cases declare 64×64, 127×37 and
+31×93 targets, RGBA tints and game times 0, 3 and 7 seconds. Each row retains five phases,
+and original images agree across independent workers on each GPU/backend configuration.
+
+The mixed Vulkan sequences retain 60 readbacks per GPU per level (240 across SM5/SM6) and pass actual CyToolsCore
+MCP partial export, session cleanup, resume and independent export verification. Their
+explicit Material-only mode snapshots five dependency files without loading the target
+map. A separate D3D12 pixel SDK trial qualifies that mode on RTX 3090. The full-map D3D12
+pixel/vertex proofs remain valid for their recorded module identities and scene bundles.
+Original project inputs remain unchanged. See [the UI workflow](UNREAL_UI_MATERIALS.md)
+for public preparation/qualification scripts and scope. Full widget behavior, additional
+Slate shaders and mobile UI remain separate qualifications. No timing or
+production cook authorization follows from these editor trials.
+
 ## Native cook and packaged Global Shader
 
 The Editor, Game, ShaderCompileWorker, and AutomationTool were built from the same private UE 5.5 source checkout, with the supplied RenderCore extension. The extension uses thread-safe callbacks, shader-map key contributions, exact build identities, and native captured-job finalization.

@@ -1,6 +1,6 @@
 # Sources et composants
 
-- CyShaderForge : code de ce dossier, MIT, copyright 2026 Cyberalien.
+- CyShaderForge autonome : GPL-3.0-only, copyright 2026 Cyberalien ; texte intégral dans `LICENSE` et `LICENCES/CyShaderForge.txt`. Les composants tiers conservent leurs licences propres.
 - [CyToolsCore](https://github.com/MrMybal/CyToolsCore), MIT, commit `05352e1d2f58f423fa2ad57b8eec48d2609f2626`.
 - [CyUI](https://github.com/MrMybal/CyUI), MIT, commit `a228501d9418550ce68d2d67b70cebbb8fa3ee2a`.
 - [nlohmann/json](https://github.com/nlohmann/json/tree/v3.11.3), MIT, version 3.11.3.

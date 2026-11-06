@@ -55,6 +55,7 @@ int32 UCyShaderForgeCommandlet::Main(const FString& Params)
     else if (Action == TEXT("SceneFixture")) bSuccess = CyShaderForge::SceneFixture(Destination, Error);
     else if (Action == TEXT("LitSceneFixture")) bSuccess = CyShaderForge::SceneFixture(Destination, Error,TEXT("lit"));
     else if (Action == TEXT("PostProcessSceneFixture")) bSuccess = CyShaderForge::SceneFixture(Destination, Error,TEXT("post_process"));
+    else if (Action == TEXT("PostProcessUVSceneFixture")) bSuccess = CyShaderForge::SceneFixture(Destination, Error,TEXT("post_process_uv"));
     else if (Action == TEXT("CaptureScene")) bSuccess = CyShaderForge::CaptureScene(Source, Destination, Error);
     else if (Action == TEXT("RenderScene")) bSuccess = CyShaderForge::RenderScene(Source, Destination, Error);
     else if (Action == TEXT("MaterialSmoke")) bSuccess = CyShaderForge::MaterialSmoke(Destination, Error);

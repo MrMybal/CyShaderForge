@@ -19,7 +19,11 @@ def test_real_mcp_stdio_catalogue(tmp_path):
                 assert initialized.serverInfo.name=='CyShaderForge'
                 catalog=await session.list_tools()
                 names={t.name for t in catalog.tools}
-                assert {'op_run','op_compile','op_capabilities','op_prepare','op_propose','op_export','cy_cancel_job','cy_finish_task'}<=names
+                assert {'op_run','op_compile','op_capabilities','op_prepare','op_propose','op_export',
+                    'op_unreal_android_run','op_unreal_android_package','op_unreal_android_validate','op_unreal_android_scene_validate',
+                    'op_unreal_android_campaign_create','op_unreal_android_campaign_run','op_unreal_android_campaign_inspect','op_unreal_android_campaign_export',
+                    'op_unreal_android_campaign_preview',
+                    'cy_cancel_job','cy_finish_task'}<=names
                 result=await session.call_tool('cy_describe',{})
                 assert not result.isError
     asyncio.run(exercise())

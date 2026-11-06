@@ -6,6 +6,9 @@ import re
 import shutil
 import uuid
 import difflib
+import sqlite3
+from contextlib import closing
+from cytools_core.storage import RuntimeLock
 from .history import History
 from .project import confined, digest, write_json
 from jsonschema import Draft202012Validator,ValidationError
@@ -113,6 +116,18 @@ def verify(history):
         for validation in node['result'].get('host_validations',[]):
             from .unreal_validation import verify_record
             verify_record(history.root,capture,node,validation)
+        for validation in node['result'].get('android_validations',[]):
+            from .unreal_android_validation import verify_record as verify_android
+            verify_android(history.root,capture,node,validation)
+        for validation in node['result'].get('android_buffer_validations',[]):
+            from .unreal_android_buffer import verify_record as verify_android_buffer
+            verify_android_buffer(history.root,capture,node,validation)
+        for validation in node['result'].get('android_texture_validations',[]):
+            from .unreal_android_texture import verify_record as verify_android_texture
+            verify_android_texture(history.root,capture,node,validation)
+        for validation in node['result'].get('android_scene_validations',[]):
+            from .unreal_android_material import verify_record as verify_android_material
+            verify_android_material(history.root,capture,node,validation)
     return capture
 
 
@@ -163,6 +178,30 @@ def prepare(root, parent=None, strategy='redundant_math'):
             'material_context':capture.get('material_context'), 'uniform_buffer_layouts':capture.get('uniform_buffer_layouts',{}),
             'material_resource_inputs':resource_inputs,
             'host_workload':adapter_for(capture),
+            'android_buffer_workload':({'operation':'unreal_android_buffer_validate',
+                'requires':['qualification_apk_with_runtime_library_hook','compiled_candidate','compute_plan'],
+                'plan':'CyShaderForge.UnrealBufferComputePlan v1; 1 through 16 cases with explicit uint32 input arrays and multiplier/addend/xor_mask',
+                'abi':'Preserve Count, Multiplier, Addend, XorMask, Input SRV, Output UAV, and numthreads(64,1,1)',
+                'oracle':'((Input[i] * multiplier + addend) modulo 2^32) XOR xor_mask; 64 sentinel guard elements',
+                'trials':['baseline','candidate','restored'], 'benchmarked':False}
+                if capture['selection'].get('shader_type')=='FCysfBufferProbeCS' and
+                capture['selection'].get('shader_format')=='SF_VULKAN_ES31_ANDROID' else None),
+            'android_texture_workload':({'operation':'unreal_android_texture_validate',
+                'requires':['qualification_apk_with_runtime_library_hook','compiled_candidate','compute_plan'],
+                'plan':'CyShaderForge.UnrealTextureComputePlan v1; declared R32_UINT Texture2D complete mip chains and scalar cases',
+                'abi':'Preserve Width, Height, MipLevel, Multiplier, Addend, XorMask, InputTexture SRV, Output UAV and numthreads(8,8,1)',
+                'oracle':'((Load(x,y,MipLevel) * multiplier + addend) modulo 2^32) XOR xor_mask; 64 sentinel output guards',
+                'trials':['baseline','candidate','restored'],'benchmarked':False}
+                if capture['selection'].get('shader_type')=='FCysfTextureProbeCS' and
+                capture['selection'].get('shader_format')=='SF_VULKAN_ES31_ANDROID' else None),
+            'android_scene_workload':({'operation':'unreal_android_scene_validate','requires':['qualification_apk_with_runtime_library_hook','map','exact_material_object_path','compiled_visible_probe'],
+                'optional_scene_plan':'CyShaderForge.AndroidScenePlan v1; 1 through 16 named cameras, explicit transforms/FOV/extents; every case must observe the probe',
+                'post_process_profile':({'requires':'Explicit scene_plan.rendering.mobile_hdr=true and a matching cooked HDR APK',
+                    'controls':'Preserve PostProcessInput textures, Material/View bindings and fullscreen stage signatures; visible probe and restored references are mandatory'}
+                    if capture['selection'].get('shader_type','').startswith('FPostProcessMaterial') else None),
+                'scope':'Declared camera plan, or three legacy default views; no automatic production cook authorization'}
+                if capture['selection'].get('family') in ('material','mesh_material') and capture['selection'].get('stage') in ('pixel','vertex') and
+                capture['selection'].get('shader_format')=='SF_VULKAN_ES31_ANDROID' else None),
             'strategy': strategy, 'constraints': ['Preserve entry points, resource bindings and parameter ABI',
                 'Preserve stage input/output signatures, payload layouts and thread group dimensions; the Unreal CPU submission code is not rewritten',
                 'Preserve shader outputs and precision; do not assume compilation proves equivalence',
@@ -172,6 +211,16 @@ def prepare(root, parent=None, strategy='redundant_math'):
                 'hardware':(r.get('receipt') or {}).get('hardware'),
                 'failed_cases':[c['id'] for c in (r.get('assessment') or r.get('receipt') or {}).get('cases',[]) if not c['passed']]}
                 for v in h.variants() for r in v['result'].get('host_validations',[])][-8:],
+            'android_validation_feedback':[{'variant':v['id'],'workload':r['workload_id'],'state':r['state'],
+                'hardware':(r.get('receipt') or {}).get('android'),
+                'failed_cases':[c['count'] for c in (r.get('receipt') or {}).get('cases',[]) if not c['passed']]}
+                for v in h.variants() for r in v['result'].get('android_validations',[])][-8:],
+            'android_scene_feedback':[{'variant':v['id'],'state':r['state'],'assessment':r.get('assessment')}
+                for v in h.variants() for r in v['result'].get('android_scene_validations',[])][-8:],
+            'android_buffer_feedback':[{'variant':v['id'],'state':r['state'],'assessment':r.get('assessment')}
+                for v in h.variants() for r in v['result'].get('android_buffer_validations',[])][-8:],
+            'android_texture_feedback':[{'variant':v['id'],'state':r['state'],'assessment':r.get('assessment')}
+                for v in h.variants() for r in v['result'].get('android_texture_validations',[])][-8:],
             'feedback': [{'variant': n['id'], 'status': n['status'], 'reason': n['reason']} for n in h.variants()[-5:]]}}
 
 
@@ -250,12 +299,26 @@ def propose(context, root, code, worker, engine, host_project, parent=None, meta
     return {'experiment': str(root), 'variant': vid, 'report': report(root)}
 
 
-def export(root, destination):
+def snapshot(root, destination):
     root = Path(root).resolve(); destination = Path(destination).resolve()
-    value = report(root)
     if destination.exists() or destination.is_relative_to(root):
         raise ValueError('Choose a new export directory outside the experiment')
-    shutil.copytree(root, destination / 'experiment', ignore=shutil.ignore_patterns('*.sqlite3-wal', '*.sqlite3-shm', 'experiment.lock.sqlite3'))
+    # A raw copy of history.sqlite3 can omit committed WAL pages. Hold the same
+    # writer lock as History and use SQLite's snapshot API before checking the copy.
+    with closing(RuntimeLock(root/'experiment.lock.sqlite3')), History(root,writable=False) as history:
+        verify(history)
+        shutil.copytree(root, destination, ignore=shutil.ignore_patterns('*.sqlite3-wal', '*.sqlite3-shm', '*.lock.sqlite3*'))
+        with closing(sqlite3.connect(destination/'history.sqlite3')) as database:
+            history.db.backup(database)
+    report(destination)
+    return destination
+
+
+def export(root, destination):
+    root = Path(root).resolve(); destination = Path(destination).resolve()
+    if destination.exists() or destination.is_relative_to(root):
+        raise ValueError('Choose a new export directory outside the experiment')
+    snapshot(root,destination/'experiment')
     value = report(destination / 'experiment')
     write_json(destination / 'report.json', value)
     write_json(destination / 'checksums.json', {p.relative_to(destination).as_posix(): digest(p)

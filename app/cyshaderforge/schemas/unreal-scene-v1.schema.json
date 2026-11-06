@@ -6,15 +6,16 @@
   "properties":{
     "schemaVersion":{"const":1},"kind":{"const":"unreal_scene_v1"},
     "engine_version":{"type":"string","pattern":"^5\\.[5-8]\\.[0-9]+-"},
-    "map":{"type":"string","pattern":"^/[A-Za-z0-9_/]+$"},
-    "material":{"type":"string","pattern":"^(/[A-Za-z0-9_/]+)?$"},
+    "map":{"type":"string","pattern":"^(/[A-Za-z0-9_/-]+)?$"},
+    "material":{"type":"string","pattern":"^(/[A-Za-z0-9_/-]+)?$"},
     "shader_provider":{"type":"string","pattern":"^[A-Za-z0-9_.-]{1,128}$"},
     "provider_context":{"type":"object"},
     "host_environment":{"type":"object","description":"SHA-256 of project/configuration/module inputs and readable render CVars; configuration file contents and credentials are not copied"},
-    "additional_packages":{"type":"array","maxItems":128,"uniqueItems":true,"items":{"type":"string","pattern":"^/[A-Za-z0-9_/]+$"}},
+    "additional_packages":{"type":"array","maxItems":128,"uniqueItems":true,"items":{"type":"string","pattern":"^/[A-Za-z0-9_/-]+$"}},
+    "unresolved_soft_packages":{"type":"array","maxItems":128,"uniqueItems":true,"items":{"type":"string","pattern":"^/[A-Za-z0-9_/-]+$"},"description":"Optional package dependencies absent at capture; required dependencies still fail. Replay must verify these remain absent."},
     "assets":{"type":"array","minItems":1,"maxItems":512,"items":{"type":"object","additionalProperties":false,
       "required":["package","extension","file","sha256"],"properties":{
-        "package":{"type":"string","pattern":"^/[A-Za-z0-9_/]+$"},"extension":{"enum":[".uasset",".umap",".uexp",".ubulk",".uptnl"]},
+        "package":{"type":"string","pattern":"^/[A-Za-z0-9_/-]+$"},"extension":{"enum":[".uasset",".umap",".uexp",".ubulk",".uptnl"]},
         "file":{"type":"string","minLength":1},"sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"}}}},
     "resident_shaders":{"type":"array","maxItems":65536,"items":{"type":"object","additionalProperties":false,
       "required":["shader_type","vertex_factory","permutation_id","output_hash"],"properties":{
@@ -22,14 +23,30 @@
         "output_hash":{"type":"string","pattern":"^(?:[a-fA-F0-9]{16}|[a-fA-F0-9]{40})$"}}}},
     "warmup_frames":{"type":"integer","minimum":1,"maximum":32},
     "rendering":{"type":"object","additionalProperties":false,"properties":{
-      "capture_source":{"enum":["scene_color_hdr","final_color_hdr","scene_depth","device_depth","normal","base_color"]},
+      "capture_source":{"enum":["scene_color_hdr","final_color_hdr","scene_depth","device_depth","normal","base_color","ui_material"]},
+      "material_only":{"type":"boolean"},
       "nanite":{"type":"boolean"},"post_processing":{"type":"boolean"},"tone_mapper":{"type":"boolean"}}},
     "comparison":{"type":"object","additionalProperties":false,"required":["absolute","relative"],"properties":{
       "absolute":{"type":"number","minimum":0,"maximum":0.1},"relative":{"type":"number","minimum":0,"maximum":0.1}}},
     "cases":{"type":"array","minItems":1,"maxItems":32,"items":{"type":"object","additionalProperties":false,
-      "required":["id","width","height","location","rotation","fov"],"properties":{
+      "required":["id","width","height"],"properties":{
         "id":{"type":"string","pattern":"^[a-zA-Z0-9_-]{1,64}$"},"width":{"type":"integer","minimum":1,"maximum":2048},"height":{"type":"integer","minimum":1,"maximum":2048},
-        "location":{"$ref":"#/$defs/vector"},"rotation":{"$ref":"#/$defs/vector"},"fov":{"type":"number","minimum":5,"maximum":150}}}}
+        "location":{"$ref":"#/$defs/vector"},"rotation":{"$ref":"#/$defs/vector"},"fov":{"type":"number","minimum":5,"maximum":150},
+        "time_seconds":{"type":"number","minimum":0,"maximum":3600},
+        "tint":{"type":"array","minItems":4,"maxItems":4,"items":{"type":"number","minimum":0,"maximum":1}}}}}
   },
+  "allOf":[{
+    "if":{"required":["rendering"],"properties":{"rendering":{"required":["capture_source"],"properties":{"capture_source":{"const":"ui_material"}}}}},
+    "then":{"properties":{"material":{"minLength":1},"rendering":{"properties":{"nanite":{"const":false},"post_processing":{"const":false},"tone_mapper":{"const":false}}},
+      "cases":{"items":{"required":["tint"],"not":{"anyOf":[{"required":["location"]},{"required":["rotation"]},{"required":["fov"]}]}}}}},
+    "else":{"properties":{"cases":{"items":{"required":["location","rotation","fov"],"not":{"anyOf":[{"required":["tint"]},{"required":["time_seconds"]}]}}}}}
+  },{
+    "if":{"properties":{"cases":{"contains":{"required":["time_seconds"]}}}},
+    "then":{"properties":{"cases":{"items":{"required":["time_seconds"]}}}}
+  },{
+    "if":{"required":["rendering"],"properties":{"rendering":{"required":["material_only"],"properties":{"material_only":{"const":true}}}}},
+    "then":{"properties":{"map":{"const":""},"rendering":{"required":["capture_source"],"properties":{"capture_source":{"const":"ui_material"}}}}},
+    "else":{"properties":{"map":{"minLength":1}}}
+  }],
   "$defs":{"vector":{"type":"array","minItems":3,"maxItems":3,"items":{"type":"number","minimum":-10000000,"maximum":10000000}}}
 }

@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CyShaderForge declared Unreal uint32 buffer compute plan v1",
+  "type": "object", "additionalProperties": false,
+  "required": ["schemaVersion", "kind", "cases"],
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "kind": {"const": "CyShaderForge.UnrealBufferComputePlan"},
+    "cases": {
+      "type": "array", "minItems": 1, "maxItems": 16,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "inputs", "multiplier", "addend", "xor_mask"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$"},
+          "inputs": {"type": "array", "maxItems": 65536, "items": {"type": "integer", "minimum": 0, "maximum": 4294967295}},
+          "multiplier": {"type": "integer", "minimum": 0, "maximum": 4294967295},
+          "addend": {"type": "integer", "minimum": 0, "maximum": 4294967295},
+          "xor_mask": {"type": "integer", "minimum": 0, "maximum": 4294967295}
+        }
+      }
+    }
+  }
+}

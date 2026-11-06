@@ -39,7 +39,7 @@ TRANSLATIONS={
  "Save the project before measuring edited source or tests.":"Enregistrez le projet avant de mesurer le code ou les tests modifiés.",
  "Include dependencies and resources":"Dépendances et ressources","Logs":"Journal","Copy logs":"Copier le journal",
  "Constants (JSON)":"Constantes (JSON)","Apply constants":"Appliquer les constantes","Input file":"Fichier d’entrée","Expected file":"Fichier de référence",
- "Backend":"Backend","Discover GPUs":"Détecter les GPU",
+ "Backend":"Backend","Discover GPUs":"Détecter les GPU","Execution target":"Cible d’exécution","ADB device (optional)":"Appareil ADB (facultatif)",
  "Save the backend choice before running a new experiment.":"Enregistrez le choix du backend avant de lancer une nouvelle expérience."
  ,"Example project":"Projet d’exemple","Compile only":"Compiler uniquement","Advanced project JSON":"Configuration JSON avancée",
  "Apply project JSON":"Appliquer la configuration JSON","Compilation does not validate outputs or measure a gain.":"Compiler ne valide pas les sorties et ne mesure aucun gain.",
@@ -86,8 +86,21 @@ def main(argv=None):
     parser.add_argument('--unreal-show-inputs',action='store_true',help='Initially expand the immutable Unreal material inputs and dependencies')
     parser.add_argument('--memory-dir',default=None)
     parser.add_argument('--unreal-batch',default='')
+    parser.add_argument('--unreal-scene-suite',default='')
+    parser.add_argument('--quest-campaign',default='')
+    parser.add_argument('--quest-show-campaign-prepare',action='store_true')
+    parser.add_argument('--quest-show-campaign-preview',action='store_true')
     parser.add_argument('--data-dir',type=Path,default=ROOT/'data/jobs')
     parser.add_argument("--project",default=str(ROOT/"app/demo/project.cysf.json"))
+    parser.add_argument('--execution-target',choices=['desktop','android'],default='desktop')
+    parser.add_argument('--android-device',default='')
+    parser.add_argument('--quest-apk',default='')
+    parser.add_argument('--quest-proof',default='')
+    parser.add_argument('--quest-show-material',action='store_true',help='Initially expand cooked Material validation')
+    parser.add_argument('--quest-probe',default='',help='Initially select a compiled Material coverage probe')
+    parser.add_argument('--quest-scene-plan',default='',help='Cooked Android camera plan JSON')
+    parser.add_argument('--quest-compute-plan',default='',help='Declared buffer compute plan JSON')
+    parser.add_argument('--quest-show-buffer','--quest-show-compute',action='store_true')
     args=parser.parse_args(argv)
     settings=ROOT/"data/settings/desktop.json"
     prefs=json.loads(settings.read_text()) if settings.exists() else {}
@@ -111,6 +124,18 @@ def main(argv=None):
     state.update(unreal_backend=0,unreal_feature_level=1,unreal_adapter=0,unreal_jobs_query='',unreal_jobs_result=None,unreal_job_ids=set(),
         unreal_batch=args.unreal_batch,unreal_batch_result=None,unreal_batch_max=8,unreal_batch_retry=False,
         unreal_batch_export=str(ROOT/'data/exports/unreal-batch'))
+    state.update(unreal_suite=args.unreal_scene_suite,unreal_suite_result=None,unreal_suite_max=16,unreal_suite_retry=False,
+        unreal_suite_plan=str(ROOT/'examples/unreal/scene-suite.v1.json'),unreal_suite_destination=str(ROOT/'data/scene-suites/MySuite'),
+        unreal_suite_export=str(ROOT/'data/exports/unreal-scene-suite'))
+    state.update(execution_target=int(args.execution_target=='android'),android_device=args.android_device)
+    state.update(quest_apk=args.quest_apk,quest_destination=str(ROOT/'data/quest-proofs/trial'),quest_mode=0,
+        quest_xr=False,quest_expected_hash='',quest_proof=args.quest_proof,quest_result=None,
+        quest_package_destination=str(ROOT/'data/quest-packages/trial'),quest_baseline_apk='',quest_candidate_apk='',quest_map='/Game/CysfScene/Scene',
+        quest_material='/Game/CysfScene/M_Surface.M_Surface',quest_probe=args.quest_probe,quest_scene_plan=args.quest_scene_plan,
+        quest_compute_plan=args.quest_compute_plan or str(ROOT/'examples/unreal/buffer-compute-plan.v1.json'))
+    state.update(quest_campaign=args.quest_campaign,quest_campaign_result=None,quest_campaign_preview=None,quest_campaign_max=16,quest_campaign_retry=False,
+        quest_campaign_plan=str(ROOT/'examples/unreal/android-campaign.v1.json'),quest_campaign_rows='[]',
+        quest_campaign_destination=str(ROOT/'data/quest-campaigns/MyCampaign'),quest_campaign_export=str(ROOT/'data/exports/quest-campaign'))
     c.register_translations("fr",TRANSLATIONS); c.set_locale(state["lang"])
     label=c.tr_label
     runner=h.RunnerParams(); runner.app_window_params.window_title="CyShaderForge"
@@ -129,24 +154,55 @@ def main(argv=None):
         state["code"]=(Path(state["project_file"]).parent/state["project"]["source"]["file"]).read_text(encoding="utf-8-sig")
     def refresh():
         state["report"]=report(Path(state["experiment"])); state["variant_index"]=min(state["variant_index"],len(state["report"]["variants"])-1)
+        state['execution_target']=int(state['report']['environment'].get('execution_target',{}).get('kind')=='android_adb')
     def config():
-        return {"schemaVersion":1,"project":state["project_file"],"adapter":state["adapter"],"conditions":state["conditions"],"strategy":list(STRATEGIES)[state["strategy"]]}
+        return {"schemaVersion":1,"project":state["project_file"],"adapter":state["adapter"],"conditions":state["conditions"],"strategy":list(STRATEGIES)[state["strategy"]],
+            'execution_target':['desktop','android'][state['execution_target']],'android_device':state['android_device']}
     def save_config(): write_json(Path(state["config_file"]),config())
     def field(key,title):
         _,state[key]=i.input_text(label(title),state[key])
     def safe(action):
         try: action(); state["error"]=""
         except Exception as exc: state["error"]=str(exc); state["log"]+=traceback.format_exc()+"\n"
+    def open_quest_proof():
+        value=json.loads(Path(state['quest_proof']).read_text(encoding='utf-8-sig'))
+        if 'validation' in value:value=value['validation'].get('assessment') or value['validation'].get('receipt') or value
+        if not isinstance(value,dict) or not isinstance(value.get('passed'),bool):raise ValueError('Choose an Android proof or Material assessment with a verdict')
+        state['quest_result']={**value,**value.get('hardware',{})}
+    def adopt_material_context(value):
+        variants=value['variants'];state['unreal_variant']=min(state['unreal_variant'],len(variants)-1)
+        shader=value['capture']['selection'].get('shader_type')
+        declared_mode={'FCysfBufferProbeCS':2,'FCysfTextureProbeCS':3}.get(shader)
+        if declared_mode is not None:
+            state.update(quest_mode=declared_mode,quest_xr=False)
+            if not args.quest_compute_plan:state['quest_compute_plan']=str(ROOT/'examples/unreal'/('texture-compute-plan.v1.json' if declared_mode==3 else 'buffer-compute-plan.v1.json'))
+        buffer_records=variants[state['unreal_variant']]['result'].get('android_texture_validations',[]) or variants[state['unreal_variant']]['result'].get('android_buffer_validations',[])
+        record=next((r for r in reversed(buffer_records) if r.get('assessment')),None)
+        if record:
+            directory=Path(state['unreal_experiment'])/record['directory']
+            if not args.quest_compute_plan:state['quest_compute_plan']=str(directory/'baseline/compute-plan.json')
+            return
+        records=variants[state['unreal_variant']]['result'].get('android_scene_validations',[])
+        if not records:return
+        record=next((r for r in reversed(records) if r.get('assessment')),None)
+        if not record:return
+        directory=Path(state['unreal_experiment'])/record['directory']
+        request=json.loads((directory/'request.json').read_text(encoding='utf8'))
+        state.update(quest_map=request['map'],quest_material=request['material'],quest_mode=1)
+        if not state['quest_probe']:state['quest_probe']=request['probe']['variant']
+        if not state['quest_scene_plan'] and request.get('scene_plan'):state['quest_scene_plan']=str(directory/'baseline/scene-plan.json')
     # HelloImGui rebuilds its font atlas after PostInit. Keep CyUI's font handles
     # in that atlas by using the dedicated font callback, never PostInit.
     runner.callbacks.setup_imgui_style=lambda:c.apply(state["theme"],"compact")
     runner.callbacks.load_additional_fonts=lambda:c.load_fonts(size=state["font"])
     load()
+    if args.quest_proof:safe(open_quest_proof)
     if state["experiment"]: safe(refresh)
     if args.unreal_experiment:
         from cyshaderforge import unreal
         def load_unreal():
             value=unreal.report(args.unreal_experiment); state['unreal_report']=value
+            adopt_material_context(value)
             state['unreal_backend']=int('VULKAN' in value['capture']['selection']['shader_format'])
             state['unreal_feature_level']=int('SM5' not in value['capture']['selection']['shader_format'])
             records=value['variants'][min(state['unreal_variant'],len(value['variants'])-1)]['result'].get('host_validations',[])
@@ -155,6 +211,20 @@ def main(argv=None):
     if args.unreal_batch:
         from cyshaderforge.unreal_jobs import inspect as inspect_batch
         safe(lambda:state.update(unreal_batch_result=inspect_batch(args.unreal_batch)))
+    if args.unreal_scene_suite:
+        from cyshaderforge.unreal_scene_suite import inspect as inspect_suite
+        def load_scene_suite():
+            result=inspect_suite(args.unreal_scene_suite)
+            state.update(unreal_suite_result=result,unreal_backend=int(result['plan']['backend']=='vulkan'),unreal_adapter=result['plan']['adapter'])
+            levels={row['selection']['shader_format'].endswith('SM6') for row in result['plan']['items']}
+            if len(levels)==1:state['unreal_feature_level']=int(levels.pop())
+        safe(load_scene_suite)
+    if args.quest_campaign:
+        from cyshaderforge.unreal_android_campaign import inspect as inspect_campaign
+        safe(lambda:state.update(quest_campaign_result=inspect_campaign(args.quest_campaign)))
+        if args.quest_show_campaign_preview:
+            from cyshaderforge.unreal_android_campaign import preview
+            safe(lambda:state.update(quest_campaign_preview=preview(args.quest_campaign)))
     with create_runtime(args.data_dir,memory_dir=memory.root) as runtime:
         actor=local_actor(runtime); session=runtime.create_session(actor,temporary=False)["sessionId"]
         def submit(op,params):
@@ -163,7 +233,7 @@ def main(argv=None):
             if state["autosave"]: save_config()
             state["job"]=runtime.submit(actor,session,op,params); state["error"]=""
             state["log"]+=f"{op}: {state['job']['jobId']}\n"
-        def gpu(): return {"adapter":state["adapter"],"backend":"auto"}
+        def gpu(): return {"adapter":state["adapter"],"backend":"auto",'execution_target':['desktop','android'][state['execution_target']],'android_device':state['android_device']}
         def draw_project(active):
             nonlocal diff_key
             i.begin_disabled(active)
@@ -182,12 +252,17 @@ def main(argv=None):
                     state["project_file"]=str(Path(state["new_dir"])/"project.cysf.json"); load()
                 safe(create)
             if c.begin_properties("execution"):
+                c.property(c.tr('Execution target')); changed,state['execution_target']=i.combo('##target',state['execution_target'],['Windows PC','Android / Meta Quest (ADB)'])
+                if changed: state['adapters']=[]; state['capabilities']=None
+                if state['execution_target']:
+                    c.property(c.tr('ADB device (optional)')); _,state['android_device']=i.input_text('##adb',state['android_device'])
                 c.property(c.tr("Backend")); changed,index=i.combo("##backend",("d3d12","vulkan").index(state["project"]["backend"]),["DirectX 12","Vulkan 1.2 / SPIR-V"])
                 if changed: state["project"]["backend"]=("d3d12","vulkan")[index]; state["adapters"]=[]
                 c.property(c.tr("Adapter index")); _,state["adapter"]=i.input_int("##adapter",state["adapter"]); state["adapter"]=max(0,state["adapter"])
                 c.property(c.tr("Conditions")); _,state["conditions"]=i.input_text("##conditions",state["conditions"])
                 c.end_properties()
-            if c.button(label("Discover GPUs")): safe(lambda:submit("devices",{"backend":state["project"]["backend"]}))
+            if state['execution_target']: c.text_dim('Android: Vulkan compute / raster / ADB. Device features apply; Unreal/XR uses its own host workflow.')
+            if c.button(label("Discover GPUs")): safe(lambda:submit("devices",{**gpu(),"backend":state["project"]["backend"]}))
             for adapter in state["adapters"]:
                 i.text_unformatted(f"{adapter['index']}: {adapter['name']} | {adapter.get('device_type','')} | {adapter['driver_version']}")
             backend_changed=state["saved_backend"]!=state["project"]["backend"]
@@ -395,22 +470,24 @@ def main(argv=None):
             _,state['unreal_backend']=i.combo('RHI Unreal',state['unreal_backend'],['D3D12','Vulkan'])
             if state['unreal_backend']==1:
                 _,state['unreal_feature_level']=i.combo('Niveau Vulkan',state['unreal_feature_level'],['SM5','SM6'])
-                c.callout('warning','Unreal / Vulkan : replay hôte non qualifié dans cette livraison ; les caches initiaux SM5 et SM6 ont atteint leurs délais. Les essais D3D12 et le backend Vulkan autonome ont des qualifications séparées.')
+                c.callout('info','Unreal / Vulkan SM5 et SM6 : matériau UI isolé, pixel et vertex non instancié vérifiés sous UE 5.5.4 sur RTX 3090 et AMD intégré. Les autres scènes et permutations exigent leurs propres validations. Aucun gain mesuré dans ce contrôle.')
             _,state['unreal_adapter']=i.input_int('Adaptateur Unreal',state['unreal_adapter']); state['unreal_adapter']=max(0,state['unreal_adapter'])
             if c.begin_section('Scènes du projet',state['unreal_report'] is None):
                 i.begin_disabled(active)
-                _,state['unreal_scene_kind']=i.combo('Matériau de démonstration',state['unreal_scene_kind'],['Surface non éclairée','Surface éclairée','Post-traitement'])
+                _,state['unreal_scene_kind']=i.combo('Matériau de démonstration',state['unreal_scene_kind'],['Surface non éclairée','Surface éclairée','Post-traitement','Post-traitement avec UV interpolées'])
                 if c.button('Créer la scène de démonstration (matériau et Static Mesh)'):
-                    safe(lambda:submit('unreal_scene_fixture',{'kind':['surface','lit','post_process'][state['unreal_scene_kind']],'engine_root':state['unreal_engine'],'host_project':state['unreal_host'],
-                        'backend':['d3d12','vulkan'][state['unreal_backend']],'adapter':state['unreal_adapter']}))
-                field('unreal_scene_plan','Plan de capture de scène (JSON)')
+                    safe(lambda:submit('unreal_scene_fixture',{'kind':['surface','lit','post_process','post_process_uv'][state['unreal_scene_kind']],'engine_root':state['unreal_engine'],'host_project':state['unreal_host'],
+                        'backend':['d3d12','vulkan'][state['unreal_backend']],'adapter':state['unreal_adapter'],
+                        'feature_level':'sm6' if state['unreal_backend']==0 else ['sm5','sm6'][state['unreal_feature_level']]}))
+                field('unreal_scene_plan','Plan de capture de scène ou matériau UI (JSON)')
                 if c.button('Capturer la scène du projet'):
                     safe(lambda:submit('unreal_scene_capture',{'plan':json.loads(Path(state['unreal_scene_plan']).read_text(encoding='utf-8-sig')),
                         'engine_root':state['unreal_engine'],'host_project':state['unreal_host'],
-                        'backend':['d3d12','vulkan'][state['unreal_backend']],'adapter':state['unreal_adapter']}))
+                        'backend':['d3d12','vulkan'][state['unreal_backend']],'adapter':state['unreal_adapter'],
+                        'feature_level':'sm6' if state['unreal_backend']==0 else ['sm5','sm6'][state['unreal_feature_level']]}))
                 i.end_disabled()
                 if state['unreal_scene']: c.text_dim('Scène conservée : '+state['unreal_scene'])
-                c.text_dim('La capture utilise la carte enregistrée sur disque. Les dépendances et les caméras sont conservées dans le paquet.')
+                c.text_dim('Le profil ui_material teste un SImage Slate aux dimensions, teintes et temps déclarés. Pour isoler le matériau sans charger la carte : examples/unreal/ui-material-only-plan.v1.json ; pour inclure la carte : ui-material-scene-plan.v1.json.')
                 c.end_section()
             if c.begin_section('Captures et catalogue Unreal',state['unreal_report'] is None):
                 i.begin_disabled(active)
@@ -552,6 +629,11 @@ def main(argv=None):
                 latest=validations[-1]; receipt=latest.get('receipt') or {}; assessment=latest.get('assessment') or receipt
                 c.callout('success' if latest['state']=='passed' else 'warning',
                     f"Sorties {host_labels[latest['state']]} | {latest['workload_id']} | {len(assessment.get('cases',[]))} cas | {receipt.get('hardware',{}).get('name','')} | aucun gain mesuré")
+                if receipt.get('ui_profile'):
+                    clock='temps de jeu fixé par cas, temps réel non figé' if receipt['ui_profile'].get('game_time_frozen') else 'temps Material non figé'
+                    c.text_dim('Matériau UI / SImage Slate : RGBA16F linéaire, fond transparent, gamma désactivé ; '+clock+'.')
+                missing=latest.get('scene_context',{}).get('unresolved_soft_packages',[])
+                if missing:c.text_dim(f'{len(missing)} références optionnelles absentes, consignées dans le contexte ; aucun test de ces assets.')
                 if c.begin_section('Résultats du workload',latest['state']!='passed'):
                     if latest.get('error'): i.text_wrapped(latest['error'])
                     visible_cases=assessment.get('cases',[])
@@ -568,6 +650,8 @@ def main(argv=None):
                             first=next(iter(case.get('first_mismatches',[])),None)
                             detail=f"i={first['index']} : {first['actual']} / {first['expected']}" if first else 'aucun'
                             if 'shader_exercised' in case: detail=f"Shader observé : {'oui' if case['shader_exercised'] else 'non'} ; référence stable : {'oui' if case['stable'] else 'non'}"
+                            if 'tint' in case:detail+=' ; teinte RGBA='+str(case['tint'])
+                            if 'time_seconds' in case:detail+=' ; temps='+str(case['time_seconds'])+' s'
                             dimensions=str(case['groups_x']) if 'groups_x' in case else f"{case['width']} x {case['height']}"
                             failures=case.get('failed_elements',case.get('comparisons',{}).get('candidate',{}).get('failed_channels',0))
                             values=(case['id'],dimensions,'correctes' if case['passed'] else 'non validées',str(failures),detail)
@@ -594,7 +678,7 @@ def main(argv=None):
             if c.begin_section('Validation dans une scène Unreal',bool(state['unreal_scene'])):
                 field('unreal_scene','Fichier scene.json')
                 field('unreal_scene_probe','ID de la variante sonde (volontairement différente)')
-                c.text_dim('Chaque caméra doit observer la sonde. Référence répétée et restaurée ; comparaison des images, sans mesure de gain.')
+                c.text_dim('Chaque caméra ou cas UI doit observer la sonde. Référence répétée et restaurée ; comparaison des images, sans mesure de gain.')
                 i.begin_disabled(active or node['status']!='compiled' or not state['unreal_scene'] or not state['unreal_scene_probe'])
                 if c.button('Tester cette variante dans la scène'):
                     safe(lambda:submit('unreal_scene_validate',{'experiment':state['unreal_experiment'],'variant':node['id'],
@@ -698,6 +782,214 @@ def main(argv=None):
                 safe(lambda:submit('unreal_batch_export',{'batch':state['unreal_batch'],'destination':state['unreal_batch_export']}))
             i.end_disabled()
 
+        def draw_unreal_scene_suite(active):
+            c.callout('info','Lots de variantes/scènes explicites. Référence répétée et restaurée, sonde obligatoire, aucun gain de performance revendiqué.')
+            field('unreal_engine','Moteur Unreal'); field('unreal_host','Projet hôte Unreal')
+            _,state['unreal_backend']=i.combo('Backend du nouveau lot',state['unreal_backend'],['DirectX 12','Vulkan'])
+            _,state['unreal_adapter']=i.input_int('GPU du nouveau lot',state['unreal_adapter']); state['unreal_adapter']=max(0,state['unreal_adapter'])
+            field('unreal_suite_plan','Fichier JSON des variantes et scènes'); field('unreal_suite_destination','Nouveau dossier du lot')
+            i.begin_disabled(active)
+            if c.button('Créer le lot de validations de scènes'):
+                def create_suite():
+                    from cyshaderforge.unreal_scene_suite import items_from_file
+                    submit('unreal_scene_suite_create',{'items':items_from_file(state['unreal_suite_plan']),'destination':state['unreal_suite_destination'],
+                        'backend':['d3d12','vulkan'][state['unreal_backend']],'adapter':state['unreal_adapter']})
+                safe(create_suite)
+            field('unreal_suite','Dossier du lot de scènes')
+            if c.button('Ouvrir / vérifier le lot de scènes'): safe(lambda:submit('unreal_scene_suite_inspect',{'suite':state['unreal_suite']}))
+            _,state['unreal_suite_max']=i.input_int('Validations à traiter',state['unreal_suite_max']); state['unreal_suite_max']=max(1,min(16,state['unreal_suite_max']))
+            _,state['unreal_suite_retry']=i.checkbox('Réessayer les erreurs du lot de scènes',state['unreal_suite_retry'])
+            if c.primary_button('Valider / reprendre les scènes'):
+                safe(lambda:submit('unreal_scene_suite_run',{'suite':state['unreal_suite'],'engine_root':state['unreal_engine'],'host_project':state['unreal_host'],
+                    'max_items':state['unreal_suite_max'],'retry_errors':state['unreal_suite_retry']}))
+            i.end_disabled()
+            result=state['unreal_suite_result']
+            if result:
+                c.text_dim('État : '+json.dumps(result['counts'],ensure_ascii=False))
+                c.text_dim(f"Lot enregistré : {result['plan']['backend']} / adaptateur demandé {result['plan']['adapter']}")
+                c.text_dim(f"{len(result['configurations'])} configuration(s) matérielle(s) observée(s) ; jamais fusionnées en un gain.")
+                for configuration in result['configurations']:
+                    hardware=configuration['hardware']
+                    c.text_dim(f"{hardware['name']} / pilote {hardware['driver_version']} / {configuration['backend']} / UE {configuration['engine_version']}")
+                if i.begin_table('scene_suite_rows',5,i.TableFlags_.borders|i.TableFlags_.row_bg|i.TableFlags_.scroll_y,outer_size=c.dp2(-1,220)):
+                    for title in ('Variante / scène','Shader / permutation','Étape / format','Résultat','Tentatives'): i.table_setup_column(title)
+                    i.table_headers_row()
+                    for row,item in zip(result['plan']['items'],result['suite']['items']):
+                        i.table_next_row(); i.table_set_column_index(0)
+                        clicked,_=i.selectable(row['id']+'##suite-row',False)
+                        if clicked:
+                            def open_suite_row(row=row):
+                                from cyshaderforge import unreal
+                                experiment=str(Path(state['unreal_suite'])/row['experiment'])
+                                report=unreal.report(experiment); index=next(j for j,v in enumerate(report['variants']) if v['id']==row['variant'])
+                                state.update(unreal_experiment=experiment,unreal_report=report,unreal_variant=index,
+                                    unreal_scene=str(Path(state['unreal_suite'])/row['scene']),unreal_scene_probe=row['probe_variant'])
+                            safe(open_suite_row)
+                        for col,value in enumerate((row['selection']['shader_type']+' / '+str(row['selection'].get('permutation_id',0)),
+                            row['selection']['stage']+' / '+row['selection']['shader_format'],item['state'],str(len(item['attempts']))),1):
+                            i.table_set_column_index(col); i.text_wrapped(value)
+                    i.end_table()
+            field('unreal_suite_export','Nouveau dossier export des scènes')
+            i.begin_disabled(active)
+            if c.button('Exporter le lot de scènes et ses preuves'):
+                safe(lambda:submit('unreal_scene_suite_export',{'suite':state['unreal_suite'],'destination':state['unreal_suite_export']}))
+            i.end_disabled()
+
+        def draw_quest_campaign(active):
+            c.callout('info','Prepared campaigns: Materials use four trials; declared buffer/texture compute uses original / candidate / restored in one APK; legacy compute uses two APKs. No performance gain claimed.')
+            if args.quest_show_campaign_prepare:i.set_next_item_open(True,i.Cond_.once)
+            if i.collapsing_header('Prepare campaign rows'):
+                field('quest_campaign_plan','Rows JSON file')
+                if c.button('Load campaign rows'):
+                    def load_rows():
+                        from cyshaderforge.unreal_android_campaign import items_from_file
+                        state['quest_campaign_rows']=json.dumps(items_from_file(state['quest_campaign_plan']),indent=2,ensure_ascii=False)
+                    safe(load_rows)
+                field('unreal_experiment','Compiled Unreal experiment')
+                if c.button('Open compiled campaign experiment'):
+                    def open_campaign_experiment():
+                        from cyshaderforge import unreal
+                        report=unreal.report(state['unreal_experiment']);state['unreal_report']=report
+                        state['unreal_variant']=min(state['unreal_variant'],len(report['variants'])-1)
+                    safe(open_campaign_experiment)
+                report=state['unreal_report']
+                if report:
+                    choices=[v['id']+' | '+v['status'] for v in report['variants']]
+                    _,state['unreal_variant']=i.combo('Campaign candidate',min(state['unreal_variant'],len(choices)-1),choices)
+                if c.button('Add current Quest Material selection'):
+                    def add_row():
+                        report=state['unreal_report']
+                        if not report or not state['quest_probe'] or not state['quest_apk']:raise ValueError('Select a compiled candidate, coverage probe and APK in Quest / XR first')
+                        rows=json.loads(state['quest_campaign_rows'])
+                        row={'id':'shader-'+str(len(rows)+1),'kind':'material_scene','experiment':str(Path(state['unreal_experiment']).resolve()),
+                            'variant':report['variants'][state['unreal_variant']]['id'],'probe_variant':state['quest_probe'],
+                            'apk':str(Path(state['quest_apk']).resolve()),'map':state['quest_map'],'material':state['quest_material'],'xr':state['quest_xr']}
+                        if state['quest_scene_plan']:
+                            from cyshaderforge.unreal_android_scene_plan import load
+                            row['scene_plan']=load(state['quest_scene_plan'])
+                        rows.append(row);state['quest_campaign_rows']=json.dumps(rows,indent=2,ensure_ascii=False)
+                    safe(add_row)
+                field('quest_baseline_apk','Global compute original APK');field('quest_candidate_apk','Global compute candidate APK')
+                if c.button('Add current Global compute selection'):
+                    def add_compute_row():
+                        report=state['unreal_report']
+                        if not report or not state['quest_baseline_apk'] or not state['quest_candidate_apk']:
+                            raise ValueError('Open a compiled Global compute experiment and choose both APKs first')
+                        if report['capture']['selection'].get('shader_type')!='FCysfRuntimeProbeCS':
+                            raise ValueError('Choose the controlled FCysfRuntimeProbeCS compute experiment')
+                        rows=json.loads(state['quest_campaign_rows'])
+                        rows.append({'id':'compute-'+str(len(rows)+1),'kind':'global_compute',
+                            'experiment':str(Path(state['unreal_experiment']).resolve()),'variant':report['variants'][state['unreal_variant']]['id'],
+                            'baseline_apk':str(Path(state['quest_baseline_apk']).resolve()),'candidate_apk':str(Path(state['quest_candidate_apk']).resolve())})
+                        state['quest_campaign_rows']=json.dumps(rows,indent=2,ensure_ascii=False)
+                    safe(add_compute_row)
+                field('quest_apk','Declared compute APK');field('quest_compute_plan','Buffer / texture compute inputs JSON')
+                if c.button('Add current declared compute selection'):
+                    def add_buffer_row():
+                        from cyshaderforge.unreal_compute_plan import load_any as load
+                        report=state['unreal_report']
+                        shader=report['capture']['selection'].get('shader_type') if report else None
+                        kind={'FCysfBufferProbeCS':'buffer_compute','FCysfTextureProbeCS':'texture_compute'}.get(shader)
+                        if not kind:raise ValueError('Open a compiled declared buffer or texture compute experiment first')
+                        rows=json.loads(state['quest_campaign_rows'])
+                        rows.append({'id':'compute-'+str(len(rows)+1),'kind':kind,
+                            'experiment':str(Path(state['unreal_experiment']).resolve()),'variant':report['variants'][state['unreal_variant']]['id'],
+                            'apk':str(Path(state['quest_apk']).resolve()),'compute_plan':load(state['quest_compute_plan'])})
+                        state['quest_campaign_rows']=json.dumps(rows,indent=2,ensure_ascii=False)
+                    safe(add_buffer_row)
+                c.text_dim('Rows: Material + probe, legacy compute + two APKs, or declared compute + one APK + buffer/texture inputs')
+                _,state['quest_campaign_rows']=i.input_text_multiline('##quest-campaign-rows',state['quest_campaign_rows'],c.dp2(-1,210))
+                field('quest_campaign_destination','New campaign directory')
+                i.begin_disabled(active)
+                if c.button('Prepare campaign snapshots'):
+                    safe(lambda:submit('unreal_android_campaign_create',{'items':json.loads(state['quest_campaign_rows']),'destination':state['quest_campaign_destination']}))
+                i.end_disabled()
+            field('quest_campaign','Saved campaign directory');field('android_device','ADB device (optional)')
+            _,state['quest_campaign_max']=i.input_int('Maximum rows this run',state['quest_campaign_max']);state['quest_campaign_max']=max(1,min(16,state['quest_campaign_max']))
+            _,state['quest_campaign_retry']=i.checkbox('Retry error rows',state['quest_campaign_retry'])
+            i.begin_disabled(active)
+            if c.button('Open / independently verify campaign'):
+                safe(lambda:submit('unreal_android_campaign_inspect',{'campaign':state['quest_campaign']}))
+            i.same_line()
+            if c.button('Preview next run'):
+                safe(lambda:submit('unreal_android_campaign_preview',{'campaign':state['quest_campaign'],
+                    'max_items':state['quest_campaign_max'],'retry_errors':state['quest_campaign_retry']}))
+            i.same_line()
+            if c.primary_button('Run / resume pending Quest rows'):
+                def launch_campaign():
+                    state['quest_campaign_preview']=None
+                    submit('unreal_android_campaign_run',{'campaign':state['quest_campaign'],'android_device':state['android_device'],
+                        'worker_timeout':180,'max_items':state['quest_campaign_max'],'retry_errors':state['quest_campaign_retry']})
+                safe(launch_campaign)
+            i.end_disabled()
+            preview=state['quest_campaign_preview']
+            if preview and (Path(preview['directory']).resolve()!=Path(state['quest_campaign']).resolve() or
+                preview['max_items']!=state['quest_campaign_max'] or preview['retry_errors']!=state['quest_campaign_retry']):
+                preview=None
+            if preview:
+                c.text_dim(f"Saved run preview: {preview['selected_count']} rows / {preview['processes']} application launches / {preview['planned_readbacks']} readbacks / {len(preview['apks'])} APKs")
+                c.text_dim('Inputs verified. Device readiness is not checked; counts describe the saved plan, with no duration or gain estimate.')
+                if i.collapsing_header('Planned row sequence'):
+                    for row in preview['items']:
+                        c.text_dim(row['id']+' | '+row['action']+' | '+str(row['cases'])+' cases | '+' > '.join(t['role'] for t in row['trials']))
+            result=state['quest_campaign_result']
+            if result:
+                c.text_dim('Rows: '+json.dumps(result['counts'])+' | Finished: '+str(result['finished']))
+                c.text_dim('Retained evidence is an earlier trial, not a new headset run. Terminal rows are preserved on resume.')
+                c.text_dim('Select a row, then open Quest / XR to examine its sources and assessment.')
+                if i.begin_table('quest-campaign-rows',5,i.TableFlags_.borders|i.TableFlags_.row_bg|i.TableFlags_.scroll_y,outer_size=c.dp2(-1,240)):
+                    for title in ('Row / stage','Shader','Cases','State / origin','Attempts'):i.table_setup_column(title)
+                    i.table_headers_row()
+                    for row,item in zip(result['plan']['items'],result['campaign']['items']):
+                        i.table_next_row();i.table_set_column_index(0)
+                        clicked,_=i.selectable(row['id']+' / '+row['selection']['stage'],False)
+                        if clicked:
+                            def open_row(row=row,item=item):
+                                from cyshaderforge import unreal
+                                root=Path(result['directory'])/row['experiment'];report=unreal.report(root)
+                                index=next(n for n,v in enumerate(report['variants']) if v['id']==row['variant'])
+                                from cyshaderforge.unreal_android_campaign_workloads import workload,kind
+                                adapter=workload(row)
+                                state.update(unreal_experiment=str(root),unreal_report=report,unreal_variant=index,quest_result=None,quest_proof='')
+                                if kind(row)=='global_compute':
+                                    state.update(quest_baseline_apk=str(Path(result['directory'])/row['baseline_apk']),
+                                        quest_candidate_apk=str(Path(result['directory'])/row['candidate_apk']),
+                                        quest_apk=str(Path(result['directory'])/row['candidate_apk']),quest_mode=0,
+                                        quest_xr=False,quest_scene_plan='',quest_compute_plan='',quest_probe='',quest_expected_hash=row['request']['candidate']['output_hash'])
+                                elif kind(row) in ('buffer_compute','texture_compute'):
+                                    state.update(quest_apk=str(Path(result['directory'])/row['apk']),quest_mode=3 if kind(row)=='texture_compute' else 2,
+                                        quest_xr=False,quest_scene_plan='',quest_probe='',quest_baseline_apk='',quest_candidate_apk='',
+                                        quest_compute_plan=str(root.parent/'compute-plan.json'),quest_expected_hash=row['request']['candidate']['output_hash'])
+                                else:
+                                    state.update(quest_probe=row['probe_variant'],quest_apk=str(Path(result['directory'])/row['apk']),
+                                        quest_map=row['map'],quest_material=row['material'],quest_xr=row['request']['xr'],quest_mode=1,
+                                        quest_scene_plan=str(root.parent/'scene-plan.json') if row['request'].get('scene_plan') else '')
+                                if item['state'] in ('passed','rejected_outputs','inconclusive'):
+                                    record=next(r for r in report['variants'][index]['result'][adapter.validation_key] if r['id']==item['attempts'][-1]['validation_id'])
+                                    if kind(row)=='global_compute':
+                                        state['quest_result']=record['receipt'];state['quest_proof']=str(root/record['directory']/'android-proof.json')
+                                    else:
+                                        value=record['assessment'];state['quest_result']={**value,**value['hardware']}
+                                        state['quest_proof']=str(root/record['directory']/'assessment.json')
+                            safe(open_row)
+                        origin=item['attempts'][-1].get('origin','') if item['attempts'] else ''
+                        from cyshaderforge.unreal_android_campaign_workloads import workload
+                        cells=(row['selection'].get('shader_type','unknown'),str(workload(row).case_count(row['request'])),
+                            item['state']+' / '+origin,str(len(item['attempts'])))
+                        for col,value in enumerate(cells,1):i.table_set_column_index(col);i.text_unformatted(value)
+                    i.end_table()
+                for item in result['campaign']['items']:
+                    if item['state']=='error':c.callout('warning',item['id']+': '+item['attempts'][-1].get('error','Unknown error'))
+                for configuration in result['configurations']:
+                    hardware=configuration['hardware']
+                    c.text_dim(hardware['gpu']+' | '+hardware['driver_version']+' | '+configuration.get('map',configuration.get('oracle','unknown')))
+                i.text_wrapped(result['scope'])
+            field('quest_campaign_export','New campaign export directory')
+            i.begin_disabled(active)
+            if c.button('Export campaign, APKs and evidence'):
+                safe(lambda:submit('unreal_android_campaign_export',{'campaign':state['quest_campaign'],'destination':state['quest_campaign_export']}))
+            i.end_disabled()
+
         def draw_options():
             if c.begin_properties("options"):
                 c.property(c.tr("Language")); changed,index=i.combo("##lang",0 if state["lang"]=="en" else 1,["English","Français"])
@@ -717,13 +1009,180 @@ def main(argv=None):
                     cfg=json.loads(Path(state["config_file"]).read_text())
                     if cfg["schemaVersion"]!=1: raise ValueError("Unknown configuration version")
                     state["project_file"]=cfg["project"]; state["adapter"]=cfg["adapter"]; state["conditions"]=cfg["conditions"]
+                    state['execution_target']=int(cfg.get('execution_target','desktop')=='android');state['android_device']=cfg.get('android_device','')
                     state["strategy"]=list(STRATEGIES).index(cfg["strategy"]); load()
                 safe(restore)
             _,state["autosave"]=i.checkbox(label("Autosave configuration"),state["autosave"])
             c.section_title(c.tr("Licenses"))
-            for text in ("CyShaderForge: MIT — LICENCES/", "CyToolsCore 0.10.1: MIT — github.com/MrMybal/CyToolsCore",
+            for text in ("CyShaderForge: GPL-3.0-only — LICENCES/", "CyToolsCore 0.10.1: MIT — github.com/MrMybal/CyToolsCore",
                          "CyUI 1.2.0: MIT — github.com/MrMybal/CyUI", "Dear ImGui / imgui-bundle: MIT", "DXC: Microsoft / LLVM; Vulkan-Headers / SPIRV-Reflect: LICENCES/"):
                 i.text_unformatted(text)
+
+        def draw_quest(active):
+            def camera_parameters():
+                if not state['quest_scene_plan']:return {}
+                from cyshaderforge.unreal_android_scene_plan import load
+                return {'scene_plan':load(state['quest_scene_plan'])}
+            c.callout('info','Cooked Unreal Android qualification on the connected Quest. Use the private CyShaderForge harness APK. Scene images and GPU capture intervals do not establish a whole-game speedup.')
+            if i.collapsing_header('Build / cook a qualification APK'):
+                c.text_dim('Post-process qualification uses a private Android host prepared with --mobile-hdr.')
+                field('unreal_engine','Unreal engine directory');field('unreal_host','Private Unreal host project')
+                field('quest_package_destination','New package directory')
+                i.begin_disabled(active)
+                if c.button('Build Android APK'):
+                    safe(lambda:submit('unreal_android_package',{'engine_root':state['unreal_engine'],'host_project':state['unreal_host'],
+                        'destination':state['quest_package_destination'],'maps':['/Game/CysfScene/Scene'],'worker_timeout':1800}))
+                i.end_disabled()
+            field('quest_apk','Qualification APK')
+            field('android_device','ADB device (optional)')
+            changed,state['quest_mode']=i.combo('Workload##quest',state['quest_mode'],['Legacy Global / CPU oracle','Cooked scene / camera plan','Declared input buffer / CPU oracle','Declared texture mips / CPU oracle'])
+            defaults={str(ROOT/'examples/unreal'/name) for name in ('buffer-compute-plan.v1.json','texture-compute-plan.v1.json')}
+            if changed and state['quest_mode'] in (2,3) and state['quest_compute_plan'] in defaults:
+                state['quest_compute_plan']=str(ROOT/'examples/unreal'/('texture-compute-plan.v1.json' if state['quest_mode']==3 else 'buffer-compute-plan.v1.json'))
+            if state['quest_mode']==1:
+                field('quest_map','Cooked scene map')
+                field('quest_scene_plan','Camera plan JSON (optional)')
+                _,state['quest_xr']=i.checkbox('Require an active OpenXR session',state['quest_xr'])
+            if state['quest_mode'] in (2,3):field('quest_compute_plan','Declared compute plan JSON')
+            if state['quest_mode']!=1:field('quest_expected_hash','Expected Global Shader output hash (optional)')
+            field('quest_destination','New proof directory')
+            i.begin_disabled(active)
+            if c.primary_button('Run on Quest'):
+                def run_quest():
+                    mode=['compute','scene','buffer','texture'][state['quest_mode']]
+                    options=camera_parameters() if mode=='scene' else {}
+                    if mode in ('buffer','texture'):
+                        from cyshaderforge.unreal_compute_plan import load_any as load
+                        options['compute_plan']=load(state['quest_compute_plan'])
+                    submit('unreal_android_run',{'apk':state['quest_apk'],'android_device':state['android_device'],
+                        'mode':mode,'xr':state['quest_xr'] if mode=='scene' else False,'map':state['quest_map'],
+                        'expected_output_hash':state['quest_expected_hash'],'destination':state['quest_destination'],'worker_timeout':300,**options})
+                safe(run_quest)
+            i.end_disabled()
+            if i.collapsing_header('Validate a compiled Android variant'):
+                field('unreal_experiment','Unreal experiment directory')
+                field('quest_baseline_apk','Original cooked APK');field('quest_candidate_apk','Candidate cooked APK')
+                i.begin_disabled(active)
+                if c.button('Validate selected variant on Quest'):
+                    def validate_quest():
+                        from cyshaderforge import unreal
+                        report=unreal.report(state['unreal_experiment'])
+                        variant=report['variants'][min(state['unreal_variant'],len(report['variants'])-1)]['id']
+                        submit('unreal_android_validate',{'experiment':state['unreal_experiment'],'variant':variant,
+                            'baseline_apk':state['quest_baseline_apk'],'candidate_apk':state['quest_candidate_apk'],
+                            'android_device':state['android_device'],'worker_timeout':300})
+                    safe(validate_quest)
+                i.end_disabled()
+            if args.quest_show_buffer:i.set_next_item_open(True,i.Cond_.once)
+            if i.collapsing_header('Validate declared compute resources'):
+                field('unreal_experiment','Buffer / texture compute experiment')
+                if c.button('Open declared compute experiment'):
+                    from cyshaderforge import unreal
+                    def open_buffer():
+                        value=unreal.report(state['unreal_experiment']);state['unreal_report']=value
+                        state['unreal_variant']=min(state['unreal_variant'],len(value['variants'])-1);adopt_material_context(value)
+                    safe(open_buffer)
+                report=state['unreal_report']
+                if report:
+                    choices=[v['id']+' | '+v['status'] for v in report['variants']]
+                    _,state['unreal_variant']=i.combo('Candidate##quest-buffer',min(state['unreal_variant'],len(choices)-1),choices)
+                field('quest_compute_plan','Declared buffer / texture inputs and scalar cases')
+                c.text_dim('Uses one APK and three trials: original, compiled candidate, restored original. Exact outputs and 64 guards; no timing claim.')
+                i.begin_disabled(active or not report)
+                if c.primary_button('Validate compute resources on Quest'):
+                    def validate_buffers():
+                        from cyshaderforge.unreal_compute_plan import load_any as load
+                        operation={'FCysfBufferProbeCS':'unreal_android_buffer_validate','FCysfTextureProbeCS':'unreal_android_texture_validate'}.get(report['capture']['selection'].get('shader_type'))
+                        if not operation:raise ValueError('Choose the declared buffer or texture compute experiment')
+                        submit(operation,{'experiment':state['unreal_experiment'],
+                            'variant':report['variants'][state['unreal_variant']]['id'],'apk':state['quest_apk'],
+                            'compute_plan':load(state['quest_compute_plan']),'android_device':state['android_device'],'worker_timeout':180})
+                    safe(validate_buffers)
+                i.end_disabled()
+            if args.quest_show_material:i.set_next_item_open(True,i.Cond_.once)
+            if i.collapsing_header('Validate a cooked Material shader'):
+                field('unreal_experiment','Unreal experiment directory')
+                if c.button('Open Material experiment'):
+                    from cyshaderforge import unreal
+                    def open_material():
+                        value=unreal.report(state['unreal_experiment']);state['unreal_report']=value;adopt_material_context(value)
+                    safe(open_material)
+                report=state['unreal_report']
+                if report:
+                    variants=report['variants'];choices=[v['id']+' | '+v['status']+' | '+str(v.get('metadata',{}).get('changes','Original'))[:70] for v in variants]
+                    _,state['unreal_variant']=i.combo('Candidate##quest-material',min(state['unreal_variant'],len(variants)-1),choices)
+                    probe_index=next((n+1 for n,v in enumerate(variants) if v['id']==state['quest_probe']),0)
+                    _,probe_index=i.combo('Coverage probe##quest-material',probe_index,['Select a visibly different probe']+choices)
+                    state['quest_probe']=variants[probe_index-1]['id'] if probe_index else ''
+                field('quest_material','Exact Material object path')
+                c.text_dim('Uses the APK and scene map above. The probe must visibly change every camera view.')
+                i.begin_disabled(active or not report or not state['quest_probe'])
+                if c.primary_button('Validate Material on Quest'):
+                    safe(lambda:submit('unreal_android_scene_validate',{'experiment':state['unreal_experiment'],
+                        'variant':report['variants'][state['unreal_variant']]['id'],'probe_variant':state['quest_probe'],
+                        'apk':state['quest_apk'],'map':state['quest_map'],'material':state['quest_material'],
+                        'android_device':state['android_device'],'xr':state['quest_xr'],'worker_timeout':180,**camera_parameters()}))
+                i.end_disabled()
+            field('quest_proof','Saved Android proof / shader assessment')
+            if c.button('Open saved proof'):
+                safe(open_quest_proof)
+            result=state['quest_result']
+            if result:
+                c.callout('success' if result['passed'] else 'warning',result.get('state','Passed' if result['passed'] else 'Rejected / inconclusive'))
+                i.text_wrapped(str(result.get('scope','Independent integer CPU oracle and buffer guards; no performance claim')))
+                i.text_unformatted('GPU: '+result.get('gpu','unknown')+' | Driver: '+result.get('driver_version','unknown'))
+                i.text_unformatted('XR active: '+str(result.get('xr_active','not requested')))
+                rendering=result.get('rendering_configuration')
+                if rendering:
+                    i.text_unformatted('Mobile HDR: '+str(rendering['mobile_hdr'])+' | Post-processing: '+str(rendering['post_processing'])+' | Tonemapper: '+str(rendering['tone_mapper']))
+                    if 'backbuffer_dither_bits' in rendering:
+                        bits=rendering['backbuffer_dither_bits']
+                        i.text_unformatted('Quantization dither override: '+(str(bits)+' bits (amplitude only)' if bits else 'engine default'))
+                    policy=rendering.get('capture_policy')
+                    if policy:
+                        i.text_unformatted('Plan warmup: '+str(policy['plan_warmup_captures'])+' unmeasured captures | Per case: '+str(policy['per_case_warmup'])+' warmup + '+str(policy['per_case_repetitions'])+' GPU samples')
+                if result.get('workload_id')=='unreal_android_material_scene_v1':
+                    i.text_unformatted('Reference stable: '+str(result['stable'])+' | Visible shader contribution: '+str(result['shader_exercised']))
+                    if i.begin_table('quest-material-cases',4,i.TableFlags_.borders|i.TableFlags_.row_bg):
+                        for title in ('View','Correctness','Probe changed pixels','Failed candidate channels'):i.table_setup_column(title)
+                        i.table_headers_row()
+                        for row in result['cases']:
+                            i.table_next_row()
+                            verdict='Inconclusive' if not row['stable'] or not row['shader_exercised'] else 'Passed' if row['passed'] else 'Different outputs'
+                            view_label=row['id']+(' / frame '+str(row['temporal_frame_index']) if 'temporal_frame_index' in row else '')
+                            cells=(view_label,verdict,
+                                ' / '.join(str(p['changed_pixels']) for p in row['probe']),
+                                ' / '.join(str(p['failed_channels']) for p in row['candidate']))
+                            for column,value in enumerate(cells):i.table_set_column_index(column);i.text_unformatted(value)
+                        i.end_table()
+                elif result.get('workload_id') in ('unreal_android_buffer_compute_v1','unreal_buffer_compute_v1','unreal_android_texture_compute_v1','unreal_texture_compute_v1'):
+                    texture='texture' in result['workload_id']
+                    if i.begin_table('quest-buffer-cases',5,i.TableFlags_.borders|i.TableFlags_.row_bg):
+                        for title in ('Case','Extent / mip' if texture else 'Elements','Wrong outputs','Corrupt guards','Verdict'):i.table_setup_column(title)
+                        i.table_headers_row()
+                        for case in result['cases']:
+                            i.table_next_row()
+                            extent=str(case['width'])+' x '+str(case['height'])+' / mip '+str(case['mip_level']) if texture else case['count']
+                            for column,value in enumerate((case['id'],extent,case['failed_elements'],case['guard_failures'],'Passed' if case['passed'] else 'Rejected')):
+                                i.table_set_column_index(column);i.text_unformatted(str(value))
+                        i.end_table()
+                elif result.get('shader_type')=='FCysfRuntimeProbeCS' and result.get('cases'):
+                    if i.begin_table('quest-compute-cases',4,i.TableFlags_.borders|i.TableFlags_.row_bg):
+                        for title in ('Element count','Guard elements','Failed elements + guards','CPU oracle'):i.table_setup_column(title)
+                        i.table_headers_row()
+                        for case in result['cases']:
+                            i.table_next_row()
+                            for column,value in enumerate((case['count'],case['guard_elements'],case['failed_elements'],'Passed' if case['passed'] else 'Rejected')):
+                                i.table_set_column_index(column);i.text_unformatted(str(value))
+                        i.end_table()
+                timed=[row for row in result.get('outputs',[]) if row.get('statistics')]
+                if timed:
+                    unstable=sum(row['statistics']['unstable'] for row in timed)
+                    if unstable:c.callout('warning',f'GPU timing unstable: {unstable}/{len(timed)} series. No gain conclusion.')
+                    for row in timed:
+                        s=row['statistics'];cv=s['cv']
+                        i.text_unformatted(f"{row['phase']} / view {row['view']}: median {s['median_us']:.1f} us | CV "+(f'{cv:.1%}' if cv is not None else 'unavailable'))
+                _,_=i.input_text_multiline('Proof details##quest',json.dumps(result,indent=2,ensure_ascii=False),c.dp2(-1,400),i.InputTextFlags_.read_only)
 
         def gui():
             state["frame"]+=1
@@ -762,6 +1221,25 @@ def main(argv=None):
                         if 'jobs' in output and 'index' in output: state['unreal_jobs_result']=output
                         if 'batch' in output and 'counts' in output:
                             state['unreal_batch_result']=output; state['unreal_batch']=output['directory']
+                        if 'suite' in output and 'plan' in output:
+                            state['unreal_suite_result']=output; state['unreal_suite']=output['directory']
+                            state['unreal_backend']=int(output['plan']['backend']=='vulkan'); state['unreal_adapter']=output['plan']['adapter']
+                            levels={row['selection']['shader_format'].endswith('SM6') for row in output['plan']['items']}
+                            if len(levels)==1:state['unreal_feature_level']=int(levels.pop())
+                        if 'campaign' in output and 'plan' in output:
+                            state['quest_campaign_result']=output;state['quest_campaign']=output['directory'];state['quest_campaign_preview']=None
+                        if output.get('kind')=='CyShaderForge.AndroidCampaignPreview':
+                            state['quest_campaign_preview']=output;state['quest_campaign']=output['directory']
+                        if 'android' in output.get('metadata',{}) and 'apk' in output.get('metadata',{}):
+                            state['quest_result']=output['metadata'];state['quest_proof']=str(Path(output['directory'])/'android-proof.json')
+                        if output.get('metadata',{}).get('apk_identity'):
+                            state['quest_apk']=output['metadata']['apk']
+                        if output.get('validation',{}).get('workload_id')=='unreal_android_runtime_global_v1':
+                            state['quest_result']=output['validation']['receipt']
+                            state['quest_proof']=str(Path(output['experiment'])/output['validation']['directory']/'android-proof.json')
+                        if output.get('validation',{}).get('workload_id') in ('unreal_android_material_scene_v1','unreal_android_buffer_compute_v1','unreal_android_texture_compute_v1'):
+                            assessment=output['validation']['assessment']
+                            if assessment:state['quest_result']={**assessment,**assessment['hardware']}
                     else: state["error"]=json.dumps(job.get("error"),ensure_ascii=False)
             active=bool(state["job"] and state["job"]["state"] not in ("Completed","Failed","Cancelled"))
             c.heading("CyShaderForge",1)
@@ -771,7 +1249,7 @@ def main(argv=None):
                 if c.danger_button(label("Stop")): runtime.cancel(actor,job["jobId"])
             if state["error"]: c.callout("error",state["error"])
             if i.begin_tab_bar("main"):
-                for tab,title in enumerate(("Project","Variants","Agent / MCP","Options","Coverage","Unreal","Mémoire","Lots Unreal")):
+                for tab,title in enumerate(("Project","Variants","Agent / MCP","Options","Coverage","Unreal","Mémoire","Lots Unreal","Scènes en lot","Quest / XR","Campagnes Quest")):
                     flags=i.TabItemFlags_.set_selected if state["frame"]==1 and tab==args.tab else 0
                     opened,_=i.begin_tab_item(label(title),flags=flags)
                     if opened:
@@ -782,9 +1260,12 @@ def main(argv=None):
                         elif tab==5: draw_unreal(active)
                         elif tab==6: draw_memory(active)
                         elif tab==7: draw_unreal_jobs(active)
+                        elif tab==8: draw_unreal_scene_suite(active)
+                        elif tab==9: draw_quest(active)
+                        elif tab==10: draw_quest_campaign(active)
                         else:
                             i.begin_disabled(active)
-                            if c.button(label('Refresh capabilities')): safe(lambda:submit('capabilities',{'backend':state['project']['backend'],'adapter':state['adapter']}))
+                            if c.button(label('Refresh capabilities')): safe(lambda:submit('capabilities',{**gpu(),'backend':state['project']['backend']}))
                             i.end_disabled()
                             coverage=state['capabilities']
                             if coverage:
@@ -821,7 +1302,7 @@ def main(argv=None):
             if args.smoke_test and state["frame"]>=12: runner.app_shall_exit=True
         runner.callbacks.show_gui=gui
         if args.tab==4:
-            safe(lambda:submit('capabilities',{'backend':state['project']['backend'],'adapter':state['adapter']}))
+            safe(lambda:submit('capabilities',{**gpu(),'backend':state['project']['backend']}))
         h.run(runner)
         if args.capture:
             image=h.final_app_window_screenshot()

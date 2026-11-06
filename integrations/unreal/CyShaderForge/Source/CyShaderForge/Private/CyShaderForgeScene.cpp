@@ -16,6 +16,8 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "FileHelpers.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Interfaces/ISlateRHIRendererModule.h"
 #include "GlobalShader.h"
 #include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
@@ -26,10 +28,13 @@
 #include "Materials/MaterialExpressionTextureSampleParameter2D.h"
 #include "Materials/MaterialExpressionSceneTexture.h"
 #include "Materials/MaterialExpressionComponentMask.h"
+#include "Materials/MaterialExpressionTextureCoordinate.h"
+#include "Materials/MaterialExpressionVertexInterpolator.h"
 #include "MaterialShaderPrecompileMode.h"
 #include "MaterialShared.h"
 #include "MaterialDomain.h"
 #include "Misc/EngineVersion.h"
+#include "Misc/App.h"
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
 #include "Misc/ScopeExit.h"
@@ -37,6 +42,8 @@
 #include "SceneInterface.h"
 #include "ShaderCompiler.h"
 #include "StaticMeshResources.h"
+#include "Slate/WidgetRenderer.h"
+#include "Widgets/Images/SImage.h"
 #include "UObject/SavePackage.h"
 #include "UObject/StrongObjectPtr.h"
 #include "VertexFactory.h"
@@ -163,21 +170,32 @@ namespace CyShaderForge
     }
 
     static bool SnapshotScenePackages(const FString& Map, const FString& Material, const FString& Destination,
-        TArray<TSharedPtr<FJsonValue>>& Assets, FString& Error,const TArray<TSharedPtr<FJsonValue>>* Additional=nullptr)
+        TArray<TSharedPtr<FJsonValue>>& Assets, FString& Error,const TArray<TSharedPtr<FJsonValue>>* Additional=nullptr,
+        TArray<TSharedPtr<FJsonValue>>* MissingSoft=nullptr)
     {
         auto& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
         Registry.SearchAllAssets(true);
-        TArray<FName> Pending{FName(*Map),FName(*Material)}; TSet<FName> Seen;
-        if (Additional) for (const auto& Value:*Additional) Pending.Add(FName(*Value->AsString()));
+        TArray<TPair<FName,bool>> Pending{{FName(*Map),true},{FName(*Material),true}}; TSet<FName> Seen,Missing;
+        if (Additional) for (const auto& Value:*Additional) Pending.Add({FName(*Value->AsString()),true});
         uint64 Bytes = 0;
         while (Pending.Num())
         {
-            const FName Package = Pending.Pop();
+            const auto Entry=Pending.Pop(); const FName Package=Entry.Key;
             if (Package.IsNone() || Seen.Contains(Package) || Package.ToString().StartsWith(TEXT("/Script/"))) continue;
-            Seen.Add(Package);
             FString File;
-            if (!FPackageName::DoesPackageExist(Package.ToString(), &File)) { Error = TEXT("Scene dependency has no on-disk package: ") + Package.ToString(); return false; }
-            TArray<FName> Dependencies; Registry.GetDependencies(Package,Dependencies); Pending.Append(Dependencies);
+            if (!FPackageName::DoesPackageExist(Package.ToString(), &File))
+            {
+                if (Entry.Value || !MissingSoft) { Error=TEXT("Required scene dependency has no on-disk package: ")+Package.ToString(); return false; }
+                if (!Missing.Contains(Package))
+                {
+                    if (Missing.Num()>=128) { Error=TEXT("Scene has more than 128 unresolved soft dependencies"); return false; }
+                    Missing.Add(Package); MissingSoft->Add(MakeShared<FJsonValueString>(Package.ToString()));
+                }
+                continue;
+            }
+            Seen.Add(Package);
+            TArray<FAssetDependency> Dependencies; Registry.GetDependencies(FAssetIdentifier(Package),Dependencies,UE::AssetRegistry::EDependencyCategory::Package);
+            for (const auto& Dependency:Dependencies) Pending.Add({Dependency.AssetId.PackageName,EnumHasAnyFlags(Dependency.Properties,UE::AssetRegistry::EDependencyProperty::Hard)});
             for (const FString& Ext : TArray<FString>{FPaths::GetExtension(File,true),TEXT(".uexp"),TEXT(".ubulk"),TEXT(".uptnl")})
             {
                 const FString Source = FPaths::ChangeExtension(File,Ext);
@@ -201,7 +219,7 @@ namespace CyShaderForge
         if (!GEditor || !GDynamicRHI || GUsingNullRHI || IFileManager::Get().DirectoryExists(*Destination)) { Error = TEXT("Scene fixture requires rendering and a new directory"); return false; }
         IFileManager::Get().MakeDirectory(*Destination,true);
         if (auto* CVar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.DumpShaderDebugInfo"))) CVar->Set(1,ECVF_SetByCode);
-        const bool bPostProcess=Kind==TEXT("post_process"),bLit=Kind==TEXT("lit");
+        const bool bPostProcessUV=Kind==TEXT("post_process_uv"),bPostProcess=Kind==TEXT("post_process") || bPostProcessUV,bLit=Kind==TEXT("lit");
         if (Kind!=TEXT("surface") && !bPostProcess && !bLit) { Error=TEXT("Unknown scene fixture kind"); return false; }
         UMaterial* Background=nullptr;
         if (bPostProcess)
@@ -213,8 +231,8 @@ namespace CyShaderForge
                 Background=LoadObject<UMaterial>(nullptr,TEXT("/Game/CysfScene/M_Surface"));
             }
         }
-        const FString ObjectName=bPostProcess ? TEXT("M_PostProcess_RGB") : bLit ? TEXT("M_Lit") : TEXT("M_Surface");
-        const FString Asset=TEXT("/Game/CysfScene/")+ObjectName,MapName=bPostProcess ? TEXT("/Game/CysfScene/ScenePostProcessRGB") : bLit ? TEXT("/Game/CysfScene/SceneLit") : TEXT("/Game/CysfScene/Scene");
+        const FString ObjectName=bPostProcessUV ? TEXT("M_PostProcess_UV") : bPostProcess ? TEXT("M_PostProcess_RGB") : bLit ? TEXT("M_Lit") : TEXT("M_Surface");
+        const FString Asset=TEXT("/Game/CysfScene/")+ObjectName,MapName=bPostProcessUV ? TEXT("/Game/CysfScene/ScenePostProcessUV") : bPostProcess ? TEXT("/Game/CysfScene/ScenePostProcessRGB") : bLit ? TEXT("/Game/CysfScene/SceneLit") : TEXT("/Game/CysfScene/Scene");
         UMaterial* Material = LoadObject<UMaterial>(nullptr,*Asset);
         const bool bNewMaterial=Material==nullptr;
         if (!Material)
@@ -227,6 +245,13 @@ namespace CyShaderForge
             if (bPostProcess)
             {
                 auto* SceneTexture=NewObject<UMaterialExpressionSceneTexture>(Material); SceneTexture->SceneTextureId=PPI_PostProcessInput0;
+                if (bPostProcessUV)
+                {
+                    auto* UV=NewObject<UMaterialExpressionTextureCoordinate>(Material);
+                    auto* Interpolator=NewObject<UMaterialExpressionVertexInterpolator>(Material);Interpolator->Input.Connect(0,UV);
+                    SceneTexture->Coordinates.Connect(0,Interpolator);
+                    Material->GetExpressionCollection().AddExpression(UV);Material->GetExpressionCollection().AddExpression(Interpolator);
+                }
                 auto* RGB=NewObject<UMaterialExpressionComponentMask>(Material); RGB->R=true; RGB->G=true; RGB->B=true; RGB->A=false; RGB->Input.Connect(0,SceneTexture);
                 Material->GetExpressionCollection().AddExpression(SceneTexture); Input=RGB;
             }
@@ -329,12 +354,22 @@ namespace CyShaderForge
         if (!GEditor || !GIsClient || GUsingNullRHI || IFileManager::Get().DirectoryExists(*Destination)) { Error=TEXT("Scene capture requires client rendering and a new directory"); return false; }
         auto Plan=ReadJson(PlanFile); if (!Plan) { Error=TEXT("Missing scene capture plan"); return false; }
         const FString MapName=Plan->GetStringField(TEXT("map")),Asset=Plan->GetStringField(TEXT("material"));
-        UWorld* World=UEditorLoadingAndSavingUtils::LoadMap(FPackageName::LongPackageNameToFilename(MapName,FPackageName::GetMapPackageExtension()));
-        if (!World || !World->Scene || !World->Scene->GetRenderScene()) { Error=TEXT("Could not load a real renderer scene"); return false; }
+        const TSharedPtr<FJsonObject>* CaptureRendering=nullptr; Plan->TryGetObjectField(TEXT("rendering"),CaptureRendering);
+        bool bMaterialOnly=false; if (CaptureRendering) (*CaptureRendering)->TryGetBoolField(TEXT("material_only"),bMaterialOnly);
+        if (bMaterialOnly && (!MapName.IsEmpty() || (*CaptureRendering)->GetStringField(TEXT("capture_source"))!=TEXT("ui_material")))
+        { Error=TEXT("Material-only capture requires ui_material and an empty map path"); return false; }
+        if (!bMaterialOnly)
+        {
+            UWorld* World=UEditorLoadingAndSavingUtils::LoadMap(FPackageName::LongPackageNameToFilename(MapName,FPackageName::GetMapPackageExtension()));
+            if (!World || !World->Scene || !World->Scene->GetRenderScene()) { Error=TEXT("Could not load a real renderer scene"); return false; }
+        }
         if (auto* CVar=IConsoleManager::Get().FindConsoleVariable(TEXT("r.DumpShaderDebugInfo"))) CVar->Set(1,ECVF_SetByCode);
         const FDateTime Started=FDateTime::UtcNow();
         UMaterialInterface* Material=Asset.IsEmpty() ? nullptr : LoadObject<UMaterialInterface>(nullptr,*Asset);
         if (!Asset.IsEmpty() && !Material) { Error=TEXT("Could not load target material"); return false; }
+        if (CaptureRendering && (*CaptureRendering)->HasField(TEXT("capture_source")) &&
+            (*CaptureRendering)->GetStringField(TEXT("capture_source"))==TEXT("ui_material") && (!Material || Material->GetMaterial()->MaterialDomain!=MD_UI))
+        { Error=TEXT("UI capture requires a UI-domain material"); return false; }
         if (Material)
         {
             // Regenerate the in-memory material shader-map id so DDC cannot satisfy the request
@@ -347,7 +382,7 @@ namespace CyShaderForge
         if (Material)
         {
             const auto* Resource=ActiveMaterialResource(Material); const auto* Map=Resource ? Resource->GetGameThreadShaderMap() : nullptr;
-            if (!Map) { Error=TEXT("Target material has no finalized shader map"); return false; }
+            if (!Map || !Map->CompiledSuccessfully()) { Error=TEXT("Target material has no successfully compiled shader map"); return false; }
             TMap<FShaderId,TShaderRef<FShader>> Shaders; Map->GetShaderList(Shaders);
             for (const auto& Pair:Shaders)
             {
@@ -377,13 +412,14 @@ namespace CyShaderForge
             if (!Row->TryGetStringField(TEXT("shader_pipeline"),Unused)) Row->SetStringField(TEXT("shader_pipeline"),TEXT(""));
             Row->SetStringField(TEXT("output_hash"),Ref->GetOutputHash().ToString()); Residents.Add(MakeShared<FJsonValueObject>(Row));
         }
-        IFileManager::Get().MakeDirectory(*Destination,true); TArray<TSharedPtr<FJsonValue>> Assets;
+        IFileManager::Get().MakeDirectory(*Destination,true); TArray<TSharedPtr<FJsonValue>> Assets,MissingSoft;
         const TArray<TSharedPtr<FJsonValue>>* Additional=nullptr; Plan->TryGetArrayField(TEXT("additional_packages"),Additional);
-        if (!SnapshotScenePackages(MapName,Asset,Destination,Assets,Error,Additional)) return false;
+        if (!SnapshotScenePackages(MapName,Asset,Destination,Assets,Error,Additional,&MissingSoft)) return false;
         auto Scene=MakeShared<FJsonObject>(); Scene->Values=Plan->Values; Scene->RemoveField(TEXT("global_shaders"));
         Scene->RemoveField(TEXT("shader_selections"));
         Scene->SetStringField(TEXT("kind"),TEXT("unreal_scene_v1")); Scene->SetStringField(TEXT("engine_version"),FEngineVersion::Current().ToString());
         Scene->SetArrayField(TEXT("assets"),Assets); Scene->SetArrayField(TEXT("resident_shaders"),Residents);
+        if (!MissingSoft.IsEmpty()) Scene->SetArrayField(TEXT("unresolved_soft_packages"),MissingSoft);
         Scene->SetObjectField(TEXT("host_environment"),SceneEnvironment());
         if (!WriteJson(Destination/TEXT("scene.json"),Scene)) return false;
         TArray<FString> Files; IFileManager::Get().FindFilesRecursive(Files,*GShaderCompilingManager->GetAbsoluteShaderDebugInfoDirectory(),TEXT("*.usf"),true,false);
@@ -454,7 +490,19 @@ namespace CyShaderForge
             if (HashFile(File)!=Row->GetStringField(TEXT("sha256")) || HashFile(SceneRoot/Row->GetStringField(TEXT("file")))!=Row->GetStringField(TEXT("sha256")))
             { Error=TEXT("Scene active or snapshotted asset differs: ")+File; return false; }
         }
-        UWorld* World=UEditorLoadingAndSavingUtils::LoadMap(FPackageName::LongPackageNameToFilename(Scene->GetStringField(TEXT("map")),FPackageName::GetMapPackageExtension()));
+        const TArray<TSharedPtr<FJsonValue>>* MissingSoft=nullptr;
+        if (Scene->TryGetArrayField(TEXT("unresolved_soft_packages"),MissingSoft))
+        for (const auto& Value:*MissingSoft)
+            if (FPackageName::DoesPackageExist(Value->AsString())) { Error=TEXT("A previously unresolved soft package is now present; recapture the project context"); return false; }
+        const TSharedPtr<FJsonObject>* RenderingPtr=nullptr; Scene->TryGetObjectField(TEXT("rendering"),RenderingPtr);
+        const auto Rendering=RenderingPtr ? *RenderingPtr : MakeShared<FJsonObject>();
+        bool bMaterialOnly=false; Rendering->TryGetBoolField(TEXT("material_only"),bMaterialOnly);
+        if (bMaterialOnly && (Rendering->GetStringField(TEXT("capture_source"))!=TEXT("ui_material") || !Scene->GetStringField(TEXT("map")).IsEmpty()))
+        { Error=TEXT("Material-only replay requires ui_material and an empty map path"); return false; }
+        UWorld* World=nullptr;
+        if (!bMaterialOnly)
+        {
+        World=UEditorLoadingAndSavingUtils::LoadMap(FPackageName::LongPackageNameToFilename(Scene->GetStringField(TEXT("map")),FPackageName::GetMapPackageExtension()));
         if (!World) { Error=TEXT("Could not load scene map"); return false; }
         if (!World->Scene || !World->Scene->GetRenderScene()) { Error=TEXT("A real renderer scene is required; the commandlet must enable its client rendering flag"); return false; }
         World->UpdateWorldComponents(false,false); World->SendAllEndOfFrameUpdates(); FlushRenderingCommands();
@@ -464,6 +512,7 @@ namespace CyShaderForge
             UE_LOG(LogTemp,Display,TEXT("CyShaderForge scene mesh %s registered=%d visible=%d renderstate=%d location=%s"),*It->GetName(),Mesh->IsRegistered(),Mesh->IsVisible(),Mesh->IsRenderStateCreated(),*It->GetActorLocation().ToString());
         }
         World->SendAllEndOfFrameUpdates(); FlushRenderingCommands();
+        }
         UMaterialInterface* Material=Scene->GetStringField(TEXT("material")).IsEmpty() ? nullptr : LoadObject<UMaterialInterface>(nullptr,*Scene->GetStringField(TEXT("material")));
         FAssetCompilingManager::Get().FinishAllCompilation(); GShaderCompilingManager->FinishAllCompilation(); FlushRenderingCommands();
         const auto Environment=SceneEnvironment();
@@ -475,8 +524,6 @@ namespace CyShaderForge
                 if (!SameHashObject((*CapturedEnvironment)->GetObjectField(Key),Environment->GetObjectField(Key))) { Error=TEXT("Scene configuration or module binary changed: ")+Key; return false; }
         }
         if (auto* CVar=IConsoleManager::Get().FindConsoleVariable(TEXT("r.PSOPrecache.ProxyCreationWhenPSOReady"))) CVar->Set(0,ECVF_SetByCode);
-        const TSharedPtr<FJsonObject>* RenderingPtr=nullptr; Scene->TryGetObjectField(TEXT("rendering"),RenderingPtr);
-        const auto Rendering=RenderingPtr ? *RenderingPtr : MakeShared<FJsonObject>();
         bool bNanite=false,bPostProcessing=false,bToneMapper=false;
         Rendering->TryGetBoolField(TEXT("nanite"),bNanite); Rendering->TryGetBoolField(TEXT("post_processing"),bPostProcessing); Rendering->TryGetBoolField(TEXT("tone_mapper"),bToneMapper);
         FString SourceMode=TEXT("scene_color_hdr"); Rendering->TryGetStringField(TEXT("capture_source"),SourceMode);
@@ -486,16 +533,32 @@ namespace CyShaderForge
         else if (SourceMode==TEXT("device_depth")) CaptureSource=SCS_DeviceDepth;
         else if (SourceMode==TEXT("normal")) CaptureSource=SCS_Normal;
         else if (SourceMode==TEXT("base_color")) CaptureSource=SCS_BaseColor;
-        else if (SourceMode!=TEXT("scene_color_hdr")) { Error=TEXT("Unknown scene capture source"); return false; }
+        else if (SourceMode!=TEXT("scene_color_hdr") && SourceMode!=TEXT("ui_material")) { Error=TEXT("Unknown scene capture source"); return false; }
+        const bool bUI=SourceMode==TEXT("ui_material");
+        const bool bTimedUI=bUI && Scene->GetArrayField(TEXT("cases"))[0]->AsObject()->HasField(TEXT("time_seconds"));
+        const double SavedAppTime=FApp::GetCurrentTime(),SavedDelta=FApp::GetDeltaTime();
+        ON_SCOPE_EXIT { if (bTimedUI) { FlushRenderingCommands(); FApp::SetCurrentTime(SavedAppTime); FApp::SetDeltaTime(SavedDelta); } };
+        bool bOwnSlate=false;
+        if (bUI)
+        {
+            if (!Material || Material->GetMaterial()->MaterialDomain!=MD_UI || bNanite || bPostProcessing || bToneMapper)
+            { Error=TEXT("UI rendering requires a UI-domain material without world renderer flags"); return false; }
+            if (!FSlateApplication::IsInitialized())
+            {
+                auto& Module=FModuleManager::LoadModuleChecked<ISlateRHIRendererModule>(TEXT("SlateRHIRenderer"));
+                FSlateApplication::InitializeAsStandaloneApplication(Module.CreateSlateRHIRenderer()); bOwnSlate=true;
+            }
+        }
+        ON_SCOPE_EXIT { if (bOwnSlate) { FlushRenderingCommands(); FSlateApplication::Shutdown(); } };
         if (auto* CVar=IConsoleManager::Get().FindConsoleVariable(TEXT("r.Nanite"))) CVar->Set(bNanite ? 1 : 0,ECVF_SetByCode);
-        for (TActorIterator<AStaticMeshActor> It(World);It;++It)
+        if (!bMaterialOnly) for (TActorIterator<AStaticMeshActor> It(World);It;++It)
         {
             auto* Mesh=It->GetStaticMeshComponent(); UStaticMesh* Geometry=Mesh->GetStaticMesh();
             if (Geometry && Geometry->GetRenderData() && !Geometry->GetRenderData()->IsInitialized()) { Geometry->InitResources(); FlushRenderingCommands(); }
             Mesh->RecreateRenderState_Concurrent();
             UE_LOG(LogTemp,Display,TEXT("CyShaderForge render mesh proxy=%d hidden=%d hiddeneditor=%d shouldrender=%d initialized=%d compiling=%d bound=%s"),Mesh->SceneProxy!=nullptr,It->IsHidden(),It->IsHiddenEd(),Mesh->ShouldRender(),Geometry && Geometry->GetRenderData() && Geometry->GetRenderData()->IsInitialized(),Geometry && Geometry->IsCompiling(),*Mesh->Bounds.ToString());
         }
-        World->SendAllEndOfFrameUpdates(); FlushRenderingCommands();
+        if (World) World->SendAllEndOfFrameUpdates(); FlushRenderingCommands();
         const auto Shader=ResolveSceneShader(Capture->GetObjectField(TEXT("selection")),Material,Scene);
         if (!Shader.IsValid() || Shader->GetOutputHash().ToString()!=Request->GetStringField(TEXT("resident_output_hash")) || Shader.GetResource()->GetFriendlyName()!=TEXT("InlineCode"))
         { Error=TEXT("Selected scene shader or resident output identity differs"); return false; }
@@ -541,9 +604,28 @@ namespace CyShaderForge
             for (const auto& Value:Scene->GetArrayField(TEXT("cases")))
             {
                 const auto Case=Value->AsObject(); const int32 Width=Case->GetIntegerField(TEXT("width")), Height=Case->GetIntegerField(TEXT("height"));
-                TStrongObjectPtr<UTextureRenderTarget2D> Target(NewObject<UTextureRenderTarget2D>()); Target->ClearColor=FLinearColor::Black;
+                TStrongObjectPtr<UTextureRenderTarget2D> Target(NewObject<UTextureRenderTarget2D>()); Target->ClearColor=bUI ? FLinearColor::Transparent : FLinearColor::Black;
                 Target->InitCustomFormat(Width,Height,PF_FloatRGBA,true); Target->UpdateResourceImmediate(true);
-                AActor* Camera=World->SpawnActor<AActor>(); auto* Component=NewObject<USceneCaptureComponent2D>(Camera);
+                AActor* Camera=nullptr;
+                if (bUI)
+                {
+                    if (bTimedUI)
+                    {
+                        if (!Case->HasField(TEXT("time_seconds"))) { Error=TEXT("Every timed UI case requires time_seconds"); return false; }
+                        FApp::SetCurrentTime(GStartTime+Case->GetNumberField(TEXT("time_seconds"))); FApp::SetDeltaTime(0);
+                    }
+                    const auto Tint=Case->GetArrayField(TEXT("tint"));
+                    FSlateBrush Brush; Brush.DrawAs=ESlateBrushDrawType::Image; Brush.SetResourceObject(Material);
+                    Brush.ImageSize=FVector2D(Width,Height);
+                    const auto Widget=SNew(SImage).Image(&Brush).ColorAndOpacity(FLinearColor(Tint[0]->AsNumber(),Tint[1]->AsNumber(),Tint[2]->AsNumber(),Tint[3]->AsNumber()));
+                    // Fresh widgets and batches in every phase cannot retain the preceding RHI shader.
+                    FWidgetRenderer Renderer(false,true); Renderer.SetApplyColorDeficiencyCorrection(false);
+                    for (int32 Frame=0;Frame<=Scene->GetIntegerField(TEXT("warmup_frames"));++Frame)
+                    { ++GFrameCounter; Renderer.DrawWidget(Target.Get(),Widget,FVector2D(Width,Height),0.f); FlushRenderingCommands(); }
+                }
+                else
+                {
+                Camera=World->SpawnActor<AActor>(); auto* Component=NewObject<USceneCaptureComponent2D>(Camera);
                 Camera->AddInstanceComponent(Component); Camera->SetRootComponent(Component); Component->RegisterComponent();
                 const auto Location=Case->GetArrayField(TEXT("location")), Rotation=Case->GetArrayField(TEXT("rotation"));
                 Component->SetWorldLocation(FVector(Location[0]->AsNumber(),Location[1]->AsNumber(),Location[2]->AsNumber()));
@@ -556,15 +638,17 @@ namespace CyShaderForge
                 Component->ShowFlags.SetTemporalAA(false); Component->ShowFlags.SetAntiAliasing(false); Component->ShowFlags.SetMotionBlur(false);
                 Component->ShowFlags.SetEyeAdaptation(false); Component->ShowFlags.SetTonemapper(bToneMapper); Component->ShowFlags.SetPostProcessing(bPostProcessing);
                 for (int32 Frame=0;Frame<=Scene->GetIntegerField(TEXT("warmup_frames"));++Frame) { ++GFrameCounter; Component->CaptureScene(); FlushRenderingCommands(); }
+                }
                 TArray<FLinearColor> Pixels;
                 if (!Target->GameThread_GetRenderTargetResource()->ReadLinearColorPixels(Pixels) || Pixels.Num()!=Width*Height) { Error=TEXT("Scene readback failed"); return false; }
                 const FString Relative=Phase+TEXT("-")+Case->GetStringField(TEXT("id"))+TEXT(".rgba32f");
                 if (!FFileHelper::SaveArrayToFile(TConstArrayView<uint8>(reinterpret_cast<const uint8*>(Pixels.GetData()),Pixels.Num()*sizeof(FLinearColor)),*(Destination/Relative))) return false;
                 auto Row=MakeShared<FJsonObject>(); Row->SetStringField(TEXT("phase"),Phase); Row->SetStringField(TEXT("id"),Case->GetStringField(TEXT("id")));
                 Row->SetNumberField(TEXT("width"),Width); Row->SetNumberField(TEXT("height"),Height); Row->SetStringField(TEXT("file"),Relative); Row->SetStringField(TEXT("sha256"),HashFile(Destination/Relative));
+                if (bTimedUI) Row->SetNumberField(TEXT("game_time_seconds"),FApp::GetCurrentTime()-GStartTime);
                 Row->SetBoolField(TEXT("rhi_shader_created"),Shader.GetResource()->HasShader(Shader->GetResourceIndex()));
                 Row->SetStringField(TEXT("rhi_shader_hash"),Shader.GetResource()->GetShaderHash(Shader->GetResourceIndex()).ToString());
-                Outputs.Add(MakeShared<FJsonValueObject>(Row)); World->DestroyActor(Camera); FlushRenderingCommands();
+                Outputs.Add(MakeShared<FJsonValueObject>(Row)); if (Camera) World->DestroyActor(Camera); FlushRenderingCommands();
             }
         }
         auto Hardware=MakeShared<FJsonObject>(); Hardware->SetStringField(TEXT("name"),GRHIAdapterName); Hardware->SetNumberField(TEXT("vendor_id"),GRHIVendorId); Hardware->SetNumberField(TEXT("device_id"),GRHIDeviceId);
@@ -575,8 +659,19 @@ namespace CyShaderForge
         Result->SetStringField(TEXT("plugin_sha256"),HashFile(FModuleManager::Get().GetModuleFilename(TEXT("CyShaderForge"))));
         Result->SetBoolField(TEXT("benchmarked"),false); Result->SetBoolField(TEXT("cook_enabled"),false);
         Result->SetObjectField(TEXT("rendering"),Rendering);
+        if (bUI)
+        {
+            auto Profile=MakeShared<FJsonObject>(); Profile->SetStringField(TEXT("renderer"),TEXT("slate_simage_v1"));
+            Profile->SetStringField(TEXT("target"),TEXT("linear_rgba16f")); Profile->SetStringField(TEXT("clear"),TEXT("transparent"));
+            Profile->SetBoolField(TEXT("gamma_correction"),false); Profile->SetBoolField(TEXT("color_deficiency_correction"),false);
+            Profile->SetNumberField(TEXT("delta_time"),0); Profile->SetBoolField(TEXT("material_time_frozen"),false);
+            if (bTimedUI) { Profile->SetBoolField(TEXT("game_time_frozen"),true); Profile->SetBoolField(TEXT("real_time_frozen"),false); Profile->SetStringField(TEXT("time_source"),TEXT("case_time_seconds")); }
+            if (bMaterialOnly) { Profile->SetBoolField(TEXT("material_only"),true); Profile->SetBoolField(TEXT("target_map_loaded"),false); }
+            Result->SetObjectField(TEXT("ui_profile"),Profile);
+        }
         Result->SetObjectField(TEXT("host_environment"),SceneEnvironment());
-        Result->SetStringField(TEXT("conditions"),FString::Printf(TEXT("Isolated editor; declared map/cameras; RGBA16F %s, Nanite=%d postprocessing=%d tone_mapper=%d; no TAA/motion blur/eye adaptation; cached mesh commands and dynamic instancing disabled; per-case warmup=%d; no world simulation tick; external load/clocks/power uncontrolled"),*SourceMode,bNanite,bPostProcessing,bToneMapper,Scene->GetIntegerField(TEXT("warmup_frames"))));
+        Result->SetStringField(TEXT("conditions"),bUI ? FString::Printf(TEXT("Isolated editor; UI-domain material rendered as an SImage by FWidgetRenderer; declared dimensions and RGBA tint; linear RGBA16F, transparent clear, gamma and color-deficiency correction disabled; per-case warmup=%d; delta time zero; material time uniforms are not frozen; static materials only; external load/clocks/power uncontrolled"),Scene->GetIntegerField(TEXT("warmup_frames"))) : FString::Printf(TEXT("Isolated editor; declared map/cameras; RGBA16F %s, Nanite=%d postprocessing=%d tone_mapper=%d; no TAA/motion blur/eye adaptation; cached mesh commands and dynamic instancing disabled; per-case warmup=%d; no world simulation tick; external load/clocks/power uncontrolled"),*SourceMode,bNanite,bPostProcessing,bToneMapper,Scene->GetIntegerField(TEXT("warmup_frames"))));
+        if (bTimedUI) Result->SetStringField(TEXT("conditions"),FString::Printf(TEXT("Isolated editor; Slate SImage; declared dimensions, RGBA tints and per-case game time; linear RGBA16F transparent clear; gamma/color-deficiency correction disabled; widget/app delta zero; game time fixed identically in all five phases; real time is not frozen; per-case warmup=%d; external load/clocks/power uncontrolled"),Scene->GetIntegerField(TEXT("warmup_frames"))));
         Result->SetStringField(TEXT("substitution"),TEXT("isolated_editor_inline_code_v1"));
         return WriteJson(Destination/TEXT("scene-readbacks.json"),Result);
     }

@@ -20,6 +20,15 @@ from . import unreal
 
 PHASES=('baseline','repeat','candidate','probe','restored')
 WORKLOAD='unreal_scene_v1'
+UI_PROFILE={'renderer':'slate_simage_v1','target':'linear_rgba16f','clear':'transparent',
+            'gamma_correction':False,'color_deficiency_correction':False,'delta_time':0,'material_time_frozen':False}
+UI_TIMED_PROFILE={**UI_PROFILE,'game_time_frozen':True,'real_time_frozen':False,'time_source':'case_time_seconds'}
+
+
+def ui_profile(scene):
+    result=dict(UI_TIMED_PROFILE if 'time_seconds' in scene['cases'][0] else UI_PROFILE)
+    if scene.get('rendering',{}).get('material_only'):result.update(material_only=True,target_map_loaded=False)
+    return result
 
 
 def valid_shader_hash(value,engine_version):
@@ -53,10 +62,13 @@ def load(file):
         total+=path.stat().st_size
         if total>1024**3: raise ValueError('Scene bundle exceeds 1 GiB')
         if digest(path)!=row['sha256']: raise ValueError('Scene dependency hash changed: '+row['file'])
-    if (value['map'].lower(),'.umap') not in packages: raise ValueError('Scene map is not snapshotted')
+    if value['map'] and (value['map'].lower(),'.umap') not in packages: raise ValueError('Scene map is not snapshotted')
     if value['material'] and (value['material'].lower(),'.uasset') not in packages: raise ValueError('Target material is not snapshotted')
     for package in value.get('additional_packages',[]):
         if not any((package.lower(),extension) in packages for extension in ('.uasset','.umap')): raise ValueError('Additional scene package is not snapshotted')
+    missing=[package.lower() for package in value.get('unresolved_soft_packages',[])]
+    if len(set(missing))!=len(missing) or any(p in {value['map'].lower(),value['material'].lower(),*(p.lower() for p in value.get('additional_packages',[]))} or
+        any(saved==p for saved,_ in packages) for p in missing):raise ValueError('Unresolved soft package conflicts with required/snapshotted assets')
     identities=[(s['shader_type'],s['vertex_factory'],s.get('shader_pipeline',''),s['permutation_id']) for s in value['resident_shaders']]
     if len(set(identities))!=len(identities): raise ValueError('Ambiguous resident shader identity')
     if any(not valid_shader_hash(s['output_hash'],value['engine_version']) for s in value['resident_shaders']):
@@ -106,14 +118,15 @@ def resident(scene,selection):
 
 def inspect(file):
     scene=load(file)
-    return {'scene':scene,'scene_sha256':digest(Path(file)),'scope':'Declared map/cameras and resident shader ids; execution coverage requires a different probe in every case',
+    return {'scene':scene,'scene_sha256':digest(Path(file)),'scope':'Declared map/cameras or UI material dimensions/tints and resident shader ids; execution coverage requires a different probe in every case',
             'benchmarked':False,'cook_enabled':False}
 
 
 def plan_schema():
     schema=json.loads((Path(__file__).parent/'schemas/unreal-scene-v1.schema.json').read_text())
-    for key in ('kind','engine_version','assets','resident_shaders'):
-        schema['properties'].pop(key); schema['required'].remove(key)
+    for key in ('kind','engine_version','assets','resident_shaders','unresolved_soft_packages'):
+        schema['properties'].pop(key)
+        if key in schema['required']:schema['required'].remove(key)
     schema['properties']['global_shaders']={'type':'array','maxItems':64,'items':{'type':'object','additionalProperties':False,
         'required':['shader_type','permutation_id'],'properties':{'shader_type':{'type':'string','minLength':1},'permutation_id':{'type':'integer','minimum':0,'maximum':65535}}}}
     schema['properties']['shader_selections']={'type':'array','maxItems':64,'items':{'type':'object','additionalProperties':False,
@@ -122,14 +135,15 @@ def plan_schema():
     return schema
 
 
-def capture(context,plan,destination,worker,engine,host_project,*,backend='d3d12',adapter=0):
+def capture(context,plan,destination,worker,engine,host_project,*,backend='d3d12',adapter=0,feature_level='sm6'):
+    if feature_level not in ('sm5','sm6') or (backend=='d3d12' and feature_level!='sm6'):raise ValueError('Scene capture requires SM6 for D3D12 or SM5/SM6 for Vulkan')
     errors=list(Draft202012Validator(plan_schema()).iter_errors(plan))
     if errors: raise ValueError('Invalid scene capture plan: '+errors[0].message)
     json.dumps(plan,allow_nan=False)
     if len({c['id'] for c in plan['cases']})!=len(plan['cases']): raise ValueError('Duplicate scene case id')
     file=context.path('scene-plan.json'); write_json(file,plan)
     response=worker.run(context,{'action':'CaptureScene','source':str(file),'destination':str(destination),'engine':str(engine),
-        'host_project':str(host_project),'backend':backend,'adapter':adapter})
+        'host_project':str(host_project),'backend':backend,'adapter':adapter,'feature_level':feature_level})
     if not response.get('ok'): raise ValueError(response.get('error','Native scene capture failed'))
     load(Path(destination)/'scene.json')
     return {'directory':str(destination),'scene':str(Path(destination)/'scene.json'),'index':str(Path(destination)/'material-capture.json'),
@@ -168,6 +182,10 @@ def check(directory,receipt,scene,request_sha):
     if not all(k in hardware for k in ('name','vendor_id','device_id','driver_version','user_driver_version','driver_date')) or not hardware['name']:
         raise ValueError('Scene receipt has incomplete hardware identity')
     if receipt.get('backend') not in ('D3D12','Vulkan'): raise ValueError('Scene receipt has unknown RHI')
+    if scene.get('rendering',{}).get('capture_source')=='ui_material':
+        profile=ui_profile(scene)
+        if receipt.get('rendering')!=scene['rendering'] or receipt.get('ui_profile')!=profile:
+            raise ValueError('UI material render profile changed')
     if scene.get('host_environment'):
         for key in ('project_sha256','project_config','engine_config','plugin_config','modules'):
             if receipt.get('host_environment',{}).get(key)!=scene['host_environment'].get(key): raise ValueError('Scene host configuration/module identity changed')
@@ -180,6 +198,10 @@ def check(directory,receipt,scene,request_sha):
     if len({r['file'].lower() for r in outputs})!=len(outputs): raise ValueError('Scene phase readbacks must use distinct files')
     by_key={(r['phase'],r['id']):r for r in outputs}; cases=[]
     for row in outputs:
+        case=next(c for c in scene['cases'] if c['id']==row['id'])
+        if 'time_seconds' in case and (not isinstance(row.get('game_time_seconds'),(int,float)) or
+            not math.isfinite(row['game_time_seconds']) or abs(row['game_time_seconds']-case['time_seconds'])>1e-6):
+            raise ValueError('UI material game time acknowledgement changed')
         if not isinstance(row.get('rhi_shader_created'),bool) or row.get('rhi_shader_hash','').lower()!=hashes[row['phase']].lower():
             raise ValueError('Scene RHI resource differs from the compiled shader for this phase')
     for case in scene['cases']:
@@ -189,7 +211,7 @@ def check(directory,receipt,scene,request_sha):
         coverage=(compared['probe']['failed_channels']>0 and compared['probe']['non_finite_channels']==0 and
                   all(by_key[p,case['id']]['rhi_shader_created'] for p in PHASES))
         correct=compared['candidate']['failed_channels']==0
-        cases.append({'id':case['id'],'width':case['width'],'height':case['height'],'stable':stable,'shader_exercised':coverage,
+        cases.append({'id':case['id'],'width':case['width'],'height':case['height'],**({k:case[k] for k in ('tint','time_seconds') if k in case}),'stable':stable,'shader_exercised':coverage,
                       'passed':stable and coverage and correct,'comparisons':compared})
     passed=all(c['passed'] for c in cases)
     return {'passed':passed,'cases':cases,'stable':all(c['stable'] for c in cases),'shader_exercised':all(c['shader_exercised'] for c in cases),

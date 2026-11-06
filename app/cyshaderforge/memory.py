@@ -84,6 +84,41 @@ def experiment_context(h,node=None):
                 'engine_version':c['engine_version'],'environment':{},'conditions':'Not measured in host',
                 'configuration_id':fingerprint({'engine':c['engine_version'],'format':c['selection']['shader_format']})}
         node=node or h.get(h.setting('selected'))
+        buffers=node['result'].get('android_texture_validations',[]) or node['result'].get('android_buffer_validations',[])
+        if buffers:
+            receipt=buffers[-1].get('assessment')
+            if receipt:
+                value=receipt['hardware']
+                context['environment']={'hardware':{'name':value['gpu'],'driver_version':value['driver_version']},
+                    'android':value['android'],'rhi':value['backend'],'engine_version':value['engine_version'],
+                    'workload':receipt.get('workload_id','unreal_android_buffer_compute_v1'),'scene_context':receipt['scene_context']}
+                context['conditions']=('Declared cooked R32_UINT texture/mip/scalar cases with exact CPU oracle and guards; no gain claim'
+                    if receipt.get('workload_id')=='unreal_android_texture_compute_v1' else
+                    'Declared cooked uint32 buffer/scalar cases with exact CPU oracle and guards; no gain claim')
+                context['configuration_id']=fingerprint(context['environment'])
+            return context
+        scenes=node['result'].get('android_scene_validations',[])
+        if scenes:
+            receipt=scenes[-1].get('assessment')
+            if receipt:
+                value=receipt['hardware']
+                context['environment']={'hardware':{'name':value['gpu'],'driver_version':value['driver_version']},
+                    'android':value['android'],'rhi':value['backend'],'engine_version':value['engine_version'],
+                    'workload':'unreal_android_material_scene_v1'}
+                if receipt.get('scene_context'):context['environment']['scene_context']=receipt['scene_context']
+                context['conditions']='Cooked Android Material image validation with a visible probe; no gain claim'
+                context['configuration_id']=fingerprint(context['environment'])
+            return context
+        android=node['result'].get('android_validations',[])
+        if android:
+            receipt=android[-1].get('receipt')
+            if receipt:
+                context['environment']={'hardware':{'name':receipt['gpu'],'driver_version':receipt['driver_version']},
+                    'android':receipt['android'],'rhi':receipt['backend'],'engine_version':receipt['engine_version'],
+                    'native_harness_sha256':receipt['apk']['native_lib_sha256']}
+                context['conditions']='Cooked Android CPU-oracle validation; clocks and thermal policy unchanged; no gain claim'
+                context['configuration_id']=fingerprint(context['environment'])
+            return context
         validations=node['result'].get('host_validations',[])
         if validations and validations[-1].get('receipt'):
             receipt=validations[-1]['receipt']
@@ -107,7 +142,7 @@ def _outcome(h, node, reference, candidate, parent, parent_is_reference):
     if status=='rejected_validation' and any(not x.get('passed',False) for x in r.get('validation',{}).values()):
         return status
     if h.setting('mode')=='unreal_host':
-        validations=r.get('host_validations',[])
+        validations=r.get('android_texture_validations',[]) or r.get('android_buffer_validations',[]) or r.get('android_scene_validations',[]) or r.get('android_validations',[]) or r.get('host_validations',[])
         if validations:
             return {'passed':'validated_only','rejected_outputs':'rejected_host_validation'}.get(validations[-1]['state'],'inconclusive')
         return 'compile_only' if status in ('compiled','host_validated') else 'inconclusive'
@@ -210,6 +245,10 @@ def snapshot(root, variant, transformation=None):
         observation=fingerprint(identity)
         identity_fields={'observation':observation,'variant':variant,'created':node['created']}
         if node['result'].get('host_validations'): identity_fields['host_assessment']=node['result']['host_validations'][-1]['id']
+        if node['result'].get('android_validations'): identity_fields['android_assessment']=node['result']['android_validations'][-1]['id']
+        if node['result'].get('android_buffer_validations'): identity_fields['android_buffer_assessment']=node['result']['android_buffer_validations'][-1]['id']
+        if node['result'].get('android_texture_validations'): identity_fields['android_texture_assessment']=node['result']['android_texture_validations'][-1]['id']
+        if node['result'].get('android_scene_validations'):identity_fields['android_scene_assessment']=node['result']['android_scene_validations'][-1]['id']
         identifier=fingerprint(identity_fields)
         return {'schemaVersion':1,'id':identifier,'observation_id':observation,'transformation':transformation,'created':utc(),
                 'outcome':outcome,'context':context,'identity':identity,'sources':sources,'dependencies':dependencies,

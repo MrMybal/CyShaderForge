@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Automated qualification has no controller-driven interaction. Keep both
+       supported input modes available; do not demand a paired controller. -->
+  <androidManifestUpdates>
+    <addPermission android:name="com.oculus.permission.HAND_TRACKING"/>
+    <addFeature android:name="oculus.software.handtracking" android:required="false"/>
+  </androidManifestUpdates>
+</root>

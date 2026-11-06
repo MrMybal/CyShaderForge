@@ -1,0 +1,37 @@
+[
+  {
+    "id": "global-compute",
+    "kind": "global_compute",
+    "experiment": "../../data/my-global-compute/experiment",
+    "variant": "REPLACE_WITH_COMPILED_COMPUTE_CANDIDATE_ID",
+    "baseline_apk": "../../data/my-original-package/ShaderForgeHost-arm64.apk",
+    "candidate_apk": "../../data/my-candidate-package/ShaderForgeHost-arm64.apk"
+  },
+  {
+    "id": "declared-buffer-compute",
+    "kind": "buffer_compute",
+    "experiment": "../../data/my-buffer-compute/experiment",
+    "variant": "REPLACE_WITH_COMPILED_BUFFER_CANDIDATE_ID",
+    "apk": "../../data/my-buffer-package/ShaderForgeHost-arm64.apk",
+    "compute_plan_file": "buffer-compute-plan.v1.json"
+  },
+  {
+    "id": "declared-texture-compute",
+    "kind": "texture_compute",
+    "experiment": "../../data/my-texture-compute/experiment",
+    "variant": "REPLACE_WITH_COMPILED_TEXTURE_CANDIDATE_ID",
+    "apk": "../../data/my-texture-package/ShaderForgeHost-arm64.apk",
+    "compute_plan_file": "texture-compute-plan.v1.json"
+  },
+  {
+    "id": "material-pixel",
+    "kind": "material_scene",
+    "experiment": "../../data/my-mobile-pixel/experiment",
+    "variant": "REPLACE_WITH_COMPILED_CANDIDATE_ID",
+    "probe_variant": "REPLACE_WITH_COMPILED_VISIBLE_PROBE_ID",
+    "apk": "../../data/my-android-package/ShaderForgeHost-arm64.apk",
+    "map": "/Game/CysfScene/Scene",
+    "material": "/Game/CysfScene/M_Surface.M_Surface",
+    "scene_plan_file": "android-scene-plan.v1.json"
+  }
+]

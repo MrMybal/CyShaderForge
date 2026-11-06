@@ -14,6 +14,7 @@ def create_runtime(data_dir,*,memory_dir=None,**options):
     runtime.configure_inputs(ROOT/"data/inputs",fields={"candidate":["source"]})
     backends={}
     unreal_workers={}
+    android_apps={}
 
     def recipe(p):
         value=p.get('transformation')
@@ -50,10 +51,11 @@ def create_runtime(data_dir,*,memory_dir=None,**options):
             elif p.get("experiment"):
                 with History(Path(p["experiment"]),writable=False) as history: requested=history.setting("project")["backend"]
             else: requested="d3d12"
-        key=(p.get("adapter",0),p.get("worker_timeout",60),p.get("debug",False),requested)
+        key=(p.get("adapter",0),p.get("worker_timeout",60),p.get("debug",False),requested,p.get('execution_target','desktop'),p.get('android_device',''))
         if key not in backends:
-            b=create_backend(key[3],adapter=key[0],timeout=key[1],debug=key[2])
-            ident=f"{key[3]}-{key[0]}-{key[1]}-{int(key[2])}"
+            b=create_backend(key[3],adapter=key[0],timeout=key[1],debug=key[2],execution_target=key[4],android_device=key[5])
+            import hashlib
+            ident=f"{key[3]}-{key[0]}-{key[1]}-{int(key[2])}-{key[4]}-"+hashlib.sha256(key[5].encode()).hexdigest()[:16]
             runtime.register_worker("gpu-"+ident,b.gpu); runtime.register_worker("compiler-"+ident,b.compiler)
             backends[key]=b
         return backends[key]
@@ -64,7 +66,7 @@ def create_runtime(data_dir,*,memory_dir=None,**options):
         from .capabilities import describe
         b=backend(context,p); devices=b.probe(); index=p.get('adapter',0)
         if index>=len(devices): raise ValueError('Hardware adapter index unavailable')
-        return {'capabilities':describe(b.id,devices[index])}
+        return {'capabilities':b.capabilities(devices[index]) if hasattr(b,'capabilities') else describe(b.id,devices[index])}
     def compile_project(context,p):
         from .project import snapshot, digest
         root=context.path('compiled/project/project.cysf.json').parent.parent
@@ -151,15 +153,15 @@ def create_runtime(data_dir,*,memory_dir=None,**options):
             scene=load(p['scene']); target=resident(scene,result['prompt']['selection'])
             if scene['engine_version']!=result['prompt']['engine_version']: raise ValueError('Scene engine build differs from shader capture')
             result['prompt']['scene_context']={'description':scene,'resident_output_hash':target,
-                'validation':'Requires a separately compiled deliberately different probe visible in every camera; final scene images only'}
+                'validation':'Requires a separately compiled deliberately different probe visible in every camera or UI dimension/tint case; final RGBA outputs only'}
         result['prompt']['transformation_memory']=memory.hints(p['experiment'],p.get('strategy','redundant_math'))
         return result
     def get_unreal_worker(p):
-        from cytools_core.workers import ProcessWorker
+        from .unreal_native_worker import UnrealNativeWorker
         import sys
         timeout=p.get('worker_timeout',300)
         if timeout not in unreal_workers:
-            worker=ProcessWorker([sys.executable,str(Path(__file__).with_name('unreal_worker.py'))],idle_timeout=timeout)
+            worker=UnrealNativeWorker([sys.executable,str(Path(__file__).with_name('unreal_worker.py'))],idle_timeout=timeout)
             runtime.register_worker('unreal-'+str(timeout),worker); unreal_workers[timeout]=worker
         return unreal_workers[timeout]
     def unreal_propose(context,p):
@@ -271,7 +273,8 @@ def create_runtime(data_dir,*,memory_dir=None,**options):
             raise ValueError('Audited cooking requires compiled RenderCore hooks; use a private source-engine build with the CyShaderForge extension')
         destination=Path(p['destination']).resolve() if p.get('destination') else context.path('cook-anchor').with_name('unreal-cook')
         response=worker.run(context,{'action':'Cook','engine':p['engine_root'],'host_project':p['host_project'],
-            'destination':str(destination),'maps':p['maps'],'capture_filter':p.get('capture_filter',''),'required_contexts':p.get('required_contexts',[])})
+            'destination':str(destination),'maps':p['maps'],'capture_filter':p.get('capture_filter',''),'required_contexts':p.get('required_contexts',[]),
+            'target_platform':p.get('target_platform','Windows')})
         if not response.get('ok'): raise ValueError(response.get('error','Unreal cook failed'))
         return {'directory':response['directory'],'metadata':response['result'],'log':response['log']}
     def unreal_runtime_run(context,p):
@@ -282,11 +285,75 @@ def create_runtime(data_dir,*,memory_dir=None,**options):
     def unreal_workloads(context,p):
         from .unreal_validation import workloads
         return workloads(p.get('experiment') or None)
+    def get_android_app_worker(p):
+        from .unreal_android_process import AndroidUnrealWorker
+        key=(p.get('android_device',''),p.get('worker_timeout',300))
+        if key not in android_apps:
+            worker=AndroidUnrealWorker(device=key[0],timeout=key[1])
+            import hashlib
+            runtime.register_worker('unreal-android-'+hashlib.sha256(str(key).encode()).hexdigest()[:24],worker)
+            android_apps[key]=worker
+        return android_apps[key]
+    def unreal_android_run(context,p):
+        destination=p.get('destination') or str(context.path('android-proof-anchor').with_name('android-proof'))
+        response=get_android_app_worker(p).run(context,{**p,'destination':destination})
+        if not response.get('ok'): raise CyToolError(response.get('code','AndroidError'),response.get('error','Android harness failed'))
+        return {'directory':response['directory'],'metadata':response['result'],'log':response['log']}
+    def unreal_android_validate(context,p):
+        from .unreal_android_validation import validate
+        result=validate(context,p['experiment'],p.get('variant'),p['baseline_apk'],p['candidate_apk'],lambda:get_android_app_worker(p))
+        with History(Path(p['experiment']),writable=False) as h:node=h.get(result['variant'])
+        if node['parent']:remember(context,p,result['variant'],node['metadata'].get('transformation'))
+        return result
+    def unreal_android_scene_validate(context,p):
+        from .unreal_android_material import validate
+        result=validate(context,p['experiment'],p.get('variant'),p['probe_variant'],p['apk'],p['map'],p['material'],lambda:get_android_app_worker(p),
+            xr=p.get('xr',False),channel_tolerance=p.get('channel_tolerance',1),probe_min_pixels=p.get('probe_min_pixels',16),scene_plan=p.get('scene_plan'))
+        with History(Path(p['experiment']),writable=False) as h:node=h.get(result['variant'])
+        if node['parent']:remember(context,p,result['variant'],node['metadata'].get('transformation'))
+        return result
+    def unreal_android_buffer_validate(context,p):
+        from .unreal_android_buffer import validate
+        result=validate(context,p['experiment'],p.get('variant'),p['apk'],p['compute_plan'],lambda:get_android_app_worker(p))
+        with History(Path(p['experiment']),writable=False) as h:node=h.get(result['variant'])
+        if node['parent']:remember(context,p,result['variant'],node['metadata'].get('transformation'))
+        return result
+    def unreal_android_package(context,p):
+        destination=p.get('destination') or str(context.path('apk-anchor').with_name('android-package'))
+        response=get_unreal_worker(p).run(context,{'action':'AndroidPackage',**p,'destination':destination})
+        if not response.get('ok'):raise ValueError(response.get('error','Android packaging failed'))
+        return {'directory':response['directory'],'metadata':response['result'],'log':response['log']}
+    def unreal_android_texture_validate(context,p):
+        from .unreal_android_texture import validate
+        result=validate(context,p['experiment'],p.get('variant'),p['apk'],p['compute_plan'],lambda:get_android_app_worker(p))
+        with History(Path(p['experiment']),writable=False) as h:node=h.get(result['variant'])
+        if node['parent']:remember(context,p,result['variant'],node['metadata'].get('transformation'))
+        return result
+    def unreal_android_campaign_create(context,p):
+        from .unreal_android_campaign import create
+        destination=p.get('destination') or context.path('campaign-anchor').with_name('unreal-android-campaign')
+        return create(p['items'],destination)
+    def unreal_android_campaign_run(context,p):
+        from .unreal_android_campaign import run
+        result=run(context,p['campaign'],lambda:get_android_app_worker(p),max_items=p.get('max_items',16),retry_errors=p.get('retry_errors',False))
+        for row,item in zip(result['plan']['items'],result['campaign']['items']):
+            if item['state'] in ('passed','rejected_outputs','inconclusive') and row['variant']!=row['request']['baseline']['variant']:
+                memory.record(Path(result['directory'])/row['experiment'],row['variant'])
+        return result
+    def unreal_android_campaign_inspect(context,p):
+        from .unreal_android_campaign import inspect
+        return inspect(p['campaign'])
+    def unreal_android_campaign_preview(context,p):
+        from .unreal_android_campaign import preview
+        return preview(p['campaign'],max_items=p.get('max_items',16),retry_errors=p.get('retry_errors',False))
+    def unreal_android_campaign_export(context,p):
+        from .unreal_android_campaign import export
+        return export(p['campaign'],p['destination'])
     def unreal_scene_fixture(context,p):
         from .unreal_scene import load
         destination=Path(p['destination']).resolve() if p.get('destination') else context.path('scene-anchor').with_name('unreal-scene')
-        response=get_unreal_worker(p).run(context,{'action':{'surface':'SceneFixture','lit':'LitSceneFixture','post_process':'PostProcessSceneFixture'}[p.get('kind','surface')],'engine':p['engine_root'],'host_project':p['host_project'],
-            'destination':str(destination),'backend':p.get('backend','d3d12'),'adapter':p.get('adapter',0)})
+        response=get_unreal_worker(p).run(context,{'action':{'surface':'SceneFixture','lit':'LitSceneFixture','post_process':'PostProcessSceneFixture','post_process_uv':'PostProcessUVSceneFixture'}[p.get('kind','surface')],'engine':p['engine_root'],'host_project':p['host_project'],
+            'destination':str(destination),'backend':p.get('backend','d3d12'),'adapter':p.get('adapter',0),'feature_level':p.get('feature_level','sm6')})
         if not response.get('ok'): raise ValueError(response.get('error','Scene fixture failed'))
         load(destination/'scene.json')
         return {'directory':str(destination),'scene':str(destination/'scene.json'),'index':str(destination/'material-capture.json'),
@@ -300,13 +367,33 @@ def create_runtime(data_dir,*,memory_dir=None,**options):
     def unreal_scene_capture(context,p):
         from .unreal_scene import capture
         destination=Path(p['destination']).resolve() if p.get('destination') else context.path('scene-anchor').with_name('unreal-scene')
-        return capture(context,p['plan'],destination,get_unreal_worker(p),p['engine_root'],p['host_project'],backend=p.get('backend','d3d12'),adapter=p.get('adapter',0))
+        return capture(context,p['plan'],destination,get_unreal_worker(p),p['engine_root'],p['host_project'],backend=p.get('backend','d3d12'),adapter=p.get('adapter',0),feature_level=p.get('feature_level','sm6'))
     def unreal_scene_validate(context,p):
         from .unreal_scene import validate
         result=validate(context,p['experiment'],p.get('variant'),p['probe_variant'],p['scene'],get_unreal_worker(p),p['engine_root'],p['host_project'],
                         backend=p.get('backend','d3d12'),adapter=p.get('adapter',0))
         remember(context,p,result['variant'])
         return result
+    def unreal_scene_suite_create(context,p):
+        from .unreal_scene_suite import create
+        destination=p.get('destination') or context.path('suite-anchor').with_name('unreal-scene-suite')
+        return create(p['items'],destination,backend=p.get('backend','d3d12'),adapter=p.get('adapter',0))
+    def unreal_scene_suite_run(context,p):
+        from .unreal_scene_suite import run
+        result=run(context,p['suite'],get_unreal_worker(p),p['engine_root'],p['host_project'],
+            max_items=p.get('max_items',16),retry_errors=p.get('retry_errors',False))
+        for row,item in zip(result['plan']['items'],result['suite']['items']):
+            if item['state'] in ('passed','rejected_outputs','inconclusive'):
+                experiment=Path(result['directory'])/row['experiment']
+                with History(experiment,writable=False) as h:is_reference=row['variant']==h.setting('baseline')
+                if not is_reference:memory.record(experiment,row['variant'])
+        return result
+    def unreal_scene_suite_inspect(context,p):
+        from .unreal_scene_suite import inspect
+        return inspect(p['suite'])
+    def unreal_scene_suite_export(context,p):
+        from .unreal_scene_suite import export
+        return export(p['suite'],p['destination'])
     def unreal_jobs(context,p):
         from .unreal_jobs import inventory
         return inventory(p['source'],**{k:v for k,v in p.items() if k!='source'})
@@ -333,10 +420,16 @@ def create_runtime(data_dir,*,memory_dir=None,**options):
         if node['parent']: remember(context,p,result['variant'],node['metadata'].get('transformation'))
         return result
     handlers={"devices":devices,"capabilities":capabilities,"compile":compile_project,"run":run,"candidate":candidate,"prepare":prepare,"propose":propose,"optimize":search,"inspect":inspect,"select":select,"export":export,
-              'unreal_capture_set':unreal_capture_set,
+              'unreal_android_campaign_create':unreal_android_campaign_create,'unreal_android_campaign_run':unreal_android_campaign_run,
+              'unreal_android_campaign_inspect':unreal_android_campaign_inspect,'unreal_android_campaign_export':unreal_android_campaign_export,
+              'unreal_android_campaign_preview':unreal_android_campaign_preview,'unreal_android_buffer_validate':unreal_android_buffer_validate,
+              'unreal_android_texture_validate':unreal_android_texture_validate,
+              'unreal_capture_set':unreal_capture_set,'unreal_android_run':unreal_android_run,'unreal_android_package':unreal_android_package,'unreal_android_validate':unreal_android_validate,'unreal_android_scene_validate':unreal_android_scene_validate,
               'memory_record':memory_record,'memory_search':memory_search,'memory_export':memory_export,
               'unreal_workloads':unreal_workloads,'unreal_validate':unreal_validate,
               'unreal_scene_fixture':unreal_scene_fixture,'unreal_scene_capture':unreal_scene_capture,'unreal_scene_inspect':unreal_scene_inspect,'unreal_scene_validate':unreal_scene_validate,'unreal_scene_export':unreal_scene_export,
+              'unreal_scene_suite_create':unreal_scene_suite_create,'unreal_scene_suite_run':unreal_scene_suite_run,
+              'unreal_scene_suite_inspect':unreal_scene_suite_inspect,'unreal_scene_suite_export':unreal_scene_suite_export,
               'unreal_jobs':unreal_jobs,'unreal_batch_create':unreal_batch_create,'unreal_batch_run':unreal_batch_run,
               'unreal_batch_inspect':unreal_batch_inspect,'unreal_batch_export':unreal_batch_export,
               'unreal_capture':unreal_capture,'unreal_import':unreal_import,'unreal_inspect':unreal_inspect,'unreal_prepare':unreal_prepare,'unreal_propose':unreal_propose,'unreal_export':unreal_export,'unreal_stage':unreal_stage,

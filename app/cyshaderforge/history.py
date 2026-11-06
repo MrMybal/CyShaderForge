@@ -45,6 +45,9 @@ class History:
         self.db.execute("INSERT INTO variants VALUES(?,?,?,?,?,?,?,?)",(vid,parent,utc(),"evaluating","",sha,json.dumps(metadata),"{}")); self.db.commit()
         return vid
     def finish(self,vid,status,reason,result):
+        # get() rebases file references to this checkout. A later update must save
+        # that coordinate system too, including newly appended host validations.
+        if 'artifact_root' in result: result={**result,'artifact_root':str(self.root)}
         self.db.execute("UPDATE variants SET status=?,reason=?,result=? WHERE id=?",(status,reason,json.dumps(result,allow_nan=False),vid)); self.db.commit()
         write_json(self.root/"variants"/vid/"result.json",self.get(vid))
     def get(self,vid):

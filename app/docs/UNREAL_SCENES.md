@@ -1,5 +1,7 @@
 # Unreal : scènes, shader maps et variantes — 0.19
 
+Le profil `ui_material` ajoute les matériaux d'interface Slate, avec dimensions et teintes explicites à la place des caméras. Voir [le parcours projet existant et UI](UNREAL_UI_MATERIALS.md).
+
 Le parcours `unreal_scene_v1` exécute les variantes dans le renderer d’Unreal : carte enregistrée, composants, géométrie, Vertex Factories, paramètres Material, textures et ressources de scène. Il complète les oracles contrôlés des versions précédentes. Le cœur Python échange du JSON et des fichiers ; les types et bibliothèques Unreal restent dans le plugin.
 
 ## Ce que vérifie une expérience

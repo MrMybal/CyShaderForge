@@ -59,7 +59,7 @@ $cli='./runtime/python/Scripts/cysf.exe'
 & $cli unreal-export data/material-experiment data/material-export
 ```
 
-`auto` choisit l’adaptateur de la capture. Un nom explicite incompatible est refusé. Les formats desktop de replay sont `PCD3D_SM6`, `SF_VULKAN_SM5` et `SF_VULKAN_SM6` ; la qualification de compilation d’une cible Android ne permet pas de l’exécuter dans le RHI Windows. La qualification RHI Unreal/Vulkan reste distincte et non acquise par cette livraison.
+`auto` choisit l’adaptateur de la capture. Un nom explicite incompatible est refusé. Les formats desktop de replay sont `PCD3D_SM6`, `SF_VULKAN_SM5` et `SF_VULKAN_SM6` ; la qualification de compilation d’une cible Android ne permet pas de l’exécuter dans le RHI Windows. Les profils raster contrôlés décrits ici ne sont pas qualifiés sur le RHI Unreal/Vulkan. Le [profil UI Slate](UNREAL_UI_MATERIALS.md) possède ses propres preuves SM5/SM6 sur NVIDIA et AMD intégré.
 
 ## API, interface et mémoire
 

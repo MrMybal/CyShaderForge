@@ -1,4 +1,9 @@
 #include "CoreMinimal.h"
+#include "Containers/Ticker.h"
+#include "CysfQuestScene.h"
+#include "CysfBufferCompute.h"
+#include "CysfTextureCompute.h"
+#include "CysfRuntimeOverride.h"
 #include "Dom/JsonObject.h"
 #include "GlobalShader.h"
 #include "HAL/FileManager.h"
@@ -32,8 +37,10 @@ IMPLEMENT_GLOBAL_SHADER(FCysfRuntimeProbeCS,"/Plugin/CyShaderForgeHarness/Privat
 class FCyShaderForgeHarnessModule : public IModuleInterface
 {
     FDelegateHandle InitHandle;
+    FTSTicker::FDelegateHandle SceneTicker;
     void RunProbe()
     {
+        if (CysfRunTextureCompute() || CysfRunBufferCompute())return;
         FString Destination;
         if (!FParse::Value(FCommandLine::Get(),TEXT("CysfRuntimeReport="),Destination)) return;
         Destination=FPaths::ConvertRelativePathToFull(Destination);
@@ -78,16 +85,19 @@ class FCyShaderForgeHarnessModule : public IModuleInterface
         Result->SetBoolField(TEXT("requires_cooked_data"),FPlatformProperties::RequiresCookedData()); Result->SetBoolField(TEXT("benchmarked"),false);
         FString Text; FJsonSerializer::Serialize(Result,TJsonWriterFactory<>::Create(&Text));
         IFileManager::Get().MakeDirectory(*Destination,true);
-        const bool bSaved=FFileHelper::SaveStringToFile(Text,*(Destination/TEXT("runtime.json")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+        const bool bSaved=FFileHelper::SaveStringToFile(Text,*(Destination/TEXT("runtime.json.pending")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM) &&
+            IFileManager::Get().Move(*(Destination/TEXT("runtime.json")),*(Destination/TEXT("runtime.json.pending")),false,true);
         FPlatformMisc::RequestExitWithStatus(false,bPassed && bSaved ? 0 : 1);
     }
 public:
     void StartupModule() override
     {
+        CysfInstallRuntimeOverride();
         const auto Plugin=IPluginManager::Get().FindPlugin(TEXT("CyShaderForgeHarness")); check(Plugin.IsValid());
         AddShaderSourceDirectoryMapping(TEXT("/Plugin/CyShaderForgeHarness"),Plugin->GetBaseDir()/TEXT("Shaders"));
         InitHandle=FCoreDelegates::OnPostEngineInit.AddRaw(this,&FCyShaderForgeHarnessModule::RunProbe);
+        SceneTicker=FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateStatic(&CysfTickQuestScene));
     }
-    void ShutdownModule() override { FCoreDelegates::OnPostEngineInit.Remove(InitHandle); }
+    void ShutdownModule() override { FCoreDelegates::OnPostEngineInit.Remove(InitHandle);FTSTicker::GetCoreTicker().RemoveTicker(SceneTicker);CysfRemoveRuntimeOverride(); }
 };
 IMPLEMENT_MODULE(FCyShaderForgeHarnessModule,CyShaderForgeHarness)

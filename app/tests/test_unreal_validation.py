@@ -147,6 +147,7 @@ def test_wrong_rhi_in_a_receipt_is_not_accepted(tmp_path):
 
 
 def test_worker_captures_vulkan_offline_but_replays_on_the_explicit_rhi(tmp_path,monkeypatch):
+    import re
     from types import SimpleNamespace
     from cyshaderforge import unreal_worker
     engine=tmp_path/'engine'; exe=engine/'Engine/Binaries/Win64/UnrealEditor-Cmd.exe'; exe.parent.mkdir(parents=True); exe.write_bytes(b'')
@@ -161,10 +162,11 @@ def test_worker_captures_vulkan_offline_but_replays_on_the_explicit_rhi(tmp_path
     monkeypatch.setattr(unreal_worker.subprocess,'run',run)
     request={'engine':str(engine),'host_project':str(project),'destination':str(destination),'action':'ExportGlobal','backend':'vulkan','feature_level':'sm5'}
     assert unreal_worker.execute(request)['ok']
-    assert '-nullrhi' in launches[0] and '-Format="SF_VULKAN_SM5"' in launches[0] and '-vulkan' not in launches[0]
+    flags=lambda command:set(re.findall(r'(?<!\S)(-[A-Za-z0-9]+)(?=\s|$)',command))
+    assert '-nullrhi' in flags(launches[0]) and '-Format="SF_VULKAN_SM5"' in launches[0] and '-vulkan' not in flags(launches[0])
     replay={**request,'action':'ValidateGlobal','destination':str(tmp_path/'replay')}
     assert unreal_worker.execute(replay)['ok']
-    assert '-vulkan' in launches[1] and '-sm5' in launches[1] and '-nullrhi' not in launches[1]
+    assert {'-vulkan','-sm5'}<=flags(launches[1]) and '-nullrhi' not in flags(launches[1])
     request.update(destination=str(tmp_path/'second'),backend='d3d12')
     with pytest.raises(ValueError,match='SM6 for D3D12'): unreal_worker.execute(request)
 

@@ -120,7 +120,13 @@ class D3D12Backend:
         if actual!=self.environment()["hardware"]: raise CyToolError("HardwareChanged","Adapter changed during experiment")
         return response
 
-def create_backend(backend_id="d3d12",**options) -> Backend:
+def create_backend(backend_id="d3d12",*,execution_target='desktop',android_device='',**options) -> Backend:
+    if execution_target=='android':
+        if backend_id!='vulkan': raise CyToolError('UnsupportedBackend','Android requires the Vulkan backend')
+        from .android_backend import AndroidVulkanBackend
+        return AndroidVulkanBackend(device=android_device,**options)
+    if execution_target!='desktop': raise ValueError('Unknown execution target')
+    if android_device: raise ValueError('An Android device requires execution_target=android')
     if backend_id=="d3d12": return D3D12Backend(**options)
     if backend_id=="vulkan":
         from .vulkan_backend import VulkanBackend

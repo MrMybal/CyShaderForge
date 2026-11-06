@@ -220,7 +220,7 @@ def export(root,destination):
     try:
         _,data=_load(root)
         if any(j['state']=='running' for j in data['jobs']): raise ValueError('Resume or finish interrupted batch before export')
-        shutil.copytree(root,destination,ignore=shutil.ignore_patterns('*.sqlite3-wal','*.sqlite3-shm','*.lock.sqlite3'))
+        shutil.copytree(root,destination,ignore=shutil.ignore_patterns('*.sqlite3-wal','*.sqlite3-shm','*.lock.sqlite3*'))
         for job in data['jobs']:
             for attempt in job['attempts']:
                 if not attempt.get('experiment'): continue

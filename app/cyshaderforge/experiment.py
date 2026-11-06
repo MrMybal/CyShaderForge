@@ -86,6 +86,8 @@ def evaluate(context,h: History,backend: Backend,*,parent: str|None,candidate: s
             resources=materialize(project,case,h.root/"project",directory/"validation"/case["id"])
             actual=backend.execute(context,compiled,case,resources,benchmark=False,directory=directory/'validation'/case['id'])
             validation={"outputs":actual["outputs"],"groups":actual["groups"],"threads":actual["threads"],"passed":True}
+            for extra in ('execution_conditions','transport'):
+                if extra in actual: validation[extra]=actual[extra]
             if reference:
                 ref=reference["validation"][case["id"]]
                 validation.update(compare_outputs(project,ref["outputs"],actual["outputs"]))

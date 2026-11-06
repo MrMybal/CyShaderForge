@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CyShaderForge declared Unreal R32_UINT texture compute plan v1",
+  "type": "object", "additionalProperties": false,
+  "required": ["schemaVersion", "kind", "format", "cases"],
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "kind": {"const": "CyShaderForge.UnrealTextureComputePlan"},
+    "format": {"const": "r32_uint"},
+    "cases": {
+      "type": "array", "minItems": 1, "maxItems": 16,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "width", "height", "mips", "mip_level", "multiplier", "addend", "xor_mask"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$"},
+          "width": {"type": "integer", "minimum": 1, "maximum": 256},
+          "height": {"type": "integer", "minimum": 1, "maximum": 256},
+          "mip_level": {"type": "integer", "minimum": 0, "maximum": 8},
+          "mips": {"type": "array", "minItems": 1, "maxItems": 9, "items": {
+            "type": "array", "minItems": 1, "maxItems": 65536,
+            "items": {"type": "integer", "minimum": 0, "maximum": 4294967295}
+          }},
+          "multiplier": {"type": "integer", "minimum": 0, "maximum": 4294967295},
+          "addend": {"type": "integer", "minimum": 0, "maximum": 4294967295},
+          "xor_mask": {"type": "integer", "minimum": 0, "maximum": 4294967295}
+        }
+      }
+    }
+  }
+}

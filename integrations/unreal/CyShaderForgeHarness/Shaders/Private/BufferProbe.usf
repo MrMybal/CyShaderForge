@@ -1,0 +1,13 @@
+#include "/Engine/Public/Platform.ush"
+uint Count;
+uint Multiplier;
+uint Addend;
+uint XorMask;
+StructuredBuffer<uint> Input;
+RWStructuredBuffer<uint> Output;
+[numthreads(64,1,1)]
+void MainCS(uint3 ThreadId : SV_DispatchThreadID)
+{
+    if (ThreadId.x < Count)
+        Output[ThreadId.x] = (Input[ThreadId.x] * Multiplier + Addend) ^ XorMask;
+}

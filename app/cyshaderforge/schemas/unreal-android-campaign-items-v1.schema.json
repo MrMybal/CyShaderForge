@@ -1,0 +1,296 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CyShaderForge prepared mixed Android campaign rows v1",
+  "type": "array",
+  "minItems": 1,
+  "maxItems": 16,
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "id",
+      "experiment",
+      "variant"
+    ],
+    "properties": {
+      "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,64}$"
+      },
+      "experiment": {
+        "type": "string",
+        "minLength": 1
+      },
+      "variant": {
+        "type": "string",
+        "minLength": 1
+      },
+      "probe_variant": {
+        "type": "string",
+        "minLength": 1
+      },
+      "apk": {
+        "type": "string",
+        "minLength": 1
+      },
+      "map": {
+        "type": "string",
+        "minLength": 1
+      },
+      "material": {
+        "type": "string",
+        "minLength": 1
+      },
+      "xr": {
+        "type": "boolean"
+      },
+      "channel_tolerance": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 16
+      },
+      "probe_min_pixels": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 4096
+      },
+      "scene_plan": {
+        "type": "object"
+      },
+      "validation_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "kind": {
+        "enum": [
+          "material_scene",
+          "global_compute",
+          "buffer_compute",
+          "texture_compute"
+        ],
+        "default": "material_scene"
+      },
+      "baseline_apk": {
+        "type": "string",
+        "minLength": 1
+      },
+      "candidate_apk": {
+        "type": "string",
+        "minLength": 1
+      },
+      "compute_plan": {
+        "type": "object"
+      }
+    },
+    "allOf": [
+      {
+        "if": {
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "buffer_compute",
+                "texture_compute"
+              ]
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "apk",
+            "compute_plan"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "probe_variant"
+                ]
+              },
+              {
+                "required": [
+                  "map"
+                ]
+              },
+              {
+                "required": [
+                  "material"
+                ]
+              },
+              {
+                "required": [
+                  "xr"
+                ]
+              },
+              {
+                "required": [
+                  "scene_plan"
+                ]
+              },
+              {
+                "required": [
+                  "baseline_apk"
+                ]
+              },
+              {
+                "required": [
+                  "candidate_apk"
+                ]
+              },
+              {
+                "required": [
+                  "channel_tolerance"
+                ]
+              },
+              {
+                "required": [
+                  "probe_min_pixels"
+                ]
+              }
+            ]
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "texture_compute"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "compute_plan": {
+                    "properties": {
+                      "kind": {
+                        "const": "CyShaderForge.UnrealTextureComputePlan"
+                      }
+                    }
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "compute_plan": {
+                    "properties": {
+                      "kind": {
+                        "const": "CyShaderForge.UnrealBufferComputePlan"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "else": {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "global_compute"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "baseline_apk",
+              "candidate_apk"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "apk"
+                  ]
+                },
+                {
+                  "required": [
+                    "map"
+                  ]
+                },
+                {
+                  "required": [
+                    "material"
+                  ]
+                },
+                {
+                  "required": [
+                    "probe_variant"
+                  ]
+                },
+                {
+                  "required": [
+                    "scene_plan"
+                  ]
+                },
+                {
+                  "required": [
+                    "xr"
+                  ]
+                },
+                {
+                  "required": [
+                    "channel_tolerance"
+                  ]
+                },
+                {
+                  "required": [
+                    "probe_min_pixels"
+                  ]
+                },
+                {
+                  "required": [
+                    "compute_plan"
+                  ]
+                }
+              ]
+            }
+          },
+          "else": {
+            "required": [
+              "apk",
+              "map",
+              "material",
+              "probe_variant"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "baseline_apk"
+                  ]
+                },
+                {
+                  "required": [
+                    "candidate_apk"
+                  ]
+                },
+                {
+                  "required": [
+                    "compute_plan"
+                  ]
+                }
+              ]
+            },
+            "properties": {
+              "xr": {
+                "default": false
+              },
+              "channel_tolerance": {
+                "default": 1
+              },
+              "probe_min_pixels": {
+                "default": 16
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

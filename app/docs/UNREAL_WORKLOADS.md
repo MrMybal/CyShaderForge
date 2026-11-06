@@ -4,7 +4,7 @@ Depuis 0.19, le registre signale aussi le parcours [`unreal_scene_v1`](UNREAL_SC
 
 Depuis 0.13, le [registre d’adaptateurs](UNREAL_RASTER.md) couvre aussi les vertex/pixel Global et un Material contrôlé avec ses uniformes et son asset. Les reçus et limites compute décrits ici sont conservés.
 
-Depuis 0.12, la [capture ciblée sans RHI](UNREAL_TARGETS.md) permet de compiler les jobs Vulkan sans initialiser leur cache global GPU. Les délais 0.11 décrits ici concernent l’ancien démarrage complet du RHI ; le replay Vulkan reste à qualifier. Les lots acceptent aussi les index de captures natives.
+Depuis 0.12, la [capture ciblée sans RHI](UNREAL_TARGETS.md) permet de compiler les jobs Vulkan sans initialiser leur cache global GPU. Les délais 0.11 décrits ici concernent l’ancien démarrage complet du RHI ; les workloads contrôlés de ce document restent à qualifier sur Vulkan. Le [profil UI Slate](UNREAL_UI_MATERIALS.md) dispose de preuves SM5/SM6 distinctes. Les lots acceptent aussi les index de captures natives.
 
 Cette version ajoute trois parcours au plugin 0.9 et à la mémoire 0.10 : exécuter un artefact contrôlé dans le RHI d’Unreal, préparer/reprendre un ensemble de jobs observés, et utiliser ces résultats dans CyUI et CyToolsCore MCP/SDK. La première version moteur qualifiée reste UE **5.5.4-40574608**. Les adaptateurs 5.6–5.8 restent à qualifier.
 

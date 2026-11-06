@@ -57,6 +57,20 @@
               "vulkan"
             ],
             "default": "d3d12"
+          },
+          "execution_target": {
+            "enum": [
+              "desktop",
+              "android"
+            ],
+            "default": "desktop",
+            "description": "Android uses an ARM64 Vulkan executable over ADB; no fallback to the PC GPU"
+          },
+          "android_device": {
+            "type": "string",
+            "maxLength": 128,
+            "default": "",
+            "description": "ADB selector; empty requires exactly one authorized device. Serial is hashed in reports."
           }
         },
         "required": [],
@@ -106,6 +120,20 @@
             "type": "integer",
             "minimum": 0,
             "default": 0
+          },
+          "execution_target": {
+            "enum": [
+              "desktop",
+              "android"
+            ],
+            "default": "desktop",
+            "description": "Android uses an ARM64 Vulkan executable over ADB; no fallback to the PC GPU"
+          },
+          "android_device": {
+            "type": "string",
+            "maxLength": 128,
+            "default": "",
+            "description": "ADB selector; empty requires exactly one authorized device. Serial is hashed in reports."
           }
         },
         "required": [],
@@ -172,6 +200,20 @@
           "debug": {
             "type": "boolean",
             "default": false
+          },
+          "execution_target": {
+            "enum": [
+              "desktop",
+              "android"
+            ],
+            "default": "desktop",
+            "description": "Android uses an ARM64 Vulkan executable over ADB; no fallback to the PC GPU"
+          },
+          "android_device": {
+            "type": "string",
+            "maxLength": 128,
+            "default": "",
+            "description": "ADB selector; empty requires exactly one authorized device. Serial is hashed in reports."
           }
         },
         "required": [
@@ -266,6 +308,20 @@
           "debug": {
             "type": "boolean",
             "default": false
+          },
+          "execution_target": {
+            "enum": [
+              "desktop",
+              "android"
+            ],
+            "default": "desktop",
+            "description": "Android uses an ARM64 Vulkan executable over ADB; no fallback to the PC GPU"
+          },
+          "android_device": {
+            "type": "string",
+            "maxLength": 128,
+            "default": "",
+            "description": "ADB selector; empty requires exactly one authorized device. Serial is hashed in reports."
           }
         },
         "required": [
@@ -395,6 +451,20 @@
           "debug": {
             "type": "boolean",
             "default": false
+          },
+          "execution_target": {
+            "enum": [
+              "desktop",
+              "android"
+            ],
+            "default": "desktop",
+            "description": "Android uses an ARM64 Vulkan executable over ADB; no fallback to the PC GPU"
+          },
+          "android_device": {
+            "type": "string",
+            "maxLength": 128,
+            "default": "",
+            "description": "ADB selector; empty requires exactly one authorized device. Serial is hashed in reports."
           },
           "transformation": {
             "title": "Reusable transformation recipe v1",
@@ -636,6 +706,20 @@
           "debug": {
             "type": "boolean",
             "default": false
+          },
+          "execution_target": {
+            "enum": [
+              "desktop",
+              "android"
+            ],
+            "default": "desktop",
+            "description": "Android uses an ARM64 Vulkan executable over ADB; no fallback to the PC GPU"
+          },
+          "android_device": {
+            "type": "string",
+            "maxLength": 128,
+            "default": "",
+            "description": "ADB selector; empty requires exactly one authorized device. Serial is hashed in reports."
           }
         },
         "required": [
@@ -952,6 +1036,20 @@
           "debug": {
             "type": "boolean",
             "default": false
+          },
+          "execution_target": {
+            "enum": [
+              "desktop",
+              "android"
+            ],
+            "default": "desktop",
+            "description": "Android uses an ARM64 Vulkan executable over ADB; no fallback to the PC GPU"
+          },
+          "android_device": {
+            "type": "string",
+            "maxLength": 128,
+            "default": "",
+            "description": "ADB selector; empty requires exactly one authorized device. Serial is hashed in reports."
           },
           "transformation": {
             "title": "Reusable transformation recipe v1",
@@ -3275,7 +3373,7 @@
     {
       "id": "unreal_scene_fixture",
       "name": "unreal_scene_fixture",
-      "description": "Create an ordinary surface, lit or post-process Unreal material in a saved map; snapshot recursive asset dependencies, resident shader identities and observed compiler jobs.",
+      "description": "Create an ordinary surface, lit or post-process Unreal material in a saved map, optionally with consumed vertex-interpolated UVs; snapshot recursive asset dependencies, resident shader identities and observed compiler jobs.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3309,13 +3407,22 @@
             "enum": [
               "surface",
               "lit",
-              "post_process"
+              "post_process",
+              "post_process_uv"
             ],
             "default": "surface"
           },
           "destination": {
             "type": "string",
             "default": ""
+          },
+          "feature_level": {
+            "enum": [
+              "sm5",
+              "sm6"
+            ],
+            "default": "sm6",
+            "description": "D3D12 requires SM6; Vulkan can explicitly request SM5 or SM6. Replay infers the level from the captured shader format."
           }
         },
         "required": [
@@ -3477,7 +3584,7 @@
     {
       "id": "unreal_scene_capture",
       "name": "unreal_scene_capture",
-      "description": "Snapshot an existing project map, target material, recursive on-disk dependencies, cameras and selected resident Global shaders; capture observed material compiler jobs without saving project assets.",
+      "description": "Snapshot an existing project map, target material, recursive on-disk dependencies, camera or UI-material dimensions/tints and selected resident shaders; capture observed material compiler jobs without saving project assets.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3513,6 +3620,14 @@
             "minimum": 10,
             "maximum": 1800,
             "default": 300
+          },
+          "feature_level": {
+            "enum": [
+              "sm5",
+              "sm6"
+            ],
+            "default": "sm6",
+            "description": "D3D12 requires SM6; Vulkan can explicitly request SM5 or SM6. Replay infers the level from the captured shader format."
           }
         },
         "required": [
@@ -3566,7 +3681,7 @@
     {
       "id": "unreal_scene_validate",
       "name": "unreal_scene_validate",
-      "description": "Substitute an ABI-compatible compiled Global/Material/Mesh Material shader in an isolated Unreal editor; render the declared map and cameras, compare repeated/restored originals and candidate, require a different coverage probe in every case, and retain readbacks. No benchmark/cook authorization.",
+      "description": "Substitute an ABI-compatible compiled Global/Material/Mesh Material shader in an isolated Unreal editor; render declared cameras or an SImage Slate UI material, compare repeated/restored originals and candidate, require a different coverage probe in every case, and retain readbacks. No benchmark/cook authorization.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3721,6 +3836,13 @@
             "minimum": 10,
             "maximum": 7200,
             "default": 1800
+          },
+          "target_platform": {
+            "enum": [
+              "Windows",
+              "Android_ASTC"
+            ],
+            "default": "Windows"
           }
         },
         "required": [
@@ -3847,6 +3969,2418 @@
       "exclusiveGroups": [
         "gpu"
       ]
+    },
+    {
+      "id": "unreal_android_run",
+      "name": "unreal_android_run",
+      "description": "Install an org.cyshaderforge.* Development qualification APK, verify its installed hash, run bounded cooked Vulkan compute or scene/XR readbacks on Android and independently check the outputs. Does not install into another application or establish a whole-game speedup.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "apk": {
+            "type": "string",
+            "minLength": 1
+          },
+          "destination": {
+            "type": "string",
+            "default": ""
+          },
+          "scene_plan": {
+            "title": "CyShaderForge cooked Android camera plan v1",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "schemaVersion",
+              "kind",
+              "cases"
+            ],
+            "properties": {
+              "schemaVersion": {
+                "const": 1
+              },
+              "kind": {
+                "const": "CyShaderForge.AndroidScenePlan"
+              },
+              "rendering": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "mobile_hdr",
+                  "post_processing",
+                  "tone_mapper"
+                ],
+                "properties": {
+                  "mobile_hdr": {
+                    "type": "boolean"
+                  },
+                  "post_processing": {
+                    "type": "boolean"
+                  },
+                  "tone_mapper": {
+                    "type": "boolean"
+                  },
+                  "backbuffer_dither_bits": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32
+                  }
+                }
+              },
+              "cases": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 16,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "width",
+                    "height",
+                    "location",
+                    "rotation",
+                    "fov"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                    },
+                    "width": {
+                      "type": "integer",
+                      "minimum": 8,
+                      "maximum": 1024
+                    },
+                    "height": {
+                      "type": "integer",
+                      "minimum": 8,
+                      "maximum": 1024
+                    },
+                    "location": {
+                      "type": "array",
+                      "minItems": 3,
+                      "maxItems": 3,
+                      "items": {
+                        "type": "number",
+                        "minimum": -10000000,
+                        "maximum": 10000000
+                      }
+                    },
+                    "rotation": {
+                      "type": "array",
+                      "minItems": 3,
+                      "maxItems": 3,
+                      "items": {
+                        "type": "number",
+                        "minimum": -360,
+                        "maximum": 360
+                      }
+                    },
+                    "fov": {
+                      "type": "number",
+                      "minimum": 5,
+                      "maximum": 150
+                    },
+                    "temporal_frame_index": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 65535
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "android_device": {
+            "type": "string",
+            "maxLength": 128,
+            "default": "",
+            "description": "ADB selector; empty requires exactly one authorized device. Serial is hashed in reports."
+          },
+          "mode": {
+            "enum": [
+              "compute",
+              "scene",
+              "buffer",
+              "texture"
+            ],
+            "default": "compute"
+          },
+          "map": {
+            "type": "string",
+            "pattern": "^/(Game|Engine|[A-Za-z][A-Za-z0-9_]*)/[A-Za-z0-9_/]+$",
+            "default": "/Game/CysfScene/Scene"
+          },
+          "xr": {
+            "type": "boolean",
+            "default": false
+          },
+          "expected_output_hash": {
+            "type": "string",
+            "default": "",
+            "pattern": "^(?:[a-fA-F0-9]{16}|[a-fA-F0-9]{40})?$"
+          },
+          "worker_timeout": {
+            "type": "integer",
+            "minimum": 30,
+            "maximum": 1800,
+            "default": 300
+          },
+          "compute_plan": {
+            "oneOf": [
+              {
+                "title": "CyShaderForge declared Unreal uint32 buffer compute plan v1",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "schemaVersion",
+                  "kind",
+                  "cases"
+                ],
+                "properties": {
+                  "schemaVersion": {
+                    "const": 1
+                  },
+                  "kind": {
+                    "const": "CyShaderForge.UnrealBufferComputePlan"
+                  },
+                  "cases": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 16,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "inputs",
+                        "multiplier",
+                        "addend",
+                        "xor_mask"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                        },
+                        "inputs": {
+                          "type": "array",
+                          "maxItems": 65536,
+                          "items": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 4294967295
+                          }
+                        },
+                        "multiplier": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 4294967295
+                        },
+                        "addend": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 4294967295
+                        },
+                        "xor_mask": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 4294967295
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "title": "CyShaderForge declared Unreal R32_UINT texture compute plan v1",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "schemaVersion",
+                  "kind",
+                  "format",
+                  "cases"
+                ],
+                "properties": {
+                  "schemaVersion": {
+                    "const": 1
+                  },
+                  "kind": {
+                    "const": "CyShaderForge.UnrealTextureComputePlan"
+                  },
+                  "format": {
+                    "const": "r32_uint"
+                  },
+                  "cases": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 16,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "width",
+                        "height",
+                        "mips",
+                        "mip_level",
+                        "multiplier",
+                        "addend",
+                        "xor_mask"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                        },
+                        "width": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 256
+                        },
+                        "height": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 256
+                        },
+                        "mip_level": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 8
+                        },
+                        "mips": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 9,
+                          "items": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 65536,
+                            "items": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 4294967295
+                            }
+                          }
+                        },
+                        "multiplier": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 4294967295
+                        },
+                        "addend": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 4294967295
+                        },
+                        "xor_mask": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 4294967295
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "required": [
+          "apk"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "metadata": {
+            "type": "object"
+          },
+          "log": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "directory",
+          "metadata",
+          "log"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": [
+        "gpu"
+      ]
+    },
+    {
+      "id": "unreal_android_package",
+      "name": "unreal_android_package",
+      "description": "Build and cook an Android ASTC qualification APK in an isolated cancellable worker; verify embedded cooked data and APK identity. Does not install or qualify runtime results.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "engine_root": {
+            "type": "string",
+            "minLength": 1
+          },
+          "host_project": {
+            "type": "string",
+            "minLength": 1
+          },
+          "destination": {
+            "type": "string",
+            "default": ""
+          },
+          "maps": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^/(Game|[A-Za-z][A-Za-z0-9_]*)/[A-Za-z0-9_/]+$"
+            }
+          },
+          "skip_build": {
+            "type": "boolean",
+            "default": false
+          },
+          "worker_timeout": {
+            "type": "integer",
+            "minimum": 30,
+            "maximum": 7200,
+            "default": 1800
+          }
+        },
+        "required": [
+          "engine_root",
+          "host_project",
+          "maps"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "metadata": {
+            "type": "object"
+          },
+          "log": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "directory",
+          "metadata",
+          "log"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": [
+        "gpu"
+      ]
+    },
+    {
+      "id": "unreal_android_validate",
+      "name": "unreal_android_validate",
+      "description": "Validate compiled Runtime Harness Android variants through cooked APKs against the integer CPU oracle. Require exact native shader hashes and matching harness binaries/hardware, persist raw results in the experiment. No automatic cook authorization or performance gain.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "experiment": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Absolute path to a saved CyShaderForge experiment bundle"
+          },
+          "variant": {
+            "type": "string",
+            "default": ""
+          },
+          "baseline_apk": {
+            "type": "string",
+            "minLength": 1
+          },
+          "candidate_apk": {
+            "type": "string",
+            "minLength": 1
+          },
+          "android_device": {
+            "type": "string",
+            "maxLength": 128,
+            "default": "",
+            "description": "ADB selector; empty requires exactly one authorized device. Serial is hashed in reports."
+          },
+          "worker_timeout": {
+            "type": "integer",
+            "minimum": 30,
+            "maximum": 1800,
+            "default": 300
+          }
+        },
+        "required": [
+          "experiment",
+          "baseline_apk",
+          "candidate_apk"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "experiment": {
+            "type": "string"
+          },
+          "variant": {
+            "type": "string"
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "validation": {
+            "type": "object"
+          },
+          "report": {
+            "type": "object",
+            "required": [
+              "schemaVersion",
+              "mode",
+              "capture",
+              "baseline",
+              "variants",
+              "gain_claim"
+            ]
+          }
+        },
+        "required": [
+          "experiment",
+          "variant",
+          "passed",
+          "validation",
+          "report"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": [
+        "gpu"
+      ]
+    },
+    {
+      "id": "unreal_android_scene_validate",
+      "name": "unreal_android_scene_validate",
+      "description": "Validate a compiled mobile Material vertex/pixel shader in one cooked qualification APK using the optional runtime RHI library hook. Require a distinct visible probe, matching native identities, repeated/restored references and independent image comparison. No production cook or whole-game gain authorization.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "experiment": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Absolute path to a saved CyShaderForge experiment bundle"
+          },
+          "variant": {
+            "type": "string",
+            "default": ""
+          },
+          "probe_variant": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scene_plan": {
+            "title": "CyShaderForge cooked Android camera plan v1",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "schemaVersion",
+              "kind",
+              "cases"
+            ],
+            "properties": {
+              "schemaVersion": {
+                "const": 1
+              },
+              "kind": {
+                "const": "CyShaderForge.AndroidScenePlan"
+              },
+              "rendering": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "mobile_hdr",
+                  "post_processing",
+                  "tone_mapper"
+                ],
+                "properties": {
+                  "mobile_hdr": {
+                    "type": "boolean"
+                  },
+                  "post_processing": {
+                    "type": "boolean"
+                  },
+                  "tone_mapper": {
+                    "type": "boolean"
+                  },
+                  "backbuffer_dither_bits": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32
+                  }
+                }
+              },
+              "cases": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 16,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "width",
+                    "height",
+                    "location",
+                    "rotation",
+                    "fov"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                    },
+                    "width": {
+                      "type": "integer",
+                      "minimum": 8,
+                      "maximum": 1024
+                    },
+                    "height": {
+                      "type": "integer",
+                      "minimum": 8,
+                      "maximum": 1024
+                    },
+                    "location": {
+                      "type": "array",
+                      "minItems": 3,
+                      "maxItems": 3,
+                      "items": {
+                        "type": "number",
+                        "minimum": -10000000,
+                        "maximum": 10000000
+                      }
+                    },
+                    "rotation": {
+                      "type": "array",
+                      "minItems": 3,
+                      "maxItems": 3,
+                      "items": {
+                        "type": "number",
+                        "minimum": -360,
+                        "maximum": 360
+                      }
+                    },
+                    "fov": {
+                      "type": "number",
+                      "minimum": 5,
+                      "maximum": 150
+                    },
+                    "temporal_frame_index": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 65535
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "apk": {
+            "type": "string",
+            "minLength": 1
+          },
+          "map": {
+            "type": "string",
+            "pattern": "^/(Game|Engine|[A-Za-z][A-Za-z0-9_]*)/[A-Za-z0-9_/]+$",
+            "default": "/Game/CysfScene/Scene"
+          },
+          "material": {
+            "type": "string",
+            "pattern": "^/[A-Za-z][A-Za-z0-9_]*/[A-Za-z0-9_/]+\\.[A-Za-z0-9_]+$"
+          },
+          "xr": {
+            "type": "boolean",
+            "default": false
+          },
+          "channel_tolerance": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 16,
+            "default": 1
+          },
+          "probe_min_pixels": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4096,
+            "default": 16
+          },
+          "android_device": {
+            "type": "string",
+            "maxLength": 128,
+            "default": "",
+            "description": "ADB selector; empty requires exactly one authorized device. Serial is hashed in reports."
+          },
+          "worker_timeout": {
+            "type": "integer",
+            "minimum": 30,
+            "maximum": 1800,
+            "default": 300
+          }
+        },
+        "required": [
+          "experiment",
+          "probe_variant",
+          "apk",
+          "map",
+          "material"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "experiment": {
+            "type": "string"
+          },
+          "variant": {
+            "type": "string"
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "validation": {
+            "type": "object"
+          },
+          "report": {
+            "type": "object",
+            "required": [
+              "schemaVersion",
+              "mode",
+              "capture",
+              "baseline",
+              "variants",
+              "gain_claim"
+            ]
+          }
+        },
+        "required": [
+          "experiment",
+          "variant",
+          "passed",
+          "validation",
+          "report"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": [
+        "gpu"
+      ]
+    },
+    {
+      "id": "unreal_android_buffer_validate",
+      "name": "unreal_android_buffer_validate",
+      "description": "Validate a compiled FCysfBufferProbeCS variant using declared uint32 inputs and scalar cases in one cooked APK. Original/candidate/restored trials independently check exact CPU outputs and guards, native override identity and hardware; no performance claim.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "experiment": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Absolute path to a saved CyShaderForge experiment bundle"
+          },
+          "variant": {
+            "type": "string",
+            "default": ""
+          },
+          "apk": {
+            "type": "string",
+            "minLength": 1
+          },
+          "compute_plan": {
+            "title": "CyShaderForge declared Unreal uint32 buffer compute plan v1",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "schemaVersion",
+              "kind",
+              "cases"
+            ],
+            "properties": {
+              "schemaVersion": {
+                "const": 1
+              },
+              "kind": {
+                "const": "CyShaderForge.UnrealBufferComputePlan"
+              },
+              "cases": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 16,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "inputs",
+                    "multiplier",
+                    "addend",
+                    "xor_mask"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                    },
+                    "inputs": {
+                      "type": "array",
+                      "maxItems": 65536,
+                      "items": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 4294967295
+                      }
+                    },
+                    "multiplier": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 4294967295
+                    },
+                    "addend": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 4294967295
+                    },
+                    "xor_mask": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 4294967295
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "android_device": {
+            "type": "string",
+            "maxLength": 128,
+            "default": "",
+            "description": "ADB selector; empty requires exactly one authorized device. Serial is hashed in reports."
+          },
+          "worker_timeout": {
+            "type": "integer",
+            "minimum": 30,
+            "maximum": 1800,
+            "default": 300
+          }
+        },
+        "required": [
+          "experiment",
+          "apk",
+          "compute_plan"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "experiment": {
+            "type": "string"
+          },
+          "variant": {
+            "type": "string"
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "validation": {
+            "type": "object"
+          },
+          "report": {
+            "type": "object",
+            "required": [
+              "schemaVersion",
+              "mode",
+              "capture",
+              "baseline",
+              "variants",
+              "gain_claim"
+            ]
+          }
+        },
+        "required": [
+          "experiment",
+          "variant",
+          "passed",
+          "validation",
+          "report"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": [
+        "gpu"
+      ]
+    },
+    {
+      "id": "unreal_android_texture_validate",
+      "name": "unreal_android_texture_validate",
+      "description": "Validate a compiled FCysfTextureProbeCS using declared R32_UINT Texture2D mip chains and scalar cases. One APK, original/candidate/restored, exact CPU outputs and guards, compiled/native/hardware identity; no performance claim.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "experiment": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Absolute path to a saved CyShaderForge experiment bundle"
+          },
+          "variant": {
+            "type": "string",
+            "default": ""
+          },
+          "apk": {
+            "type": "string",
+            "minLength": 1
+          },
+          "compute_plan": {
+            "title": "CyShaderForge declared Unreal R32_UINT texture compute plan v1",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "schemaVersion",
+              "kind",
+              "format",
+              "cases"
+            ],
+            "properties": {
+              "schemaVersion": {
+                "const": 1
+              },
+              "kind": {
+                "const": "CyShaderForge.UnrealTextureComputePlan"
+              },
+              "format": {
+                "const": "r32_uint"
+              },
+              "cases": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 16,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "width",
+                    "height",
+                    "mips",
+                    "mip_level",
+                    "multiplier",
+                    "addend",
+                    "xor_mask"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                    },
+                    "width": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 256
+                    },
+                    "height": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 256
+                    },
+                    "mip_level": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 8
+                    },
+                    "mips": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 9,
+                      "items": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 65536,
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 4294967295
+                        }
+                      }
+                    },
+                    "multiplier": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 4294967295
+                    },
+                    "addend": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 4294967295
+                    },
+                    "xor_mask": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 4294967295
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "android_device": {
+            "type": "string",
+            "maxLength": 128,
+            "default": "",
+            "description": "ADB selector; empty requires exactly one authorized device. Serial is hashed in reports."
+          },
+          "worker_timeout": {
+            "type": "integer",
+            "minimum": 30,
+            "maximum": 1800,
+            "default": 300
+          }
+        },
+        "required": [
+          "experiment",
+          "apk",
+          "compute_plan"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "experiment": {
+            "type": "string"
+          },
+          "variant": {
+            "type": "string"
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "validation": {
+            "type": "object"
+          },
+          "report": {
+            "type": "object",
+            "required": [
+              "schemaVersion",
+              "mode",
+              "capture",
+              "baseline",
+              "variants",
+              "gain_claim"
+            ]
+          }
+        },
+        "required": [
+          "experiment",
+          "variant",
+          "passed",
+          "validation",
+          "report"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": [
+        "gpu"
+      ]
+    },
+    {
+      "id": "unreal_android_campaign_create",
+      "name": "unreal_android_campaign_create",
+      "description": "Prepare a portable Quest campaign from up to sixteen compiled mobile Material vertex/pixel, declared uint32 buffer/texture compute or legacy Global compute rows. Snapshot experiments, APKs and camera/input plans. Optional validation_id explicitly reuses independently verified retained evidence; no device trial or compilation during creation.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "title": "CyShaderForge prepared mixed Android campaign rows v1",
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "experiment",
+                "variant"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                },
+                "experiment": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "variant": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "probe_variant": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "apk": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "map": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "material": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "xr": {
+                  "type": "boolean"
+                },
+                "channel_tolerance": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 16
+                },
+                "probe_min_pixels": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 4096
+                },
+                "scene_plan": {
+                  "title": "CyShaderForge cooked Android camera plan v1",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "schemaVersion",
+                    "kind",
+                    "cases"
+                  ],
+                  "properties": {
+                    "schemaVersion": {
+                      "const": 1
+                    },
+                    "kind": {
+                      "const": "CyShaderForge.AndroidScenePlan"
+                    },
+                    "rendering": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "mobile_hdr",
+                        "post_processing",
+                        "tone_mapper"
+                      ],
+                      "properties": {
+                        "mobile_hdr": {
+                          "type": "boolean"
+                        },
+                        "post_processing": {
+                          "type": "boolean"
+                        },
+                        "tone_mapper": {
+                          "type": "boolean"
+                        },
+                        "backbuffer_dither_bits": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 32
+                        }
+                      }
+                    },
+                    "cases": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 16,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "id",
+                          "width",
+                          "height",
+                          "location",
+                          "rotation",
+                          "fov"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                          },
+                          "width": {
+                            "type": "integer",
+                            "minimum": 8,
+                            "maximum": 1024
+                          },
+                          "height": {
+                            "type": "integer",
+                            "minimum": 8,
+                            "maximum": 1024
+                          },
+                          "location": {
+                            "type": "array",
+                            "minItems": 3,
+                            "maxItems": 3,
+                            "items": {
+                              "type": "number",
+                              "minimum": -10000000,
+                              "maximum": 10000000
+                            }
+                          },
+                          "rotation": {
+                            "type": "array",
+                            "minItems": 3,
+                            "maxItems": 3,
+                            "items": {
+                              "type": "number",
+                              "minimum": -360,
+                              "maximum": 360
+                            }
+                          },
+                          "fov": {
+                            "type": "number",
+                            "minimum": 5,
+                            "maximum": 150
+                          },
+                          "temporal_frame_index": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 65535
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "validation_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "kind": {
+                  "enum": [
+                    "material_scene",
+                    "global_compute",
+                    "buffer_compute",
+                    "texture_compute"
+                  ],
+                  "default": "material_scene"
+                },
+                "baseline_apk": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "candidate_apk": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "compute_plan": {
+                  "oneOf": [
+                    {
+                      "title": "CyShaderForge declared Unreal uint32 buffer compute plan v1",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "schemaVersion",
+                        "kind",
+                        "cases"
+                      ],
+                      "properties": {
+                        "schemaVersion": {
+                          "const": 1
+                        },
+                        "kind": {
+                          "const": "CyShaderForge.UnrealBufferComputePlan"
+                        },
+                        "cases": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 16,
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "id",
+                              "inputs",
+                              "multiplier",
+                              "addend",
+                              "xor_mask"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                              },
+                              "inputs": {
+                                "type": "array",
+                                "maxItems": 65536,
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 4294967295
+                                }
+                              },
+                              "multiplier": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 4294967295
+                              },
+                              "addend": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 4294967295
+                              },
+                              "xor_mask": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 4294967295
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "title": "CyShaderForge declared Unreal R32_UINT texture compute plan v1",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "schemaVersion",
+                        "kind",
+                        "format",
+                        "cases"
+                      ],
+                      "properties": {
+                        "schemaVersion": {
+                          "const": 1
+                        },
+                        "kind": {
+                          "const": "CyShaderForge.UnrealTextureComputePlan"
+                        },
+                        "format": {
+                          "const": "r32_uint"
+                        },
+                        "cases": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 16,
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "id",
+                              "width",
+                              "height",
+                              "mips",
+                              "mip_level",
+                              "multiplier",
+                              "addend",
+                              "xor_mask"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                              },
+                              "width": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 256
+                              },
+                              "height": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 256
+                              },
+                              "mip_level": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 8
+                              },
+                              "mips": {
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 9,
+                                "items": {
+                                  "type": "array",
+                                  "minItems": 1,
+                                  "maxItems": 65536,
+                                  "items": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 4294967295
+                                  }
+                                }
+                              },
+                              "multiplier": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 4294967295
+                              },
+                              "addend": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 4294967295
+                              },
+                              "xor_mask": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 4294967295
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "allOf": [
+                {
+                  "if": {
+                    "required": [
+                      "kind"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "enum": [
+                          "buffer_compute",
+                          "texture_compute"
+                        ]
+                      }
+                    }
+                  },
+                  "then": {
+                    "required": [
+                      "apk",
+                      "compute_plan"
+                    ],
+                    "not": {
+                      "anyOf": [
+                        {
+                          "required": [
+                            "probe_variant"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "map"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "material"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "xr"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "scene_plan"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "baseline_apk"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "candidate_apk"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "channel_tolerance"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "probe_min_pixels"
+                          ]
+                        }
+                      ]
+                    },
+                    "allOf": [
+                      {
+                        "if": {
+                          "properties": {
+                            "kind": {
+                              "const": "texture_compute"
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "compute_plan": {
+                              "properties": {
+                                "kind": {
+                                  "const": "CyShaderForge.UnrealTextureComputePlan"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "else": {
+                          "properties": {
+                            "compute_plan": {
+                              "properties": {
+                                "kind": {
+                                  "const": "CyShaderForge.UnrealBufferComputePlan"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "else": {
+                    "if": {
+                      "required": [
+                        "kind"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "const": "global_compute"
+                        }
+                      }
+                    },
+                    "then": {
+                      "required": [
+                        "baseline_apk",
+                        "candidate_apk"
+                      ],
+                      "not": {
+                        "anyOf": [
+                          {
+                            "required": [
+                              "apk"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "map"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "material"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "probe_variant"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "scene_plan"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "xr"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "channel_tolerance"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "probe_min_pixels"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "compute_plan"
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "else": {
+                      "required": [
+                        "apk",
+                        "map",
+                        "material",
+                        "probe_variant"
+                      ],
+                      "not": {
+                        "anyOf": [
+                          {
+                            "required": [
+                              "baseline_apk"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "candidate_apk"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "compute_plan"
+                            ]
+                          }
+                        ]
+                      },
+                      "properties": {
+                        "xr": {
+                          "default": false
+                        },
+                        "channel_tolerance": {
+                          "default": 1
+                        },
+                        "probe_min_pixels": {
+                          "default": 16
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "destination": {
+            "type": "string",
+            "default": ""
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "plan": {
+            "type": "object"
+          },
+          "counts": {
+            "type": "object"
+          },
+          "finished": {
+            "type": "boolean"
+          },
+          "configurations": {
+            "type": "array"
+          },
+          "benchmarked": {
+            "const": false
+          },
+          "gain_claim": {
+            "type": "null"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "campaign": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "directory",
+          "campaign",
+          "plan",
+          "counts",
+          "finished",
+          "configurations",
+          "benchmarked",
+          "gain_claim",
+          "scope"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "unreal_android_campaign_run",
+      "name": "unreal_android_campaign_run",
+      "description": "Resume pending mixed Quest campaign rows sequentially: Material uses four trials; declared buffer/texture compute uses original/candidate/restored in one APK; legacy compute uses original/candidate APKs. Preserve exact oracles, guards, terminal rows and errors/cancellation, without compilation. Not a performance qualification.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "campaign": {
+            "type": "string",
+            "minLength": 1
+          },
+          "android_device": {
+            "type": "string",
+            "maxLength": 128,
+            "default": "",
+            "description": "ADB selector; empty requires exactly one authorized device. Serial is hashed in reports."
+          },
+          "worker_timeout": {
+            "type": "integer",
+            "minimum": 30,
+            "maximum": 1800,
+            "default": 300
+          },
+          "max_items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16,
+            "default": 16
+          },
+          "retry_errors": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "campaign"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "plan": {
+            "type": "object"
+          },
+          "counts": {
+            "type": "object"
+          },
+          "finished": {
+            "type": "boolean"
+          },
+          "configurations": {
+            "type": "array"
+          },
+          "benchmarked": {
+            "const": false
+          },
+          "gain_claim": {
+            "type": "null"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "campaign": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "directory",
+          "campaign",
+          "plan",
+          "counts",
+          "finished",
+          "configurations",
+          "benchmarked",
+          "gain_claim",
+          "scope"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": [
+        "gpu"
+      ]
+    },
+    {
+      "id": "unreal_android_campaign_inspect",
+      "name": "unreal_android_campaign_inspect",
+      "description": "Independently verify frozen APKs, compiled inputs, raw evidence and campaign provenance; group results by actual hardware and rendering configuration.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "campaign": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "campaign"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "plan": {
+            "type": "object"
+          },
+          "counts": {
+            "type": "object"
+          },
+          "finished": {
+            "type": "boolean"
+          },
+          "configurations": {
+            "type": "array"
+          },
+          "benchmarked": {
+            "const": false
+          },
+          "gain_claim": {
+            "type": "null"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "campaign": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "directory",
+          "campaign",
+          "plan",
+          "counts",
+          "finished",
+          "configurations",
+          "benchmarked",
+          "gain_claim",
+          "scope"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "unreal_android_campaign_preview",
+      "name": "unreal_android_campaign_preview",
+      "description": "Independently verify prepared inputs and preview the exact next row selection, process trials, readbacks and APKs without a device worker, compilation or new evidence. Does not check headset readiness or estimate runtime.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "campaign": {
+            "type": "string",
+            "minLength": 1
+          },
+          "max_items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16,
+            "default": 16
+          },
+          "retry_errors": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "campaign"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "const": 1
+          },
+          "kind": {
+            "const": "CyShaderForge.AndroidCampaignPreview"
+          },
+          "directory": {
+            "type": "string"
+          },
+          "plan_sha256": {
+            "type": "string"
+          },
+          "state_sha256": {
+            "type": "string"
+          },
+          "max_items": {
+            "type": "integer"
+          },
+          "retry_errors": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array"
+          },
+          "selected_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "selected_count": {
+            "type": "integer"
+          },
+          "deferred_count": {
+            "type": "integer"
+          },
+          "processes": {
+            "type": "integer"
+          },
+          "planned_readbacks": {
+            "type": "integer"
+          },
+          "apks": {
+            "type": "array"
+          },
+          "apk_bytes": {
+            "type": "integer"
+          },
+          "requires_xr": {
+            "type": "boolean"
+          },
+          "inputs_verified": {
+            "const": true
+          },
+          "device_checked": {
+            "const": false
+          },
+          "compilation_required": {
+            "const": false
+          },
+          "benchmarked": {
+            "const": false
+          },
+          "gain_claim": {
+            "type": "null"
+          },
+          "scope": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "kind",
+          "directory",
+          "plan_sha256",
+          "state_sha256",
+          "max_items",
+          "retry_errors",
+          "items",
+          "selected_ids",
+          "selected_count",
+          "deferred_count",
+          "processes",
+          "planned_readbacks",
+          "apks",
+          "apk_bytes",
+          "requires_xr",
+          "inputs_verified",
+          "device_checked",
+          "compilation_required",
+          "benchmarked",
+          "gain_claim",
+          "scope"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "unreal_android_campaign_export",
+      "name": "unreal_android_campaign_export",
+      "description": "Export a resumable Android campaign with APKs, SQLite snapshots, readbacks and file checksums before MCP cleanup.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "campaign": {
+            "type": "string",
+            "minLength": 1
+          },
+          "destination": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "campaign",
+          "destination"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "manifest": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "directory",
+          "manifest"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "unreal_scene_suite_create",
+      "name": "unreal_scene_suite_create",
+      "description": "Snapshot up to sixteen explicit compiled variant/scene/probe rows into a persistent Unreal scene validation suite. No shaders are inferred from catalog membership.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "experiment",
+                "variant",
+                "probe_variant",
+                "scene"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                },
+                "experiment": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "variant": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "probe_variant": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "scene": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "destination": {
+            "type": "string",
+            "default": ""
+          },
+          "backend": {
+            "enum": [
+              "d3d12",
+              "vulkan"
+            ],
+            "default": "d3d12"
+          },
+          "adapter": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "suite": {
+            "type": "object"
+          },
+          "plan": {
+            "type": "object"
+          },
+          "counts": {
+            "type": "object"
+          },
+          "finished": {
+            "type": "boolean"
+          },
+          "configurations": {
+            "type": "array"
+          },
+          "benchmarked": {
+            "const": false
+          },
+          "gain_claim": {
+            "type": "null"
+          },
+          "scope": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "directory",
+          "suite",
+          "plan",
+          "counts",
+          "finished",
+          "configurations",
+          "benchmarked",
+          "gain_claim",
+          "scope"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "unreal_scene_suite_run",
+      "name": "unreal_scene_suite_run",
+      "description": "Resume a scene validation suite in isolated Unreal workers; retain rejection/inconclusive/error attempts, group evidence by actual hardware, and preserve completed rows. No benchmark or cook authorization.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "suite": {
+            "type": "string",
+            "minLength": 1
+          },
+          "engine_root": {
+            "type": "string",
+            "minLength": 1
+          },
+          "host_project": {
+            "type": "string",
+            "minLength": 1
+          },
+          "worker_timeout": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 1800,
+            "default": 300
+          },
+          "max_items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16,
+            "default": 16
+          },
+          "retry_errors": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "suite",
+          "engine_root",
+          "host_project"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "suite": {
+            "type": "object"
+          },
+          "plan": {
+            "type": "object"
+          },
+          "counts": {
+            "type": "object"
+          },
+          "finished": {
+            "type": "boolean"
+          },
+          "configurations": {
+            "type": "array"
+          },
+          "benchmarked": {
+            "const": false
+          },
+          "gain_claim": {
+            "type": "null"
+          },
+          "scope": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "directory",
+          "suite",
+          "plan",
+          "counts",
+          "finished",
+          "configurations",
+          "benchmarked",
+          "gain_claim",
+          "scope"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": [
+        "gpu"
+      ]
+    },
+    {
+      "id": "unreal_scene_suite_inspect",
+      "name": "unreal_scene_suite_inspect",
+      "description": "Independently verify suite snapshots and retained scene verdicts, with counts and observed hardware configurations.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "suite": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "suite"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "suite": {
+            "type": "object"
+          },
+          "plan": {
+            "type": "object"
+          },
+          "counts": {
+            "type": "object"
+          },
+          "finished": {
+            "type": "boolean"
+          },
+          "configurations": {
+            "type": "array"
+          },
+          "benchmarked": {
+            "const": false
+          },
+          "gain_claim": {
+            "type": "null"
+          },
+          "scope": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "directory",
+          "suite",
+          "plan",
+          "counts",
+          "finished",
+          "configurations",
+          "benchmarked",
+          "gain_claim",
+          "scope"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "unreal_scene_suite_export",
+      "name": "unreal_scene_suite_export",
+      "description": "Export a resumable scene suite, its snapshots and GPU readbacks using consistent SQLite backups and file checksums before MCP cleanup.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "suite": {
+            "type": "string",
+            "minLength": 1
+          },
+          "destination": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "suite",
+          "destination"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "manifest": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "directory",
+          "manifest"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
     }
   ],
   "standaloneExecutable": "CyShaderForge.exe"

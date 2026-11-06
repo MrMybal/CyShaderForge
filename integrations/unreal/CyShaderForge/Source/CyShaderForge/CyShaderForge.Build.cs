@@ -8,7 +8,7 @@ public class CyShaderForge : ModuleRules
         // builds otherwise merge unrelated internal helpers with identical names.
         bUseUnity = false;
         PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "RenderCore", "RHI", "Json" });
-        PrivateDependencyModuleNames.AddRange(new[] { "Projects", "UnrealEd", "AssetRegistry", "TargetPlatform", "ShaderCompilerCommon", "Renderer", "ToolMenus", "Slate", "SlateCore", "LevelEditor" });
+        PrivateDependencyModuleNames.AddRange(new[] { "Projects", "UnrealEd", "AssetRegistry", "TargetPlatform", "ShaderCompilerCommon", "Renderer", "ToolMenus", "Slate", "SlateCore", "SlateRHIRenderer", "UMG", "LevelEditor" });
         AddEngineThirdPartyPrivateStaticDependencies(Target, "OpenSSL");
     }
 }

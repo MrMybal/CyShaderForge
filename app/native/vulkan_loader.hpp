@@ -38,6 +38,9 @@ inline void load_vulkan() {
 #ifdef _WIN32
     auto dll=LoadLibraryExW(L"vulkan-1.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);
     if(dll) vkGetInstanceProcAddr=reinterpret_cast<PFN_vkGetInstanceProcAddr>(GetProcAddress(dll,"vkGetInstanceProcAddr"));
+#elif defined(__ANDROID__)
+    auto dll=dlopen("libvulkan.so",RTLD_NOW|RTLD_LOCAL);
+    if(dll) vkGetInstanceProcAddr=reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(dll,"vkGetInstanceProcAddr"));
 #else
     auto dll=dlopen("libvulkan.so.1",RTLD_NOW|RTLD_LOCAL);
     if(dll) vkGetInstanceProcAddr=reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(dll,"vkGetInstanceProcAddr"));

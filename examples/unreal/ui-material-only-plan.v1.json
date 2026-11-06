@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "map": "",
+  "material": "/Game/Materials/M_UI_Test",
+  "warmup_frames": 2,
+  "rendering": {"capture_source": "ui_material", "material_only": true},
+  "comparison": {"absolute": 0.0001, "relative": 0.0001},
+  "cases": [
+    {"id": "square", "width": 64, "height": 64, "tint": [1, 1, 1, 1], "time_seconds": 0},
+    {"id": "wide", "width": 127, "height": 37, "tint": [0.5, 0.75, 1, 1], "time_seconds": 3},
+    {"id": "tall-alpha", "width": 31, "height": 93, "tint": [1, 0.5, 0.25, 0.5], "time_seconds": 7}
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "kind": "CyShaderForge.AndroidScenePlan",
+  "rendering": {"mobile_hdr":true, "post_processing":true, "tone_mapper":false},
+  "cases": [
+    {"id":"front-64", "width":64, "height":64, "location":[180,0,0], "rotation":[0,180,0], "fov":60},
+    {"id":"front-wide", "width":96, "height":64, "location":[180,0,0], "rotation":[0,180,0], "fov":60},
+    {"id":"front-tall", "width":64, "height":96, "location":[180,0,0], "rotation":[0,180,0], "fov":60},
+    {"id":"front-near", "width":80, "height":80, "location":[150,0,0], "rotation":[0,180,0], "fov":70}
+  ]
+}

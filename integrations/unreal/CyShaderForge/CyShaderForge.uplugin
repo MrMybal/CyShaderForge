@@ -8,6 +8,6 @@
   "CreatedBy": "Cyberalien",
   "CanContainContent": true,
   "IsBetaVersion": true,
-  "SupportedTargetPlatforms": ["Win64"],
+  "SupportedTargetPlatforms": ["Win64", "Android"],
   "Modules": [{"Name": "CyShaderForge", "Type": "Editor", "LoadingPhase": "PostConfigInit"}]
 }

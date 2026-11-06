@@ -88,6 +88,25 @@ def workloads(root=None):
     rows.append({'id':'unreal_scene_v1','operation':'unreal_scene_validate','requires_scene':True,'requires_coverage_probe':True,
         'scope':'Renderer scene images for resident Global/Material/Mesh Material shaders, or a registered scene shader-map provider; strict source/artifact/binding identity and repeated/restored references.',
         'applicable':None,'reason':'Supply a scene bundle and independently compiled coverage probe; applicability is resolved against the actual resident shader map'})
+    rows.append({'id':'unreal_android_material_scene_v1','operation':'unreal_android_scene_validate','requires_apk_runtime_hook':True,'requires_coverage_probe':True,
+        'scope':'Cooked Android Material vertex/pixel native content hash, declared map/camera plan and repeated/restored views; no production cook or performance authorization.',
+        'applicable':(capture['selection'].get('family') in ('material','mesh_material') and capture['selection'].get('stage') in ('vertex','pixel') and
+            capture['selection'].get('shader_format')=='SF_VULKAN_ES31_ANDROID') if root else None,
+        'reason':'Requires a source-built development APK with the optional cooked-library RHI hook and a visible probe in every declared view'})
+    rows.append({'id':'unreal_android_buffer_compute_v1','operation':'unreal_android_buffer_validate',
+        'requires_apk_runtime_hook':True,'requires_compute_plan':True,'benchmarked':False,
+        'applicable':all(capture['selection'].get(k)==v for k,v in {'family':'global','stage':'compute',
+            'shader_type':'FCysfBufferProbeCS','shader_format':'SF_VULKAN_ES31_ANDROID'}.items()) if root else None,
+        'comparison':'Declared uint32 multiply/add/xor inputs, exact modulo arithmetic, 64 guards; original/candidate/restored in one APK',
+        'scope':'Fixed buffer ABI only; no arbitrary Global shader, production cook or performance qualification',
+        'reason':'Requires the compiled FCysfBufferProbeCS harness and an explicit UnrealBufferComputePlan v1'})
+    rows.append({'id':'unreal_android_texture_compute_v1','operation':'unreal_android_texture_validate',
+        'requires_apk_runtime_hook':True,'requires_compute_plan':True,'benchmarked':False,
+        'applicable':all(capture['selection'].get(k)==v for k,v in {'family':'global','stage':'compute',
+            'shader_type':'FCysfTextureProbeCS','shader_format':'SF_VULKAN_ES31_ANDROID'}.items()) if root else None,
+        'comparison':'Declared R32_UINT mip loads, exact multiply/add/xor outputs and 64 guards; original/candidate/restored in one APK',
+        'scope':'Fixed Texture2D<uint> ABI only; no filtering/float/general shader, production cook or performance qualification',
+        'reason':'Requires the compiled FCysfTextureProbeCS harness and an explicit UnrealTextureComputePlan v1'})
     return {'workloads':rows,'scope':'Controlled CPU oracles and declared renderer scenes use separate operations. Catalog membership and compilation do not establish execution coverage.'}
 
 

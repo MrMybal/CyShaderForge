@@ -8,6 +8,7 @@ from .unreal_worker import engine_command
 
 
 def validate_request(request):
+    if request.get('target_platform','Windows') not in ('Windows','Android_ASTC'): raise ValueError('Unsupported audited cook target')
     maps=request.get('maps',[])
     if not isinstance(maps,list) or not 1<=len(maps)<=32 or len(set(maps))!=len(maps):
         raise ValueError('Choose 1 to 32 distinct saved map packages')
@@ -22,7 +23,7 @@ def validate_request(request):
     return maps,filter,contexts
 
 
-def summarize(destination,version,maps,required):
+def summarize(destination,version,maps,required,*,target_platform='Windows'):
     destination=Path(destination); audit=destination/'audit'
     session=json.loads((audit/'session.json').read_text(encoding='utf-8-sig'))
     if session['engine_version']!=version or not session['cook'] or not session['engine_hooks_compiled']:
@@ -54,11 +55,11 @@ def summarize(destination,version,maps,required):
     for file in sorted((destination/'cooked').rglob('*')):
         if file.is_file(): cooked.append({'file':file.relative_to(destination).as_posix(),'bytes':file.stat().st_size,'sha256':digest(file)})
     if not cooked: raise ValueError('Cook produced no project output files')
-    result={'schemaVersion':1,'engine_version':version,'maps':maps,'cook_completed':True,
+    result={'schemaVersion':1,'engine_version':version,'maps':maps,'target_platform':target_platform,'cook_completed':True,
             'required_contexts_exercised':not missing,'missing_contexts':missing,'applied_overrides':applied,
             'captures':captures,'capture_index':'index.json','cooked_files':cooked,'audit':session,'benchmarked':False,
             'runtime_validated':False,'gain_claim':None,
-            'scope':'Exact compile jobs observed during this Windows cook. Cook completion does not establish packaged runtime equivalence or a game performance gain.'}
+            'scope':f'Exact compile jobs observed during this {target_platform} cook. Cook completion does not establish packaged runtime equivalence or a game performance gain.'}
     write_json(destination/'cook.json',result)
     write_json(destination/'checksums.json',{f.relative_to(destination).as_posix():digest(f) for f in sorted(destination.rglob('*')) if f.is_file() and f.name!='checksums.json'})
     return result
@@ -75,7 +76,8 @@ def execute(request):
     version=json.loads((engine/'Engine/Build/Build.version').read_text(encoding='utf-8-sig'))
     # CookCommandlet consumes OutputDir; CookOutputDir is the AutomationTool option.
     # Keep the platform component explicit so UAT can subsequently stage this output.
-    arguments=['-run=Cook','-TargetPlatform=Windows','-Map='+ '+'.join(maps),'-OutputDir='+str(destination/'cooked/Windows'),
+    target=request.get('target_platform','Windows')
+    arguments=['-run=Cook','-TargetPlatform='+target,'-Map='+ '+'.join(maps),'-OutputDir='+str(destination/'cooked'/target),
                '-CysfAuditDir='+str(destination/'audit'),'-CysfFreshShaderKey',
                '-unattended','-nop4','-nosplash','-nocrashreports','-UTF8Output','-nullrhi','-abslog='+str(destination/'cook.engine.log')]
     if filter: arguments+=['-CysfCaptureDir='+str(destination/'captures'),'-CysfShaderFilter='+filter]
@@ -90,5 +92,5 @@ def execute(request):
     session=json.loads((destination/'audit/session.json').read_text(encoding='utf-8-sig'))
     major_minor=f"{version['MajorVersion']}.{version['MinorVersion']}.{version['PatchVersion']}-"
     if not session['engine_version'].startswith(major_minor): raise ValueError('Cook engine audit differs from Build.version')
-    metadata=summarize(destination,session['engine_version'],maps,required)
+    metadata=summarize(destination,session['engine_version'],maps,required,target_platform=target)
     return {'ok':True,'directory':str(destination),'log':str(destination/'cook.engine.log'),'result':metadata}

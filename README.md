@@ -6,6 +6,8 @@ CyShaderForge starts with an existing shader, gives an AI agent its source and c
 
 The current version is **0.19.0**. The standalone application targets **Windows x64**, **DirectX 12**, **Vulkan**, and **DXC**. Its core is available through a CLI and **CyToolsCore MCP/SDK**; the desktop interface uses **CyUI**.
 
+An **Android ARM64 Vulkan runner** executes compute, offscreen raster and supported inline RayQuery workloads on an authorized Meta Quest over ADB. A separate **Unreal Android/OpenXR harness** builds cooked qualification APKs and verifies their readbacks on the headset. See [Quest setup and qualification](app/docs/QUEST.md) and [Unreal Android/XR](app/docs/UNREAL_ANDROID.md).
+
 ## What it does
 
 - Compile and execute HLSL compute shaders and supported graphics/ray-tracing pipelines on actual hardware.
@@ -28,18 +30,34 @@ The 0.19 qualification covers:
 | --- | --- |
 | UE 5.5, 5.6, 5.7, 5.8 | Plugin build/load, native Global Shader capture and compilation, exact compiler-build identity checks |
 | UE 5.5 / D3D12 | Six renderer paths on RTX 3090 and AMD integrated graphics: Global vertex/pixel, Mesh Material vertex/pixel, lit material, and post-processing |
+| UE 5.5.4 / existing-project UI Material / D3D12 | UIMaterialLab gradient, Slate pixel and non-instanced vertex shaders, declared dimensions/tints/game times; distinct correct/wrong/probe controls on RTX 3090 and AMD integrated graphics, export/resume and actual MCP session cleanup |
+| UE 5.5.4 / isolated UI Material / Vulkan SM5 and SM6 | The same Slate pixel/vertex controls on RTX 3090 and AMD integrated graphics through actual MCP, mixed shader sequences, partial export/cleanup/resume; Material-only dependencies without loading the target map |
 | UE 5.5 source / Global compute | Actual cook capture, a distinct groupshared variant, correct/wrong GPU cases, persistent installation, audited recook, and the exact selected shader in a packaged game on both GPUs |
 | UE 5.5 source / Mesh Material | Actual BasePass pixel cook job, three-view renderer validation, wrong-candidate rejection, persistent installation, and audited recook |
+| UE 5.5.4 / Android Vulkan | Exact mobile cook/compile hashes, original/correct/incorrect Global Shader APKs on Quest 3, CPU oracle and guards, persistent history and export |
+| UE 5.5.4 / declared compute buffers | One APK, explicit uint32 input/scalar cases, original/candidate/restored trials; correct groupshared control accepted and output/guard errors rejected on Quest 3 |
+| UE 5.5.4 / declared compute textures | One APK, R32_UINT Texture2D mip chains, exact selected-mip outputs; correct groupshared control accepted, wrong outputs/mips and guard corruption rejected on Quest 3 |
+| UE 5.5.4 / cooked mobile Material | Selected BasePass pixel and vertex on Quest 3: one APK, exact native shader substitution, visible probes, distinct correct/wrong controls, restored originals and MCP export/reopen |
+| UE 5.5.4 / mobile scene plans | Named camera plans and portrait/landscape extents; `M_Lit` BasePass pixel/vertex correct/wrong/probe checks in four views, prepare/resume with retained attempts |
+| UE 5.5.4 / mobile HDR post-processing | `FPostProcessMaterialPS` and UV-consuming `FPostProcessMaterialVS` on Quest 3: four-view correct/wrong/probe checks and restored originals; separate profiles with filmic tonemapper off, or on with an explicit quantization-dither amplitude |
+| UE 5.5.4 / declared temporal inputs | Automatic-dither post-process pixel/vertex checks at indices 0 and 3 across four cameras (eight cases), with an untimed full-plan warmup and native sequence acknowledgements |
+| UE 5.5.4 / OpenXR on Quest 3 | Three repeated cooked scene views, real stereo/VR focus, 42 positive capture GPU intervals and 60 GPU frame samples; unstable series identified |
 
 The cook substitution requires the supplied **RenderCore extension in a source engine build**. An Installed Build can capture/compile supported jobs and run the documented validation paths; it cannot activate hooks that were never compiled into its engine. Installed engines are not patched automatically.
 
-The shared compiler hook preserves shader family, frequency, permutation, vertex factory, pipeline, and compilation context. Representative execution still needs the real resources and passes that use the shader. Niagara, OCIO, Compute Framework, specialized shader maps, additional vertex factories, and ray/mesh/work-graph scene scenarios need their own replay providers and qualification. Unreal Vulkan RHI execution and Quest/Android hardware execution are not qualified by these D3D12 results. Packaged Material scene images remain separate from the packaged Global compute proof.
+The shared compiler hook preserves shader family, frequency, permutation, vertex factory, pipeline, and compilation context. Representative execution still needs the real resources and passes that use the shader. Niagara, OCIO, Compute Framework, specialized shader maps, additional vertex factories, and ray/mesh/work-graph scene scenarios need their own replay providers and qualification. Android/XR has its own scoped real-device proofs; the D3D12 results do not qualify additional mobile paths. The optional cooked-library runtime hook validates selected mobile Material contributions in a development harness; it supplies no production cook authorization.
 
 - [Unreal workflow and plugin](app/docs/UNREAL.md)
 - [Scene validation and provider interface](app/docs/UNREAL_SCENES.md)
+- [Existing-project trials and Slate UI materials](app/docs/UNREAL_UI_MATERIALS.md)
+- [Resumable scene validation suites](app/docs/UNREAL_SCENE_SUITES.md)
 - [Persistent overrides, cook audit, and packaged runtime](app/docs/UNREAL_COOK.md)
 - [Source-engine build and end-to-end reproduction](app/docs/UNREAL_SOURCE_BUILD.md)
 - [English qualification summary](app/docs/UNREAL_VALIDATION.md)
+- [Cooked Android and OpenXR qualification](app/docs/UNREAL_ANDROID.md)
+- [Cooked mobile Material pixel/vertex validation](app/docs/UNREAL_ANDROID_MATERIAL.md)
+- [Android camera plans and resumable qualification](app/docs/UNREAL_ANDROID_SCENARIOS.md)
+- [Mobile HDR and post-process workflow](app/docs/UNREAL_ANDROID_POST_PROCESS.md)
 
 Several detailed engineering documents are currently in French; commands, schemas, and APIs are included in the repository.
 
@@ -82,6 +100,15 @@ powershell -ExecutionPolicy Bypass -File .\app\scripts\demo.ps1 -Backend vulkan 
 ```
 
 Use an adapter index returned by that backend's `devices` command. The demonstration checks the original against an independent CPU oracle, evaluates a correct loop-unrolled candidate, rejects an intentionally incorrect candidate, and exports the correct one with its report. A correct variant is retained even when it has no measured speedup. Each run uses a new output directory.
+
+For a connected Quest with developer mode/USB debugging enabled:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File app/scripts/build-android.ps1
+powershell -ExecutionPolicy Bypass -File app/scripts/demo-quest.ps1
+```
+
+The standalone Quest path records Android/SoC/firmware/driver identity, GPU timestamp samples, separate ADB transfer times and available thermal/battery conditions. The [separate Unreal workflow](app/docs/UNREAL_ANDROID.md) provides APK build/run/validation commands and the CyUI **Quest / XR** tab. No packaged Material or whole-game speedup is claimed.
 
 The same workflow is available as individual commands:
 
@@ -148,6 +175,28 @@ $env:CYSF_TEST_BACKEND = 'vulkan' # or d3d12
 
 Real Unreal tests are explicitly gated and require a built host. See the Unreal documents for their environment settings and scripts. The 0.19 qualification recorded **345 passing CPU tests**, **87 subsequent targeted contract checks**, and **three real MCP scene runs**. GPU proofs cover the named scenes and devices only; these test counts do not certify arbitrary projects.
 
+The subsequent [scene-suite development qualification](app/docs/UNREAL_SCENE_SUITES.md#executed-qualification) passes **361 CPU/transport tests** and a real AMD MCP cycle with partial export, session cleanup, resumed execution, and correct/rejected/inconclusive rows. Its 35 new image readbacks verify the suite workflow; they make no additional shader-family or performance claim.
+
+The [Android runner qualification](app/docs/QUEST.md#reproduce-the-qualification) passes **375 CPU/transport tests**, two Windows Vulkan regression cases and actual Quest 3 compute/MCP cycles for scalar buffers, three-pass buffer/texture sequences and texture descriptor arrays. Remote deadlines, CyToolsCore cancellation, export and resume are checked separately. These results do not qualify Unreal Android/XR scenes.
+
+The preceding Quest graphics and Unreal milestone added **21 actual raster scenarios**, a six-case inline RayQuery cycle, and cooked Android Global Shader original/correct/wrong APKs. The OpenXR scene check retains repeated images and GPU capture/frame samples. That regression passed **387 CPU tests**, **82 final targeted checks**, and a **real Unreal Android MCP cycle** with compilation, validation, memory, export, session cleanup and reopen. See [UNREAL_ANDROID.md](app/docs/UNREAL_ANDROID.md) for commands, hashes, instability and remaining coverage limits.
+
+The subsequent [mobile Material milestone](app/docs/UNREAL_ANDROID_MATERIAL.md) passes **400 CPU tests**, **68 final targeted checks**, real cooked BasePass **pixel and vertex** correct/wrong/probe cycles on Quest 3, and a real **Material MCP cycle** through export, cleanup and reopen. The CyUI acceptance/rejection panels also pass native smoke checks. Evidence is scoped to the declared three-camera surface fixture; no Material or whole-game performance gain is claimed.
+
+The [camera-plan and lit Material extension](app/docs/UNREAL_ANDROID_SCENARIOS.md) passes **415 CPU/transport tests**, real `M_Lit` BasePass pixel/vertex correct/wrong cycles in four declared views, and a **real MCP plan/Material export-cleanup-reopen cycle**. Earlier three-view exports remain verifiable. Mesh-component and post-process-volume residency discovery is implemented; each additional shader path still requires a visible probe. No performance gain is claimed.
+
+The [mobile HDR post-process milestone](app/docs/UNREAL_ANDROID_POST_PROCESS.md) passes **426 CPU/transport tests**, **38 final contract checks**, and a **real post-process MCP cycle** through validation, memory, export, cleanup and reopen. Real Quest 3 pixel and vertex trials accept distinct correct binaries with zero BGRA8 channel error and reject incorrect controls in four views. Persistent view state, effective capture flags, the declared no-filmic-tonemapper profile and visible probes prevent shader residency from being mistaken for execution. CyUI acceptance/rejection panels are verified. These results cover the named fixtures and final BGRA8 outputs; additional post-process inputs, blendable locations, stereo profiles and whole-game gains require separate qualification.
+
+The subsequent **filmic tonemapper profile** also passes real Quest 3 pixel/vertex correct, wrong and visible-probe checks in four views, plus a **real MCP validation-memory-export-cleanup-reopen cycle**. Its explicit `backbuffer_dither_bits: 32` controls only temporal quantization-dither amplitude; outputs remain BGRA8 and numerical tolerances are unchanged. The regression passes **440 software tests**. The rendering setting is verified in native receipts and retained per experiment/memory configuration; a fresh process returns to the default. This result does not qualify Unreal's automatic dither profile or claim a performance gain. See the [tonemapper plan](examples/unreal/android-post-process-tonemapper-plan.v1.json) and [workflow](app/docs/UNREAL_ANDROID_POST_PROCESS.md).
+
+The [declared temporal-input extension](app/docs/UNREAL_ANDROID_TEMPORAL.md) passes **462 software tests**, real Quest 3 post-process pixel/vertex correct/wrong/probe checks in **eight cases**, and a **real MCP memory-export-cleanup-reopen cycle**, retaining Unreal's automatic dither amplitude and unchanged BGRA8 tolerances. A full untimed plan pass settles capture allocations/caches before references; per-case frame/output indices 0 and 3 make the declared sequence inputs reproducible. Both correct controls have zero channel error. CyUI shows the indices and warmup policy; earlier exports remain verifiable. This qualifies the listed temporal inputs, not arbitrary animation, all game frames or whole-game performance.
+
+The [prepared Quest campaign manager](app/docs/UNREAL_ANDROID_CAMPAIGNS.md) groups up to sixteen explicitly compiled mobile Material vertex/pixel and controlled Global compute candidates with their required APKs, probes or camera plans. Mixed rows share the same persistent ledger; each adapter preserves its own oracle and evidence contract. CLI, CyToolsCore MCP/SDK and the CyUI **Campagnes Quest** tab prepare portable snapshots, run rows sequentially without compilation, retain failures and resume pending work. Explicitly imported prior results are labelled `retained`; they are never presented as fresh headset trials. This orchestration extension does not establish additional shader coverage or performance gains. An optional verified next-run preview lists queued rows, application launches, raw readbacks and required APKs without connecting to the headset or crediting a new result. A fresh non-XR Quest 3 / UE 5.5.4 qualification now runs six controlled compute/pixel/vertex rows through twenty application processes: three correct candidates accepted, three incorrect candidates rejected, partial export/resume and final independent reopen verified. This adds controlled campaign-execution evidence, with no performance gain claim.
+
+The [declared Unreal compute-buffer extension](app/docs/UNREAL_ANDROID_BUFFERS.md) adds explicit uint32 input arrays and scalar cases to the one-APK runtime path. Its nine-case Quest 3 qualification retains 81 buffers across original/candidate/restored trials for three distinct controls: one correct candidate passes, one output error and one guard-writing error are rejected. A separate real MCP cycle adds 27 buffers and verifies memory, export, cleanup and reopen. The `buffer_compute` campaign adapter, CLI and CyUI use the same input-plan contract. This fixed ABI does not qualify arbitrary Global resources or performance gains.
+
+The [compute-texture extension](app/docs/UNREAL_ANDROID_TEXTURES.md) adds complete literal R32_UINT mip chains, explicit mip selection and two-dimensional dispatch. Twelve Quest 3 cases exercise odd extents, partial workgroups, intermediate/terminal mips and integer overflow. Four distinct controls produce 144 raw buffers: one accepted candidate and three rejected candidates for wrong outputs, wrong mip and guard corruption. A separate actual MCP cycle adds 36 buffers and verifies memory/export/cleanup/reopen. Buffer and texture validations share their evidence lifecycle while preserving distinct oracles, configuration IDs and backward-compatible records. The fixed texture ABI does not qualify filtering, floating point or arbitrary Unreal resources; no gain is claimed.
+
 Qualification scripts generate local evidence under `data/`: sources, captures, raw readbacks, histories, receipts, and exports. Unreal fixture commands generate their test materials, textures, and maps in the host project. These generated assets and experiments, native archives, downloaded engines, and runtime binaries are not distributed in this source repository. The [qualification summary](app/docs/UNREAL_VALIDATION.md) states the observed scope; use the supplied scripts to generate evidence on your own configuration.
 
 ## Project structure and documentation
@@ -164,14 +213,15 @@ Qualification scripts generate local evidence under `data/`: sources, captures, 
 - [Architecture and backends](app/docs/ARCHITECTURE.md)
 - [Project format v1](app/docs/PROJECT_FORMAT.md) and [v2](app/docs/PROJECT_FORMAT_V2.md)
 - [Support matrix](app/docs/SUPPORT_MATRIX.md) and [Vulkan contract](app/docs/VULKAN.md)
+- [Android / Meta Quest runner](app/docs/QUEST.md)
 - [Integration format](app/docs/INTEGRATION.md)
 - [Unreal scenes](app/docs/UNREAL_SCENES.md) and [cook workflow](app/docs/UNREAL_COOK.md)
 
-Standalone D3D12/Vulkan paths have been exercised on NVIDIA and AMD integrated graphics under Windows x64. Intel, Linux, Windows ARM64, and Adreno/Snapdragon/Quest require further development or qualification. Feature-specific limits include dynamic ray-tracing scenes, some MSAA depth/stencil readbacks, mixed compute/raster sequences, and bindless resources; consult the matrix before selecting a workload.
+Standalone D3D12/Vulkan paths have been exercised on NVIDIA and AMD integrated graphics under Windows x64. Compute, raster, inline RayQuery and the named Unreal Android/OpenXR fixtures have run on Quest 3 / Adreno 740. Intel, Linux, Windows ARM64, other Android devices and additional Unreal mobile scenes need separate qualification. Feature-specific limits include dynamic ray-tracing scenes, some MSAA depth/stencil readbacks, mixed compute/raster sequences, and bindless resources; consult the matrix before selecting a workload.
 
 ## Dependencies and license
 
-CyShaderForge is provided under the [MIT license](LICENSE). Third-party components retain their own licenses; see [LICENCES/SOURCES.md](LICENCES/SOURCES.md).
+The standalone CyShaderForge application is provided under the [GNU General Public License version 3](LICENSE) (`GPL-3.0-only`), copyright 2026 Cyberalien. Third-party components retain their own licenses; see [LICENCES/SOURCES.md](LICENCES/SOURCES.md).
 
 - [CyToolsCore](https://github.com/MrMybal/CyToolsCore): MCP/SDK, jobs, sessions, and transport.
 - [CyUI](https://github.com/MrMybal/CyUI): desktop interface.

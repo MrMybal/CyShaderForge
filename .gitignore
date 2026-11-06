@@ -1,5 +1,7 @@
 # Local runtimes, downloaded dependencies, measurements and private experiments.
 /runtime/
+/build/
+/dist/
 /external/
 /data/
 /NVIDIA Corporation/

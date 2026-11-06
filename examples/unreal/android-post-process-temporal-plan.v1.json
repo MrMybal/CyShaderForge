@@ -1,0 +1,148 @@
+{
+  "schemaVersion": 1,
+  "kind": "CyShaderForge.AndroidScenePlan",
+  "rendering": {
+    "mobile_hdr": true,
+    "post_processing": true,
+    "tone_mapper": true,
+    "backbuffer_dither_bits": 0
+  },
+  "cases": [
+    {
+      "id": "front-64-f0",
+      "width": 64,
+      "height": 64,
+      "location": [
+        180,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "fov": 60,
+      "temporal_frame_index": 0
+    },
+    {
+      "id": "front-wide-f0",
+      "width": 96,
+      "height": 64,
+      "location": [
+        180,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "fov": 60,
+      "temporal_frame_index": 0
+    },
+    {
+      "id": "front-tall-f0",
+      "width": 64,
+      "height": 96,
+      "location": [
+        180,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "fov": 60,
+      "temporal_frame_index": 0
+    },
+    {
+      "id": "front-near-f0",
+      "width": 80,
+      "height": 80,
+      "location": [
+        150,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "fov": 70,
+      "temporal_frame_index": 0
+    },
+    {
+      "id": "front-64-f3",
+      "width": 64,
+      "height": 64,
+      "location": [
+        180,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "fov": 60,
+      "temporal_frame_index": 3
+    },
+    {
+      "id": "front-wide-f3",
+      "width": 96,
+      "height": 64,
+      "location": [
+        180,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "fov": 60,
+      "temporal_frame_index": 3
+    },
+    {
+      "id": "front-tall-f3",
+      "width": 64,
+      "height": 96,
+      "location": [
+        180,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "fov": 60,
+      "temporal_frame_index": 3
+    },
+    {
+      "id": "front-near-f3",
+      "width": 80,
+      "height": 80,
+      "location": [
+        150,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "fov": 70,
+      "temporal_frame_index": 3
+    }
+  ]
+}

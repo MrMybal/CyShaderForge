@@ -1,0 +1,16 @@
+[
+  {
+    "id": "surface-correct",
+    "experiment": "../../data/my-experiment",
+    "variant": "REPLACE_WITH_CORRECT_VARIANT_ID",
+    "probe_variant": "REPLACE_WITH_PROBE_VARIANT_ID",
+    "scene": "../../data/my-surface-scene/scene.json"
+  },
+  {
+    "id": "surface-incorrect",
+    "experiment": "../../data/my-experiment",
+    "variant": "REPLACE_WITH_INCORRECT_VARIANT_ID",
+    "probe_variant": "REPLACE_WITH_PROBE_VARIANT_ID",
+    "scene": "../../data/my-surface-scene/scene.json"
+  }
+]

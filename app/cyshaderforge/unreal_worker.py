@@ -23,6 +23,9 @@ def engine_command(executable, host, arguments):
 
 
 def execute(request):
+    if request.get('action')=='AndroidPackage':
+        from cyshaderforge.unreal_android_package import execute as package
+        return package(request)
     if request.get('action')=='RuntimeProbe':
         from cyshaderforge.unreal_runtime import execute as runtime
         return runtime(request)
@@ -43,7 +46,7 @@ def execute(request):
     log = destination.parent / (destination.name + '.engine.log')
     if log.exists(): raise ValueError('Choose a new compilation log destination')
     action=request.get('action','Compile')
-    if action not in ('Compile','Catalog','ExportGlobal','CaptureMaterial','ImportDebug','Smoke','MaterialSmoke','MaterialFixture','MaterialParametersFixture','MaterialTextureFixture','MaterialMipFixture','MaterialTrilinearFixture','MaterialArrayFixture','ValidateGlobal','ValidateRaster','SceneFixture','LitSceneFixture','PostProcessSceneFixture','CaptureScene','RenderScene'):
+    if action not in ('Compile','Catalog','ExportGlobal','CaptureMaterial','ImportDebug','Smoke','MaterialSmoke','MaterialFixture','MaterialParametersFixture','MaterialTextureFixture','MaterialMipFixture','MaterialTrilinearFixture','MaterialArrayFixture','ValidateGlobal','ValidateRaster','SceneFixture','LitSceneFixture','PostProcessSceneFixture','PostProcessUVSceneFixture','CaptureScene','RenderScene'):
         raise ValueError('Unknown CyShaderForge Unreal action')
     if action=='ExportGlobal':
         request=dict(request)
@@ -58,7 +61,7 @@ def execute(request):
                          'material':'Material','source':'Source','shader_format':'Format','stage':'Stage','entry':'Entry','family':'Family','vertex_factory':'VertexFactory','shader_pipeline':'Pipeline',
                          'artifact':'Artifact','compilation':'Compilation'}.items():
         if field in request: arguments.append(f'-{option}={request[field]}')
-    if action in ('CaptureMaterial','Smoke','MaterialSmoke','MaterialFixture','MaterialParametersFixture','MaterialTextureFixture','MaterialMipFixture','MaterialTrilinearFixture','MaterialArrayFixture','ValidateGlobal','ValidateRaster','SceneFixture','LitSceneFixture','PostProcessSceneFixture','CaptureScene','RenderScene'):
+    if action in ('CaptureMaterial','Smoke','MaterialSmoke','MaterialFixture','MaterialParametersFixture','MaterialTextureFixture','MaterialMipFixture','MaterialTrilinearFixture','MaterialArrayFixture','ValidateGlobal','ValidateRaster','SceneFixture','LitSceneFixture','PostProcessSceneFixture','PostProcessUVSceneFixture','CaptureScene','RenderScene'):
         backend=request.get('backend','d3d12')
         if backend not in ('d3d12','vulkan'): raise ValueError('Choose d3d12 or vulkan')
         level=request.get('feature_level','sm6')
@@ -70,7 +73,7 @@ def execute(request):
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True,
                             cwd=host.parent, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     report = destination / {'Compile':'compilation.json','Catalog':'catalog.json','ExportGlobal':'capture.json',
-        'ImportDebug':'capture.json','CaptureMaterial':'material-capture.json','Smoke':'smoke.json','MaterialSmoke':'material-capture.json','MaterialFixture':'material-capture.json','MaterialParametersFixture':'material-capture.json','MaterialTextureFixture':'material-capture.json','MaterialMipFixture':'material-capture.json','MaterialTrilinearFixture':'material-capture.json','MaterialArrayFixture':'material-capture.json','ValidateGlobal':'validation.json','ValidateRaster':'validation.json','SceneFixture':'material-capture.json','LitSceneFixture':'material-capture.json','PostProcessSceneFixture':'material-capture.json','CaptureScene':'material-capture.json','RenderScene':'scene-readbacks.json'}[action]
+        'ImportDebug':'capture.json','CaptureMaterial':'material-capture.json','Smoke':'smoke.json','MaterialSmoke':'material-capture.json','MaterialFixture':'material-capture.json','MaterialParametersFixture':'material-capture.json','MaterialTextureFixture':'material-capture.json','MaterialMipFixture':'material-capture.json','MaterialTrilinearFixture':'material-capture.json','MaterialArrayFixture':'material-capture.json','ValidateGlobal':'validation.json','ValidateRaster':'validation.json','SceneFixture':'material-capture.json','LitSceneFixture':'material-capture.json','PostProcessSceneFixture':'material-capture.json','PostProcessUVSceneFixture':'material-capture.json','CaptureScene':'material-capture.json','RenderScene':'scene-readbacks.json'}[action]
     if result.returncode or not report.is_file():
         tail = log.read_text(encoding='utf8', errors='replace')[-5000:] if log.is_file() else 'No engine log was produced'
         raise ValueError(f'Unreal commandlet failed ({result.returncode}); {log}\n{tail}')

@@ -547,7 +547,14 @@ int main(int argc,char** argv) {
         if(argc==2&&std::string(argv[1])=="--probe") {
             Session session; json items=json::array(); for(auto& p:session.devices()) items.push_back(p.info);
             std::cout<<json({{"ok",true},{"adapters",items},{"available_layers",session.available_layers}}).dump()<<std::endl;
-        } else { json request; std::cin>>request; std::cout<<run(request.at("parameters")).dump()<<std::endl; }
+        } else {
+            json request;
+            if(argc==3&&std::string(argv[1])=="--request") {
+                std::ifstream input(argv[2]); if(!input) throw std::runtime_error("Cannot open request file"); input>>request;
+            } else if(argc==1) std::cin>>request;
+            else throw std::runtime_error("Use --probe, --request FILE, or stdin");
+            std::cout<<run(request.at("parameters")).dump()<<std::endl;
+        }
     } catch(const VkFailure& e) {
         std::cout<<json({{"ok",false},{"error",e.what()},{"code",e.result==VK_TIMEOUT?"Timeout":e.result==VK_ERROR_DEVICE_LOST?"DeviceLost":"BackendError"}}).dump()<<std::endl;
     } catch(const std::exception& e) { std::cout<<json({{"ok",false},{"error",e.what()},{"code","BackendError"}}).dump()<<std::endl; }

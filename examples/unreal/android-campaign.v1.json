@@ -1,0 +1,25 @@
+[
+  {
+    "id": "material-pixel",
+    "experiment": "../../data/my-mobile-pixel/experiment",
+    "variant": "REPLACE_WITH_COMPILED_CANDIDATE_ID",
+    "probe_variant": "REPLACE_WITH_COMPILED_VISIBLE_PROBE_ID",
+    "apk": "../../data/my-android-package/ShaderForgeHost-arm64.apk",
+    "map": "/Game/CysfScene/Scene",
+    "material": "/Game/CysfScene/M_Surface.M_Surface",
+    "xr": false,
+    "channel_tolerance": 1,
+    "probe_min_pixels": 16,
+    "scene_plan_file": "android-scene-plan.v1.json"
+  },
+  {
+    "id": "post-process-vertex",
+    "experiment": "../../data/my-post-process-vertex/experiment",
+    "variant": "REPLACE_WITH_COMPILED_CANDIDATE_ID",
+    "probe_variant": "REPLACE_WITH_COMPILED_VISIBLE_PROBE_ID",
+    "apk": "../../data/my-hdr-android-package/ShaderForgeHost-arm64.apk",
+    "map": "/Game/CysfScene/ScenePostProcessUV",
+    "material": "/Game/CysfScene/M_PostProcess_UV.M_PostProcess_UV",
+    "scene_plan_file": "android-post-process-temporal-plan.v1.json"
+  }
+]
