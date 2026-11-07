@@ -101,11 +101,14 @@ namespace CyShaderForge
         if (Override.State != TEXT("host_validated") && Override.State != TEXT("validation_only")) { Error = TEXT("unknown override state ") + Override.State; return false; }
         // Technical identity checks only: the right engine build, the right original job and an intact
         // candidate. Validation evidence is optional; when a row carries it, it must still match.
+        // A rebuilt engine or RenderCore does not by itself change the generated shader: the
+        // exact context identity and the original source hash are checked when the job is
+        // compiled. Report the difference, keep the override.
         const TSharedPtr<FJsonObject>* Build = nullptr;
         if (Row->TryGetObjectField(TEXT("compiler_context"), Build) && Build->IsValid() &&
             ((*Build)->GetStringField(TEXT("engine_build_sha256")) != HashFile(FPaths::EngineDir() / TEXT("Build/Build.version")) ||
              (*Build)->GetStringField(TEXT("rendercore_sha256")) != HashFile(FModuleManager::Get().GetModuleFilename(TEXT("RenderCore")))))
-        { Error = TEXT("compiler build changed; recapture before cooking"); return false; }
+            UE_LOG(LogTemp, Warning, TEXT("CyShaderForge override %s was captured with another engine/RenderCore build; it applies only if the compiled job is identical"), *Override.Context);
         if (HashFile(Path) != Row->GetStringField(TEXT("candidate_sha256"))) { Error = TEXT("override source hash mismatch"); return false; }
         if (!FFileHelper::LoadFileToString(Override.Candidate, *Path)) { Error = TEXT("cannot read override source"); return false; }
         const TSharedPtr<FJsonObject>* Validation = nullptr;

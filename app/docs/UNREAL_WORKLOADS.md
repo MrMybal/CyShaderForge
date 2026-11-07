@@ -32,7 +32,7 @@ Chaque résultat est ajouté dans `variant.result.host_validations`, avec son pr
 
 Le schéma du reçu natif est [unreal-validation-v1.schema.json](../cyshaderforge/schemas/unreal-validation-v1.schema.json). Il contient l’identité exacte source/artefact/contexte/build moteur, le hash du plugin, GPU/vendor/device/pilote, RHI, conditions, cas, dispatchs, écarts et fichiers de readback. Python vérifie les empreintes et **recalcule les résultats depuis les octets** ; il ne se contente pas d’un booléen du plugin. L’export de l’expérience emporte ces fichiers et contrôle leur intégrité à la relecture.
 
-Ce workload ne mesure aucun temps GPU et ne démontre pas l’équivalence d’une scène. Le package d’override demeure `validation_only` ; ce test ne donne aucune autorisation de cook.
+Ce workload ne mesure aucun temps GPU et ne démontre pas l’équivalence d’une scène. Le package d’override reste `validation_only` (sans preuve jointe), ce qui ne l’empêche pas d’être installé et cooké pour tester.
 
 ## 2. Inventaire et lots reprenables
 

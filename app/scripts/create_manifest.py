@@ -260,7 +260,7 @@ contracts.update(
                 'destination': {'type': 'string', 'minLength': 1},
             },
             ['experiment', 'variant', 'destination'],
-            'Prepare a validation-only source override package with exact context and base hashes. Requires the optional engine hook; never enables cooking an unvalidated proposal.',
+            'Prepare a source override package with exact context and base hashes, installable and cookable directly for testing; optionally attach a passing validation as evidence. Requires the optional engine hook.',
         ),
         'unreal_capture': (
             {

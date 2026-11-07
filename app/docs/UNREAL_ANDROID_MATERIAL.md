@@ -15,7 +15,7 @@ A development harness loads the proposed native shader when the cooked shader li
 
 This avoids cooking and installing another APK for each proposal. An already installed APK is reused only after its device-side SHA256 matches the selected local APK. The application runs in isolated processes; cancellation stops only the qualification package and removes its unique trial output directory.
 
-The optional runtime hook is separate from the compiler/cook extension. It grants **no production cook authorization**. Existing `validation_only` cook restrictions remain enforced. An Installed Build without this hook cannot perform these runtime substitutions. The Global compute APK qualification uses its own operation and proof.
+The optional runtime hook is separate from the compiler/cook extension. It grants **no production cook authorization**. Overrides without attached evidence (`validation_only`) can be installed and cooked directly for testing. An Installed Build without this hook cannot perform these runtime substitutions. The Global compute APK qualification uses its own operation and proof.
 
 ## Prepare a source-built qualification host
 

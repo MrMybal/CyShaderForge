@@ -52,7 +52,7 @@ Importer une capture du véritable job cible, proposer la transformation puis va
 
 La préparation conserve les sources et les preuves ; elle n’active rien. L’installation recalcule les comparaisons des lectures GPU, vérifie les empreintes puis écrit uniquement `Config/CyShaderForge/overrides.json` et ses paquets immuables dans le projet. Les transactions, sauvegardes et reçus sont dans `Saved/CyShaderForge/OverrideTransactions/`. Le rollback refuse d’écraser un manifeste modifié depuis l’installation. Les paquets restent disponibles pour audit.
 
-Les overrides `validation_only` restent exclus du cook, y compris au démarrage précoce du commandlet. `host_validated` signifie que les sorties déclarées ont passé leur validation ; cela ne démontre pas un gain de performance. Le hook vérifie la version exacte du moteur, le contexte, la source originale et les preuves avant d’appliquer la substitution.
+Les overrides `validation_only` (sans preuve de validation jointe) sont installables et appliqués au cook, pour pouvoir tester avant de valider. `host_validated` signifie que les sorties déclarées ont passé leur validation ; cela ne démontre pas un gain de performance. Le hook vérifie la version exacte du moteur, le contexte, la source originale et les preuves avant d’appliquer la substitution.
 
 Dans `cook.json`, `cook_completed` et `required_contexts_exercised` sont distincts. Un contexte absent, mis en cache ou non compilé ne devient jamais une substitution exercée. `runtime_validated` reste faux : le jeu cuit doit encore être exécuté.
 

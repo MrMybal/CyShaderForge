@@ -1975,7 +1975,7 @@
     {
       "id": "unreal_stage",
       "name": "unreal_stage",
-      "description": "Prepare a validation-only source override package with exact context and base hashes. Requires the optional engine hook; never enables cooking an unvalidated proposal.",
+      "description": "Prepare a source override package with exact context and base hashes, installable and cookable directly for testing; optionally attach a passing validation as evidence. Requires the optional engine hook.",
       "inputSchema": {
         "type": "object",
         "properties": {

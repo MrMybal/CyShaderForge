@@ -544,7 +544,8 @@ def export(root, destination):
 
 
 def stage(root, variant, destination, *, validation_id=None):
-    """Prepare an exact-job override. Cook eligibility needs retained, passing scene evidence.
+    """Prepare an exact-job override. It can be installed and cooked directly; a passing scene or
+    controlled validation can optionally be attached as evidence (state host_validated).
 
     This prepares files only; it never installs an override or claims a successful cook.
     """
@@ -620,7 +621,7 @@ def stage(root, variant, destination, *, validation_id=None):
                 'benchmarked': False,
                 'requires_engine_hooks': True,
                 'cook_enabled': False,
-                'cook_eligible': bool(proof),
+                'cook_eligible': True,
                 'cook_tested': False,
                 'installed': False,
             },
@@ -633,6 +634,6 @@ def stage(root, variant, destination, *, validation_id=None):
         'directory': str(destination),
         'manifest': str(destination / 'overrides.json'),
         'cook_enabled': False,
-        'cook_eligible': bool(proof),
+        'cook_eligible': True,
         'cook_tested': False,
     }

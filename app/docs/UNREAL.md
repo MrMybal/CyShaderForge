@@ -132,7 +132,7 @@ Cette commande prépare `overrides.json`, la source finale et un reçu de proven
 
 Chaque override contient contexte exact, version moteur, hashes de base/candidat, chemin relatif, variante et état. `cysf-ue-input-v1` prend en compte type/VF/permutation/entrée, source prétraitée, environnement et version du format compilateur ; les champs de debug volatils sont normalisés. Un contexte différent conserve l’original ; une base différente sur un contexte correspondant est une erreur. Le hash du manifeste contribue à la clé de shader map.
 
-L’état généré est `validation_only` : il exige `-CysfValidation` et est refusé pendant un cook. `host_validated` est réservé aux variantes réellement vérifiées dans l’hôte ; la compilation seule ne le produit jamais. Les sources d’override restent persistantes, traçables et versionnables, y compris pour le HLSL généré d’un matériau, sans imposer une modification du graphe.
+L’état généré est `validation_only` : il peut être installé et cooké directement pour tester. `host_validated` est réservé aux variantes réellement vérifiées dans l’hôte ; la compilation seule ne le produit jamais. Les sources d’override restent persistantes, traçables et versionnables, y compris pour le HLSL généré d’un matériau, sans imposer une modification du graphe.
 
 ## Qualification et suite
 
