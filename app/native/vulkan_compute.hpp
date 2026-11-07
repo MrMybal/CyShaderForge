@@ -4,6 +4,12 @@ static json run_compute(const json& p) {
     Session s(p.value("debug",false)); s.open(p.value("adapter",size_t(0))); const auto& limits=s.physical.properties.limits;
     struct Pass { std::string name; std::array<uint32_t,3> threads{},groups{}; VkPipeline pipeline{}; json reflection; };
     auto requests=layout::compute_passes(p,"spirv"); std::vector<Pass> passes;
+    // Reject impossible explicit dispatches before allocating or uploading any resource.
+    for(const auto& q:requests) if(q.contains("groups")) {
+        auto values=q.at("groups").get<std::vector<uint64_t>>();
+        if(values.size()!=3) throw std::runtime_error("3D dispatch dimensions required");
+        for(size_t i=0;i<3;++i) if(!values[i]||values[i]>limits.maxComputeWorkGroupCount[i]) throw std::runtime_error("Dispatch dimension out of range for this Vulkan device");
+    }
     VulkanResources resources(s,p); double pipeline_ms=0;
     for(const auto& q:requests) {
         Reflection reflection(q); reflection.check_device(s.physical); Pass pass; pass.name=q.at("pass_name"); pass.threads=reflection.threads; pass.reflection=reflection.info();
@@ -11,7 +17,7 @@ static json run_compute(const json& p) {
         if(values.size()!=3) throw std::runtime_error("3D dispatch dimensions required");
         for(size_t i=0;i<3;++i) {
             auto count=q.contains("groups")?uint64_t(values[i]):(uint64_t(values[i])+pass.threads[i]-1)/pass.threads[i];
-            if(!count||count>limits.maxComputeWorkGroupCount[i]) throw std::runtime_error("Dispatch exceeds Vulkan device limits"); pass.groups[i]=uint32_t(count);
+            if(!count||count>limits.maxComputeWorkGroupCount[i]) throw std::runtime_error("Dispatch dimension out of range for this Vulkan device"); pass.groups[i]=uint32_t(count);
         }
         VkShaderModuleCreateInfo mi{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO}; mi.codeSize=reflection.words.size()*4; mi.pCode=reflection.words.data(); VkShaderModule module{};
         check(vkCreateShaderModule(s.device,&mi,nullptr,&module),"Create compute pass module"); s.modules.push_back(module);
