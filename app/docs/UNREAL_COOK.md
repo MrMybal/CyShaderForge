@@ -56,6 +56,12 @@ Les overrides `validation_only` restent exclus du cook, y compris au démarrage 
 
 Dans `cook.json`, `cook_completed` et `required_contexts_exercised` sont distincts. Un contexte absent, mis en cache ou non compilé ne devient jamais une substitution exercée. `runtime_validated` reste faux : le jeu cuit doit encore être exécuté.
 
+## Overrides refusés ou jamais appliqués
+
+Au démarrage, chaque ligne de `Config/CyShaderForge/overrides.json` est vérifiée : chemin confiné, build moteur et RenderCore identiques, empreinte du source candidat, preuves de validation retenues. Une ligne invalide n'est plus un `checkf` qui ferme l'éditeur : elle est **refusée** avec sa raison (`Error` dans le log, ce qui fait échouer un cook), et le shader original reste utilisé. Sans l'extension RenderCore, les overrides et captures configurés sont ignorés avec une erreur explicite au lieu de planter.
+
+Avec `-CysfAuditDir`, `session.json` liste `loaded_overrides` et `rejected_overrides` (identifiant de contexte et raison), et `overrides-status.json` est écrit à la fermeture avec `applied` et `unapplied`. Un override `unapplied` n'a été atteint par aucun job : le Material ou le moteur a changé son identité de contexte, ou la shader map venait du cache (d'où `-CysfFreshShaderKey`). `cook.json` reprend `rejected_overrides` et `unapplied_overrides` ; ils valent `null` avec un plugin plus ancien.
+
 ## Module de contrôle dans le jeu cuit
 
 `integrations/unreal/CyShaderForgeHarness` est un plugin Runtime facultatif, désactivé par défaut. L’activer explicitement dans un projet de contrôle et le compiler/cuire. Il définit `FCysfRuntimeProbeCS`, sans dépendance au plugin Editor, à CyToolsCore, à CyUI ou à une IA. Sans `-CysfRuntimeReport=...`, il n’exécute aucun essai.

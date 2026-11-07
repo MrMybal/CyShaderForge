@@ -65,3 +65,13 @@ def test_native_cook_command_routes_outputs_to_the_requested_isolated_directory(
     result=execute({'engine':str(engine),'host_project':str(host),'destination':str(destination),'maps':['/Game/Map']})
     assert result['result']['cook_completed'] and result['result']['cooked_files'][0]['file'].startswith('cooked/Windows/')
     assert not (host.parent/'Saved/Cooked').exists()
+
+
+def test_cook_reports_rejected_and_unapplied_overrides(tmp_path):
+    audit(tmp_path)
+    assert summarize(tmp_path,'5.5.4-0+UE5',['/Game/Map'],[])['unapplied_overrides'] is None  # older plugin: unknown
+    write_json(tmp_path/'audit/session.json',{'engine_version':'5.5.4-0+UE5','cook':True,'engine_hooks_compiled':True,
+        'loaded_overrides':['a'*64],'rejected_overrides':[{'context_id':'d'*64,'reason':'compiler build changed'}]})
+    write_json(tmp_path/'audit/overrides-status.json',{'schemaVersion':1,'applied':[],'unapplied':['a'*64],'rejected':1})
+    result=summarize(tmp_path,'5.5.4-0+UE5',['/Game/Map'],[])
+    assert result['unapplied_overrides']==['a'*64] and result['rejected_overrides'][0]['reason']=='compiler build changed'

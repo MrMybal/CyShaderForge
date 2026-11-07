@@ -36,6 +36,11 @@ def summarize(destination,version,maps,required,*,target_platform='Windows'):
             raise ValueError('Invalid cook substitution audit')
         applied.append(row)
     missing=sorted(set(required)-{r['context_id'] for r in applied})
+    # Plugins built before override reporting leave these fields absent (None = unknown).
+    status_file=audit/'overrides-status.json'
+    status=json.loads(status_file.read_text(encoding='utf-8-sig')) if status_file.is_file() else None
+    rejected=session.get('rejected_overrides')
+    unapplied=status['unapplied'] if status else None
     # The cook itself may succeed while a selected job was not compiled (DDC or unused permutation).
     # Preserve that distinction; a cached or absent substitution is never counted as exercised.
     captures=[]
@@ -57,6 +62,7 @@ def summarize(destination,version,maps,required,*,target_platform='Windows'):
     if not cooked: raise ValueError('Cook produced no project output files')
     result={'schemaVersion':1,'engine_version':version,'maps':maps,'target_platform':target_platform,'cook_completed':True,
             'required_contexts_exercised':not missing,'missing_contexts':missing,'applied_overrides':applied,
+            'rejected_overrides':rejected,'unapplied_overrides':unapplied,
             'captures':captures,'capture_index':'index.json','cooked_files':cooked,'audit':session,'benchmarked':False,
             'runtime_validated':False,'gain_claim':None,
             'scope':f'Exact compile jobs observed during this {target_platform} cook. Cook completion does not establish packaged runtime equivalence or a game performance gain.'}
