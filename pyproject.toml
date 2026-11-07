@@ -9,7 +9,7 @@ description = "Measured HLSL compute and raster shader experiments on real D3D12
 license = "GPL-3.0-only"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
-dependencies = ["cytools-core==0.10.1", "jsonschema>=4.23,<5"]
+dependencies = ["cytools-core==0.10.1", "jsonschema>=4.23,<5", "numpy>=1.26"]
 
 [project.scripts]
 cysf = "cyshaderforge.cli:main"
@@ -28,3 +28,11 @@ cyshaderforge = ["schemas/*.json", "CyTool.json"]
 testpaths = ["app/tests"]
 markers = ["gpu: real D3D12/Vulkan hardware tests", "vulkan: Vulkan backend and SPIR-V tests", "unreal: real installed Unreal editor integration", "android: actual authorized Android ARM64 device over ADB"]
 
+[tool.ruff]
+# Formatting only (`ruff format`); install with app/requirements-dev.txt.
+line-length = 120
+target-version = "py311"
+extend-exclude = ["external", "runtime", "data", "build", "dist"]
+
+[tool.ruff.format]
+quote-style = "preserve"

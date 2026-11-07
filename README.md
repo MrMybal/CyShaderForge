@@ -176,6 +176,8 @@ $env:CYSF_TEST_BACKEND = 'vulkan' # or d3d12
 & $py -m pytest -q -m 'gpu and not unreal'
 ```
 
+Python sources are formatted with ruff (`pip install -r app/requirements-dev.txt`, then `ruff format` at the repository root; settings are in `pyproject.toml`).
+
 Real Unreal tests are explicitly gated and require a built host. See the Unreal documents for their environment settings and scripts. The 0.19 qualification recorded **345 passing CPU tests**, **87 subsequent targeted contract checks**, and **three real MCP scene runs**. GPU proofs cover the named scenes and devices only; these test counts do not certify arbitrary projects.
 
 The subsequent [scene-suite development qualification](app/docs/UNREAL_SCENE_SUITES.md#executed-qualification) passes **361 CPU/transport tests** and a real AMD MCP cycle with partial export, session cleanup, resumed execution, and correct/rejected/inconclusive rows. Its 35 new image readbacks verify the suite workflow; they make no additional shader-family or performance claim.

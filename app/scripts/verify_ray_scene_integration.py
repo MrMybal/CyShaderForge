@@ -1,4 +1,5 @@
 """Audit retained 0.8 CLI/MCP graphs and inspected CyUI captures."""
+
 import json
 from pathlib import Path
 from cyshaderforge.project import ROOT, digest, write_json
@@ -38,8 +39,14 @@ for name, configuration in [('mcp-d3d12', 'd3d12-nvidia'), ('mcp-vulkan', 'vulka
     with History(root / name / 'experiment', writable=False) as history:
         original = Path(history.setting('origin_root'))
     assert not original.exists(), 'MCP task cleanup did not delete its private experiment'
-    mcp.append({'proof': name, 'passed': True, 'original_private_workspace_deleted': True,
-                'report_sha256': digest(root / name / 'report.json')})
+    mcp.append(
+        {
+            'proof': name,
+            'passed': True,
+            'original_private_workspace_deleted': True,
+            'report_sha256': digest(root / name / 'report.json'),
+        }
+    )
 resumed = audit('resume-after-mcp', 'vulkan-amd')
 assert len(resumed['variants']) == 3 and resumed['variants'][-1]['status'].startswith('valid_')
 assert resumed['variants'][-1]['result']['binary_identical_to_reference']
@@ -53,10 +60,17 @@ assert digest(ROOT / 'app/desktop.py') == ui['ui_sha256']
 for capture in ui['captures']:
     assert capture['exit_code'] == 0 and capture['visually_inspected']
     assert digest(root / capture['file']) == capture['sha256']
-write_json(root / 'integration-smoke.json', {
-    'cli': {'passed': True, 'proof': cli_name, 'report_sha256': digest(root / cli_name / 'report.json')},
-    'mcp': mcp,
-    'mcp_resume': {'passed': True, 'proof': 'resume-after-mcp', 'report_sha256': digest(root / 'resume-after-mcp/report.json')},
-    'ui': ui,
-})
+write_json(
+    root / 'integration-smoke.json',
+    {
+        'cli': {'passed': True, 'proof': cli_name, 'report_sha256': digest(root / cli_name / 'report.json')},
+        'mcp': mcp,
+        'mcp_resume': {
+            'passed': True,
+            'proof': 'resume-after-mcp',
+            'report_sha256': digest(root / 'resume-after-mcp/report.json'),
+        },
+        'ui': ui,
+    },
+)
 print(root / 'integration-smoke.json')

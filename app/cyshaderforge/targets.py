@@ -10,6 +10,7 @@ vendor/family/model and device. Several configurations share one target, which
 lets memory and the function library retrieve evidence recorded on the same
 kind of hardware without pretending that a historical timing is current.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -18,8 +19,15 @@ import re
 
 VERSION = 'cysf.target/1'
 
-VENDORS = {0x5143: 'qualcomm', 0x10DE: 'nvidia', 0x1002: 'amd', 0x8086: 'intel',
-           0x13B5: 'arm', 0x1010: 'imagination', 0x106B: 'apple'}
+VENDORS = {
+    0x5143: 'qualcomm',
+    0x10DE: 'nvidia',
+    0x1002: 'amd',
+    0x8086: 'intel',
+    0x13B5: 'arm',
+    0x1010: 'imagination',
+    0x106B: 'apple',
+}
 
 # Tile-based deferred renderers: bandwidth and on-chip tile memory dominate.
 TILE_BASED = {'qualcomm', 'arm', 'imagination', 'apple'}
@@ -40,9 +48,18 @@ def _vendor(hardware: dict, name: str) -> str:
     if vendor:
         return vendor
     lowered = name.casefold()
-    for needle, value in (('adreno', 'qualcomm'), ('nvidia', 'nvidia'), ('geforce', 'nvidia'), ('rtx', 'nvidia'),
-                          ('radeon', 'amd'), ('amd', 'amd'), ('intel', 'intel'), ('mali', 'arm'),
-                          ('powervr', 'imagination'), ('apple', 'apple')):
+    for needle, value in (
+        ('adreno', 'qualcomm'),
+        ('nvidia', 'nvidia'),
+        ('geforce', 'nvidia'),
+        ('rtx', 'nvidia'),
+        ('radeon', 'amd'),
+        ('amd', 'amd'),
+        ('intel', 'intel'),
+        ('mali', 'arm'),
+        ('powervr', 'imagination'),
+        ('apple', 'apple'),
+    ):
         if needle in lowered:
             return value
     return 'unknown'
@@ -131,7 +148,11 @@ def target_id(target: dict) -> str:
 
 
 def label(target: dict) -> str:
-    parts = [target.get('device') or target.get('gpu_name') or target.get('gpu_family'), target.get('api'), target.get('platform')]
+    parts = [
+        target.get('device') or target.get('gpu_name') or target.get('gpu_family'),
+        target.get('api'),
+        target.get('platform'),
+    ]
     return ' / '.join(p for p in parts if p and p != 'unknown') or 'unknown target'
 
 
@@ -141,20 +162,40 @@ def guidance(target: dict, stage: str = '') -> dict:
     tile = target.get('architecture') == 'tile_based'
     pixel = stage in ('pixel', '')
     if tile:
-        notes.append('Tile-based GPU: external memory bandwidth is usually the scarce resource. Fewer or narrower texture/buffer fetches and less render-target traffic tend to matter more than ALU count.')
+        notes.append(
+            'Tile-based GPU: external memory bandwidth is usually the scarce resource. Fewer or narrower texture/buffer fetches and less render-target traffic tend to matter more than ALU count.'
+        )
         if pixel:
-            notes.append('discard/clip, depth writes from the pixel shader and alpha-test patterns can defeat early/low-resolution depth rejection on tile-based GPUs; moving or removing them changes coverage and must stay output-identical.')
+            notes.append(
+                'discard/clip, depth writes from the pixel shader and alpha-test patterns can defeat early/low-resolution depth rejection on tile-based GPUs; moving or removing them changes coverage and must stay output-identical.'
+            )
     if target.get('gpu_vendor') == 'qualcomm':
-        notes.append('Adreno: FP16 ALU throughput is roughly double FP32. Precision reduction is only allowed when the project permits precision changes and tolerances cover the error.')
-        notes.append('Adreno: large uniform branches are cheap, divergent ones are not; specialising paths that are constant for a whole draw (permutation or static condition) is a strong candidate; the recorded Beyond Quest 3 trial measured its largest gain this way, on that workload only.')
+        notes.append(
+            'Adreno: FP16 ALU throughput is roughly double FP32. Precision reduction is only allowed when the project permits precision changes and tolerances cover the error.'
+        )
+        notes.append(
+            'Adreno: large uniform branches are cheap, divergent ones are not; specialising paths that are constant for a whole draw (permutation or static condition) is a strong candidate; the recorded Beyond Quest 3 trial measured its largest gain this way, on that workload only.'
+        )
     if target.get('gpu_vendor') in ('nvidia', 'amd'):
-        notes.append('Desktop immediate-mode GPU: register pressure and occupancy often limit throughput; shorter live ranges and fewer simultaneously live texture results can help.')
+        notes.append(
+            'Desktop immediate-mode GPU: register pressure and occupancy often limit throughput; shorter live ranges and fewer simultaneously live texture results can help.'
+        )
     if target.get('subgroup_size'):
-        notes.append(f"Reported subgroup size: {target['subgroup_size']}; wave-size assumptions must not be hard-coded beyond this device.")
+        notes.append(
+            f"Reported subgroup size: {target['subgroup_size']}; wave-size assumptions must not be hard-coded beyond this device."
+        )
     rendering = target.get('rendering') or {}
     if rendering.get('mobile_multiview') or rendering.get('instanced_stereo'):
-        notes.append('Stereo multiview: the pixel shader runs once per eye. Work that is identical for both eyes is a candidate for hoisting only when the view index provably does not affect it.')
+        notes.append(
+            'Stereo multiview: the pixel shader runs once per eye. Work that is identical for both eyes is a candidate for hoisting only when the view index provably does not affect it.'
+        )
     if rendering.get('msaa_samples', 1) and rendering.get('msaa_samples', 1) > 1:
-        notes.append(f"MSAA x{rendering['msaa_samples']}: per-sample shading must not be introduced; keep SV_SampleIndex/coverage usage unchanged.")
-    return {'target': label(target), 'target_id': target.get('id'), 'hypotheses': notes,
-            'scope': 'Target heuristics to prioritise experiments; they are not measurements and transfer no gain.'}
+        notes.append(
+            f"MSAA x{rendering['msaa_samples']}: per-sample shading must not be introduced; keep SV_SampleIndex/coverage usage unchanged."
+        )
+    return {
+        'target': label(target),
+        'target_id': target.get('id'),
+        'hypotheses': notes,
+        'scope': 'Target heuristics to prioritise experiments; they are not measurements and transfer no gain.',
+    }

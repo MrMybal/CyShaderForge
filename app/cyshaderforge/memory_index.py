@@ -7,6 +7,7 @@ SQL queries instead of re-reading and re-hashing every evidence file on each
 ``prepare``. It is rebuilt incrementally whenever ``memory.json`` changes and
 can be deleted at any time.
 """
+
 from __future__ import annotations
 
 import json
@@ -52,10 +53,16 @@ def _connect(root: Path) -> sqlite3.Connection:
 
 def _configuration_columns(context: dict) -> dict:
     from .targets import describe
-    return {'mode': context.get('mode'), 'backend': context.get('backend'), 'stage': context.get('stage'),
-            'family': context.get('family'), 'engine_version': context.get('engine_version'),
-            'gpu_name': (context.get('environment') or {}).get('hardware', {}).get('name'),
-            'target_id': describe(context)['id']}
+
+    return {
+        'mode': context.get('mode'),
+        'backend': context.get('backend'),
+        'stage': context.get('stage'),
+        'family': context.get('family'),
+        'engine_version': context.get('engine_version'),
+        'gpu_name': (context.get('environment') or {}).get('hardware', {}).get('name'),
+        'target_id': describe(context)['id'],
+    }
 
 
 def open_index(memory) -> sqlite3.Connection | None:
@@ -71,30 +78,59 @@ def open_index(memory) -> sqlite3.Connection | None:
     catalog = memory._load()
     with db:
         db.execute('BEGIN IMMEDIATE')
-        db.execute('DELETE FROM patterns'); db.execute('DELETE FROM configurations')
-        known = {(r['pattern_key'], r['id']): r['sha256'] for r in db.execute('SELECT pattern_key,id,sha256 FROM evidence')}
+        db.execute('DELETE FROM patterns')
+        db.execute('DELETE FROM configurations')
+        known = {
+            (r['pattern_key'], r['id']): r['sha256'] for r in db.execute('SELECT pattern_key,id,sha256 FROM evidence')
+        }
         wanted = set()
         for key, entry in catalog['patterns'].items():
             definition = entry['definition']
-            db.execute('INSERT INTO patterns VALUES(?,?,?)', (key, definition['strategy'], json.dumps(definition, ensure_ascii=False)))
+            db.execute(
+                'INSERT INTO patterns VALUES(?,?,?)',
+                (key, definition['strategy'], json.dumps(definition, ensure_ascii=False)),
+            )
             for configuration_id, item in entry.get('configurations', {}).items():
                 columns = _configuration_columns(item['context'])
-                db.execute('INSERT INTO configurations VALUES(?,?,?,?,?,?,?,?,?,?)',
-                           (key, configuration_id, json.dumps(item['context'], ensure_ascii=False), *[columns[c] for c in
-                            ('mode', 'backend', 'stage', 'family', 'engine_version', 'gpu_name', 'target_id')]))
+                db.execute(
+                    'INSERT INTO configurations VALUES(?,?,?,?,?,?,?,?,?,?)',
+                    (
+                        key,
+                        configuration_id,
+                        json.dumps(item['context'], ensure_ascii=False),
+                        *[
+                            columns[c]
+                            for c in ('mode', 'backend', 'stage', 'family', 'engine_version', 'gpu_name', 'target_id')
+                        ],
+                    ),
+                )
             for evidence_id, ref in entry['evidence'].items():
                 wanted.add((key, evidence_id))
                 if known.get((key, evidence_id)) == ref['sha256']:
                     continue
                 value = memory._read(ref)  # verifies the content checksum
                 from .memory import evidence_target
+
                 db.execute('DELETE FROM evidence WHERE pattern_key=? AND id=?', (key, evidence_id))
                 db.execute('DELETE FROM changed WHERE pattern_key=? AND evidence_id=?', (key, evidence_id))
-                db.execute('INSERT INTO evidence VALUES(?,?,?,?,?,?,?,?)',
-                           (evidence_id, key, ref['file'], ref['sha256'], value['observation_id'], value['outcome'],
-                            value['context']['configuration_id'], evidence_target(value)['id']))
+                db.execute(
+                    'INSERT INTO evidence VALUES(?,?,?,?,?,?,?,?)',
+                    (
+                        evidence_id,
+                        key,
+                        ref['file'],
+                        ref['sha256'],
+                        value['observation_id'],
+                        value['outcome'],
+                        value['context']['configuration_id'],
+                        evidence_target(value)['id'],
+                    ),
+                )
                 for f in memory._changed(value):
-                    db.execute('INSERT INTO changed VALUES(?,?,?,?,?)', (evidence_id, key, f['name'], f['exact_id'], f['renamed_id']))
+                    db.execute(
+                        'INSERT INTO changed VALUES(?,?,?,?,?)',
+                        (evidence_id, key, f['name'], f['exact_id'], f['renamed_id']),
+                    )
         for key, evidence_id in set(known) - wanted:
             db.execute('DELETE FROM evidence WHERE pattern_key=? AND id=?', (key, evidence_id))
             db.execute('DELETE FROM changed WHERE pattern_key=? AND evidence_id=?', (key, evidence_id))
@@ -106,7 +142,8 @@ def matching_configurations(db, key: str, context: dict) -> list[sqlite3.Row]:
     clauses, values = ['pattern_key=?'], [key]
     for column in CONTEXT_COLUMNS:
         if column in context:
-            clauses.append(f'{column} IS ?'); values.append(context[column])
+            clauses.append(f'{column} IS ?')
+            values.append(context[column])
     return db.execute('SELECT * FROM configurations WHERE ' + ' AND '.join(clauses), values).fetchall()
 
 
@@ -123,8 +160,11 @@ def changed_matches(db, exact_ids, renamed_ids) -> list[sqlite3.Row]:
     # Stay well below SQLite's bound-parameter limit on very large shaders.
     for column, ids in (('exact_id', exact_ids), ('renamed_id', renamed_ids)):
         for start in range(0, len(ids), 500):
-            chunk = ids[start:start + 500]
-            found += db.execute(f'''SELECT c.*, e.outcome, e.target_id, e.file, e.sha256 FROM changed c
+            chunk = ids[start : start + 500]
+            found += db.execute(
+                f'''SELECT c.*, e.outcome, e.target_id, e.file, e.sha256 FROM changed c
                 JOIN evidence e ON e.id=c.evidence_id AND e.pattern_key=c.pattern_key
-                WHERE c.{column} IN ({','.join('?' * len(chunk))})''', chunk).fetchall()
+                WHERE c.{column} IN ({','.join('?' * len(chunk))})''',
+                chunk,
+            ).fetchall()
     return found
