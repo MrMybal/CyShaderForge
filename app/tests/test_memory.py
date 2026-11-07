@@ -228,7 +228,8 @@ def test_agent_proposal_records_recipe_automatically(tmp_path,monkeypatch,timed_
     from cytools_core.workers import ProcessWorker
     from cyshaderforge import tool
     root=tmp_path/'e'; vid=experiment(root)
-    def fake_candidate(context,experiment,backend,code,parent,metadata):
+    def fake_candidate(context,experiment,backend,code,parent,metadata,*,function_index=None):
+        assert function_index is not None
         assert metadata['transformation']==definition(RECIPE)
         if timed_out:
             with History(root) as h:

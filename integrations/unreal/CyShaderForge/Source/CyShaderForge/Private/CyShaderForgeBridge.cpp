@@ -5,6 +5,7 @@
 #include "HAL/PlatformMisc.h"
 #include "Interfaces/ITargetPlatformManagerModule.h"
 #include "Interfaces/IShaderFormat.h"
+#include "Internationalization/Regex.h"
 #include "Misc/EngineVersion.h"
 #include "Misc/Compression.h"
 #include "Misc/FileHelper.h"
@@ -28,6 +29,55 @@
 
 namespace CyShaderForge
 {
+    static bool HasEntryDefinition(const FString& Source, const FString& Entry)
+    {
+        FString Code = Source;
+        int32 State = 0; TCHAR Quote = 0;
+        for (int32 Index = 0; Index < Source.Len(); ++Index)
+        {
+            const TCHAR Ch = Source[Index];
+            const TCHAR Next = Index + 1 < Source.Len() ? Source[Index + 1] : 0;
+            if (State == 1 && (Ch == TEXT('\r') || Ch == TEXT('\n'))) State = 0;
+            if (State == 2 && Ch == TEXT('*') && Next == TEXT('/'))
+            {
+                Code[Index] = Code[Index + 1] = TEXT(' '); ++Index; State = 0; continue;
+            }
+            if (State == 3)
+            {
+                Code[Index] = TEXT(' ');
+                if (Ch == TEXT('\\') && Next) { Code[++Index] = TEXT(' '); continue; }
+                if (Ch == Quote) State = 0;
+                continue;
+            }
+            if (State == 0 && Ch == TEXT('/') && (Next == TEXT('/') || Next == TEXT('*')))
+            {
+                State = Next == TEXT('/') ? 1 : 2;
+                Code[Index] = Code[Index + 1] = TEXT(' '); ++Index; continue;
+            }
+            if (State == 0 && (Ch == TCHAR(34) || Ch == TCHAR(39)))
+            {
+                Quote = Ch; State = 3; Code[Index] = TEXT(' '); continue;
+            }
+            if (State) Code[Index] = TEXT(' ');
+        }
+        const FRegexPattern Start(FString::Printf(TEXT("\\b%s\\s*\\("), *Entry));
+        const FRegexPattern End(TEXT("^\\s*(?::\\s*[A-Za-z_][A-Za-z0-9_]*)?\\s*\\{"));
+        FRegexMatcher Match(Start, Code);
+        while (Match.FindNext())
+        {
+            int32 Cursor = Match.GetMatchEnding(), Depth = 1;
+            while (Cursor < Code.Len() && Depth)
+            {
+                Depth += (Code[Cursor] == TEXT('(')) - (Code[Cursor] == TEXT(')')); ++Cursor;
+            }
+            if (!Depth)
+            {
+                FRegexMatcher Tail(End, Code.Mid(Cursor));
+                if (Tail.FindNext()) return true;
+            }
+        }
+        return false;
+    }
     bool WriteJson(const FString& File, const TSharedRef<FJsonObject>& Value)
     {
         FString Text;
@@ -260,10 +310,14 @@ namespace CyShaderForge
         Job.PreprocessOutput.EditSource().Decompress();
         const auto Converted = StringCast<FShaderSource::CharType>(*Source, Source.Len());
         Job.PreprocessOutput.EditSource().Set(FShaderSource::FViewType(Converted.Get(), Converted.Length()));
+        // This mobile compiler asserts when the entry declaration is absent.
+        // Reject it as a recorded proposal before entering that platform parser.
+        const bool HasEntry = Job.Input.ShaderFormat != FName(TEXT("SF_VULKAN_ES31_ANDROID"))
+            || HasEntryDefinition(Source, Job.Input.EntryPointName);
         FString PreprocessPhase,Origin;
         Manifest->TryGetStringField(TEXT("preprocess_phase"),PreprocessPhase); Manifest->TryGetStringField(TEXT("capture_origin"),Origin);
         const bool bBeforeStrip=PreprocessPhase==TEXT("before_strip") || (PreprocessPhase.IsEmpty() && Origin!=TEXT("unreal_debug_dump") && !Job.Input.Environment.CompilerFlags.Contains(CFLAG_DisableSourceStripping));
-        if (bBeforeStrip && !Job.Input.Environment.CompilerFlags.Contains(CFLAG_DisableSourceStripping))
+        if (HasEntry && bBeforeStrip && !Job.Input.Environment.CompilerFlags.Contains(CFLAG_DisableSourceStripping))
         {
 #if __has_include("CyShaderForgeHooks.h")
             // Root metadata is not part of the worker-input codec; restore it from
@@ -277,19 +331,24 @@ namespace CyShaderForge
         }
         IFileManager::Get().MakeDirectory(*Destination, true);
         const double CompilerStarted=FPlatformTime::Seconds();
+        if (HasEntry)
+        {
         #if ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 8
-        CompileShader(GetTargetPlatformManagerRef().GetShaderFormats(), Job);
+            CompileShader(GetTargetPlatformManagerRef().GetShaderFormats(), Job);
 #else
-        CompileShader(GetTargetPlatformManagerRef().GetShaderFormats(), Job, Destination);
+            CompileShader(GetTargetPlatformManagerRef().GetShaderFormats(), Job, Destination);
 #endif
+        }
+        else Job.bSucceeded = false;
         const double CompilerMilliseconds=(FPlatformTime::Seconds()-CompilerStarted)*1000.;
         auto Result = MakeShared<FJsonObject>(); TArray<TSharedPtr<FJsonValue>> Diagnostics;
+        if (!HasEntry) Diagnostics.Add(MakeShared<FJsonValueString>(TEXT("Missing captured entry-point definition; mobile compiler was not invoked")));
         for (const auto& Diagnostic : Job.Output.Errors) Diagnostics.Add(MakeShared<FJsonValueString>(Diagnostic.GetErrorString()));
         Result->SetNumberField(TEXT("schemaVersion"), 1); Result->SetBoolField(TEXT("compiled"), Job.bSucceeded);
         Result->SetStringField(TEXT("engine_version"), FEngineVersion::Current().ToString());
         Result->SetObjectField(TEXT("compiler_context"),CompilerContext(Job));
         Result->SetNumberField(TEXT("compile_ms"),CompilerMilliseconds);
-        Result->SetBoolField(TEXT("engine_postprocessed"),!Job.Input.Environment.CompilerFlags.Contains(CFLAG_DisableSourceStripping));
+        Result->SetBoolField(TEXT("engine_postprocessed"),HasEntry && !Job.Input.Environment.CompilerFlags.Contains(CFLAG_DisableSourceStripping));
         Result->SetStringField(TEXT("context_id"), Manifest->GetStringField(TEXT("context_id")));
         Result->SetStringField(TEXT("candidate_sha256"), HashFile(Candidate));
         Result->SetArrayField(TEXT("diagnostics"), Diagnostics); Result->SetObjectField(TEXT("bindings"), Bindings(Job.Output));

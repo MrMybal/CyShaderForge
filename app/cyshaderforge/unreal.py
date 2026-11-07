@@ -244,7 +244,7 @@ def compile_reference(context,root,worker,engine,host_project):
     return {'experiment':str(root),'variant':vid,'compiled':receipt['compiled']}
 
 
-def propose(context, root, code, worker, engine, host_project, parent=None, metadata=None):
+def propose(context, root, code, worker, engine, host_project, parent=None, metadata=None,*,function_index=None):
     if len(code.encode('utf8')) > 8 * 1024**2:
         raise ValueError('Unreal candidate exceeds 8 MiB')
     root = Path(root).resolve()
@@ -255,6 +255,10 @@ def propose(context, root, code, worker, engine, host_project, parent=None, meta
 
         def compile_node(vid):
             destination = h.root / 'variants' / vid / ('compile-' + uuid.uuid4().hex[:8])
+            discovery=None
+            if function_index is not None:
+                from .function_index import automatic
+                discovery=automatic(function_index,context,h.root/'variants'/vid/'functions.json',unreal_root=h.root,parent=vid)
             result = worker.run(context, {'engine': str(engine), 'host_project': str(host_project),
                 'capture': str(h.root / 'capture'), 'candidate': str(h.source_dir(vid) / 'source.hlsl'),
                 'destination': str(destination)})
@@ -265,6 +269,7 @@ def propose(context, root, code, worker, engine, host_project, parent=None, meta
                 raise ValueError('Unreal compiler receipt does not match the proposal')
             record={'artifact_root': str(root), 'compilation': compilation,
                     'artifact': str(destination / 'shader.uebin'), 'log': result['log']}
+            if discovery is not None:record['function_analysis']=discovery
             if (destination/'compilation.json').is_file(): record['compilation_receipt_sha256']=digest(destination/'compilation.json')
             patch=h.root/'variants'/vid/'changes.diff'
             if patch.is_file(): record.update(patch=str(patch),patch_sha256=digest(patch))

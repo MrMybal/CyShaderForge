@@ -10,6 +10,10 @@ android={'execution_target':{'enum':['desktop','android'],'default':'desktop','d
          'android_device':{'type':'string','maxLength':128,'default':'','description':'ADB selector; empty requires exactly one authorized device. Serial is hashed in reports.'}}
 gpu.update(android)
 contracts={
+ "functions_scan":({'sources':{'type':'array','minItems':1,'maxItems':512,'items':{'type':'string','minLength':1}},'context':{'type':'object','default':{}}},['sources'],
+     'Index HLSL files, explicit directories, project bundles or verified Unreal captures without compiling or using a GPU. Discover exact/renamed/near functions, call sites and dependency context; incremental persistent index, no source copies or equivalence approval.'),
+ "functions_query":({'query':{'type':'string','maxLength':256,'default':''},'limit':{'type':'integer','minimum':1,'maximum':100,'default':20},'minimum_similarity':{'type':'number','minimum':.8,'maximum':1,'default':.85}},[],
+     'Find indexed HLSL functions by name or fingerprint, with occurrences, callers, renamed groups and similar functions. Similarity never grants correctness, performance or replacement permission.'),
  "devices":({"backend":{"enum":["d3d12","vulkan"],"default":"d3d12"}},[],"List actual hardware adapters for D3D12 or Vulkan; no software fallback"),
  "capabilities":({'backend':{'enum':['d3d12','vulkan'],'default':'d3d12'},'adapter':{'type':'integer','minimum':0,'default':0}},[],'Describe shader compilation, execution, validation and benchmark coverage separately, with device features and remaining limitations'),
  "compile":({'project':{'type':'string','minLength':1},'destination':{**text,'default':''},**gpu},['project'],'Compile an HLSL stage, raster pipeline or compute sequence to DXIL/SPIR-V. Compilation alone does not validate outputs or measure GPU performance.'),
@@ -24,6 +28,8 @@ contracts={
 }
 for operation in ('devices','capabilities'): contracts[operation][0].update(android)
 contracts.update({
+ 'functions_fixture':({'source':text,'function_id':text,'destination':text,'rows':{'type':'integer','minimum':1,'maximum':4096,'default':1024},'seed':{'type':'integer','default':755031},'domains':{'type':'object','default':{}}},['source','function_id','destination'],'Generate a batched scalar/vector/matrix numeric function fixture with return/out/inout capture, deterministic domains, finite output checks and exact bit comparisons. Opaque structures, resources and derivatives require explicit fixtures.'),
+ 'unreal_compile_batch':({'source':{'type':'string','minLength':1},'engine_root':{'type':'string','minLength':1},'host_project':{'type':'string','minLength':1},'destination':{**text,'default':''},'worker_timeout':{'type':'integer','minimum':10,'maximum':1800,'default':300}},['source','engine_root','host_project'],'Snapshot a bounded original/candidate compilation plan, compile in one native Unreal process and compare resource ABI per job. No GPU validation or gain claim.'),
  'unreal_jobs':({'source':{'type':'string','minLength':1},'query':{**text,'default':''},'family':{**text,'default':''},'stage':{**text,'default':''},'shader_type':{**text,'default':''},'vertex_factory':{**text,'default':''},'permutation':{'type':'integer','minimum':0},'limit':{'type':'integer','minimum':1,'maximum':500,'default':100},'offset':{'type':'integer','minimum':0,'default':0}},['source'],'Inventory native capture indexes and observed debug shader jobs with family, stage, VF and permutation filters, stable IDs, coverage cells and pagination; never execute dump command text.'),
  'unreal_batch_create':({'source':{'type':'string','minLength':1},'job_ids':{'type':'array','minItems':1,'maxItems':64,'uniqueItems':True,'items':{'type':'string','pattern':'^[a-f0-9]{64}$'}},'destination':{**text,'default':''}},['source','job_ids'],'Snapshot selected observed shader jobs into a restartable compilation batch, without changing their original capture index.'),
  'unreal_batch_run':({'batch':{'type':'string','minLength':1},'engine_root':{'type':'string','minLength':1},'host_project':{'type':'string','minLength':1},'worker_timeout':{'type':'integer','minimum':10,'maximum':1800,'default':300},'max_jobs':{'type':'integer','minimum':1,'maximum':64,'default':64},'retry_errors':{'type':'boolean','default':False}},['batch','engine_root','host_project'],'Capture and compile pending jobs independently with native Unreal; persist each attempt and skip completed jobs on resume. No output or performance claim.'),
@@ -41,7 +47,7 @@ contracts['unreal_capture'][0]['vertex_factory']=text
 contracts['unreal_capture'][0]['shader_pipeline']=text
 contracts['unreal_prepare'][0]['scene']={**text,'default':''}
 contracts['unreal_stage'][0]['validation_id']={**text,'default':'','description':'Optional passing scene validation id for this exact native engine-job capture; debug dumps remain ineligible. Staging does not install or qualify a cook.'}
-contracts['unreal_capture'][0]['kind']['enum'].extend(['material_fixture','material_parameters_fixture','material_texture_fixture','material_mips_fixture','material_trilinear_fixture','material_array_fixture'])
+contracts['unreal_capture'][0]['kind']['enum'].extend(['assets','material_target','material_fixture','material_parameters_fixture','material_texture_fixture','material_mips_fixture','material_trilinear_fixture','material_array_fixture'])
 contracts['unreal_capture'][0]['material_texture_inputs']={'oneOf':[{k:v for k,v in json.loads((ROOT/('app/cyshaderforge/schemas/'+name)).read_text()).items() if k!='$schema'} for name in ('unreal-material-texture-inputs-v1.schema.json','unreal-material-mip-inputs-v1.schema.json','unreal-material-trilinear-inputs-v1.schema.json','unreal-material-array-inputs-v1.schema.json')]}
 contracts['unreal_capture'][0]['material_inputs']={k:v for k,v in json.loads((ROOT/'app/cyshaderforge/schemas/unreal-material-inputs-v1.schema.json').read_text(encoding='utf8')).items() if k!='$schema'}
 contracts['unreal_capture'][0]['feature_level']={'enum':['sm5','sm6'],'default':'sm6','description':'D3D12 uses SM6; Vulkan supports explicit SM5 or SM6. The captured format controls later replay.'}
@@ -167,7 +173,22 @@ manifest["platforms"][0]["computeBackends"]=[]
 report_schema={"type":"object","required":["schemaVersion","configuration_id","environment","project","baseline","selected","variants","rankings"],
                "properties":{"schemaVersion":{"const":1},"configuration_id":{"type":"string"},"environment":{"type":"object"},"project":{"type":"object"},
                              "baseline":{"type":["string","null"]},"selected":{"type":["string","null"]},"variants":{"type":"array","items":{"type":"object"}},"rankings":{"type":"array","items":{"type":"object"}}}}
+contracts.update({
+ 'functions_plan':({'sources':{'type':'array','minItems':1,'maxItems':512,'items':{'type':'string','minLength':1}},'roots':{'type':'array','maxItems':32,'items':text,'default':[]}},['sources'],'Plan one representative per function group, conservative call reachability, and generated Material input/expression analysis. No GPU required.'),
+ 'functions_record':({'experiment':experiment,'variant':text,'function_id':text,'contract':{'type':'object','required':['input_domain'],'properties':{'input_domain':{'type':'string','minLength':1}}}},['experiment','variant','function_id','contract'],'Revalidate saved outputs and store a reusable exact function replacement with its explicit input domain and GPU/compiler evidence. Changes outside this function are refused.'),
+ 'functions_library':({'function_id':{**text,'default':''}},[],'Query reusable function replacements and their scoped evidence; no automatic semantic or performance transfer.'),
+ 'functions_apply':({'key':text,'source':text,'destination':text},['key','source','destination'],'Write a new candidate by replacing exact matching function definitions. Preserve surrounding HLSL; target compilation/validation remains required. Never installs an override.'),
+ 'spirv_inspect':({'artifact':text,'encoding':{'enum':['spv','uncompressed_rhi_shader_code_v1'],'default':'spv'},'reference':{**text,'default':''},'reference_encoding':{'enum':['spv','uncompressed_rhi_shader_code_v1'],'default':'spv'}},['artifact'],'Inspect or compare SPIR-V size and static instructions, including UE length-prefixed uncompressed Vulkan code. These metrics are not execution-time estimates.')
+})
 outputs={
+ 'functions_fixture':({'report':{'type':'object'}},['report']),
+ 'functions_plan':({'report':{'type':'object'},'report_file':text},['report','report_file']),
+ 'functions_record':({'key':text,'recorded':{'type':'boolean'},'entry':{'type':'object'},'automatic_promotion':{'const':False}},['key','recorded','entry','automatic_promotion']),
+ 'functions_library':({'directory':text,'entries':{'type':'array'},'count':{'type':'integer'},'scope':text},['directory','entries','count','scope']),
+ 'functions_apply':({'candidate':text,'replacements':{'type':'integer'},'key':text,'contract':{'type':'object'},'source_sha256':text,'candidate_sha256':text,'validated':{'const':False},'benchmarked':{'const':False},'requires_target_validation':{'const':True},'installed':{'const':False}},['candidate','replacements','key','contract','source_sha256','candidate_sha256','validated','benchmarked','requires_target_validation','installed']),
+ 'spirv_inspect':({'report':{'type':'object'}},['report']),
+ "functions_scan":({'index':text,'report':{'type':'object'},'report_file':text},['index','report','report_file']),
+ "functions_query":({'index':text,'query':text,'groups':{'type':'array'},'scope':text,'validated':{'const':False},'benchmarked':{'const':False}},['index','query','groups','scope','validated','benchmarked']),
  "devices":({"adapters":{"type":"array","items":{"type":"object"}}},["adapters"]),
  "capabilities":({'capabilities':{'type':'object'}},['capabilities']),
  "compile":({'directory':text,'artifact':text,'format':text,'compile_ms':{'type':'number'},'scope':{'const':'compilation_only'},'validated':{'const':False},'benchmarked':{'const':False}},['directory','artifact','format','compile_ms','scope','validated','benchmarked']),
@@ -181,6 +202,7 @@ outputs={
 }
 unreal_report={'type':'object','required':['schemaVersion','mode','capture','baseline','variants','gain_claim']}
 batch_output=({'directory':text,'batch':{'type':'object'},'counts':{'type':'object'},'coverage':{'type':'object'},'finished':{'type':'boolean'}},['directory','batch','counts','finished','coverage'])
+outputs['unreal_compile_batch']=({'directory':text,'report':{'type':'object'},'inputs':text},['directory','report','inputs'])
 outputs.update({op:batch_output for op in ('unreal_batch_create','unreal_batch_run','unreal_batch_inspect')})
 suite_output=({'directory':text,'suite':{'type':'object'},'plan':{'type':'object'},'counts':{'type':'object'},
     'finished':{'type':'boolean'},'configurations':{'type':'array'},'benchmarked':{'const':False},'gain_claim':{'type':'null'},'scope':text},
@@ -233,7 +255,7 @@ outputs.update({
 for id,(properties,required,description) in contracts.items():
  manifest["operations"].append({"id":id,"name":id,"description":description,
   "inputSchema":{"type":"object","properties":properties,"required":required,"additionalProperties":False},
-  "outputSchema":{"type":"object","properties":outputs[id][0],"required":outputs[id][1],"additionalProperties":False},"resourceRequirements":{"ramBytes":268435456,"diskBytes":134217728},
+  "outputSchema":{"type":"object","properties":outputs[id][0],"required":outputs[id][1],"additionalProperties":False},"resourceRequirements":({"ramBytes":1073741824,"diskBytes":805306368} if id=="unreal_compile_batch" else {"ramBytes":268435456,"diskBytes":134217728}),
   "supportedBackends":[],"permissions":[],"canRunAsync":True,"canCancel":True,"supportsProgress":True,
   "exclusiveGroups":["gpu"] if id in ("run","candidate","propose","optimize","unreal_propose","unreal_capture","unreal_capture_set","unreal_validate","unreal_batch_run","unreal_scene_fixture","unreal_scene_capture","unreal_scene_validate","unreal_scene_suite_run","unreal_cook","unreal_runtime_run","unreal_android_run","unreal_android_package","unreal_android_validate","unreal_android_scene_validate","unreal_android_campaign_run","unreal_android_buffer_validate","unreal_android_texture_validate") else []})
 (ROOT/"app/cyshaderforge/CyTool.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")

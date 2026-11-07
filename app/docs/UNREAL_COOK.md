@@ -12,6 +12,10 @@ Le parcours Material/Mesh Material est également qualifié sur un vrai job Base
 
 Les Installed Builds permettent les captures explicites, la compilation et les validations en scène. L’interception automatique des jobs et du cook exige l’extension RenderCore. Le plugin vérifie sa présence compilée ; l’installation d’overrides est refusée si l’extension est absente.
 
+Editor-only smoke, raster and Material fixtures require `HasEditorOnlyData` and are excluded from game cooks. They remain available for explicit Editor captures. The override guard treats both `Cook` and `CookGlobalShaders` as cooking: `validation_only` overrides cannot be used by either command.
+
+Read-only compiler and capture operations use Unreal's `-nowrite` option to prevent Editor settings migrations from rewriting project INI files. Cook operations still write their normal generated output; retain and check the project's source configuration separately.
+
 ```powershell
 $py='./runtime/python/Scripts/python.exe'
 & $py integrations/unreal/generate_engine_patch.py --engine D:/UE-Source --destination data/rendercore-hooks.patch
@@ -31,7 +35,7 @@ L’extension fournit aussi `FinalizeCaptured` : les variantes issues du hook av
 & $py app/cysf.py unreal-jobs data/cook-reference/index.json
 ```
 
-Le processus utilise `-run=Cook`, une sortie isolée et un audit RenderCore. Les formats réellement compilés viennent des paramètres Windows du projet. La clé de cache des shader maps inclut une identité d’audit fraîche pour provoquer une compilation observable. Le filtre borne les captures ; il ne change pas la portée du cook demandé. Choisir un filtre précis pour éviter des milliers de sources.
+Le processus utilise `-run=Cook`, une sortie isolée et un audit RenderCore. Les formats réellement compilés viennent de la configuration de la plateforme choisie. Pour Quest, utiliser `--target-platform Android_ASTC` : les options Vulkan mobile, multiview et de précision viennent alors de la configuration Android du projet. La clé de cache des shader maps inclut une identité d’audit fraîche pour provoquer une compilation observable. Le filtre borne les captures ; il ne change pas la portée du cook demandé. Choisir un filtre précis pour éviter des milliers de sources.
 
 Le dossier conserve `cook.json`, `index.json`, les captures natives `captures/<context>/`, `audit/session.json`, les événements `audit/applied-<context>.json`, les sorties cuites et leurs empreintes. L’index est directement utilisable par les opérations de sélection, lots et import existantes. Un cook ne remplace pas la validation des sorties.
 

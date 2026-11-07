@@ -7,9 +7,13 @@ from .backend import create_backend
 from .experiment import create_experiment, add_candidate, report, export_variant
 from .history import History, VALID
 
-def create_runtime(data_dir,*,memory_dir=None,**options):
+def create_runtime(data_dir,*,memory_dir=None,function_index_dir=None,**options):
     from .memory import TransformationMemory, experiment_context
+    from .function_index import FunctionIndex,automatic
     memory=TransformationMemory(memory_dir)
+    functions=FunctionIndex(function_index_dir)
+    from .function_library import FunctionLibrary
+    function_library=FunctionLibrary(functions.directory/'library')
     runtime=Runtime(load_manifest(Path(__file__).with_name("CyTool.json")),data_dir,**options)
     runtime.configure_inputs(ROOT/"data/inputs",fields={"candidate":["source"]})
     backends={}
@@ -67,10 +71,35 @@ def create_runtime(data_dir,*,memory_dir=None,**options):
         b=backend(context,p); devices=b.probe(); index=p.get('adapter',0)
         if index>=len(devices): raise ValueError('Hardware adapter index unavailable')
         return {'capabilities':b.capabilities(devices[index]) if hasattr(b,'capabilities') else describe(b.id,devices[index])}
+    def functions_scan(context,p):
+        from .function_index import scan
+        result=scan(functions,p['sources'],context=p.get('context'),cancellation=context.cancellation)
+        file=context.path('function-analysis.json');write_json(file,result)
+        return {'index':str(functions.path),'report':result,'report_file':str(file)}
+    def functions_query(context,p):
+        return functions.query(p.get('query',''),limit=p.get('limit',20),minimum_similarity=p.get('minimum_similarity',.85))
+    def functions_plan(context,p):
+        from .function_campaign import plan
+        result=plan(functions,p['sources'],roots=p.get('roots') or None,cancellation=context.cancellation)
+        file=context.path('function-campaign.json');write_json(file,result)
+        return {'report':result,'report_file':str(file)}
+    def functions_record(context,p):
+        return function_library.record(p['experiment'],p['variant'],p['function_id'],p['contract'])
+    def functions_library_query(context,p):return function_library.query(p.get('function_id',''))
+    def functions_apply(context,p):return function_library.apply(p['key'],p['source'],p['destination'])
+    def functions_fixture(context,p):
+        from .function_fixture import prepare
+        return {'report':prepare(p['source'],p['function_id'],p['destination'],rows=p.get('rows',1024),seed=p.get('seed',755031),domains=p.get('domains'))}
+    def spirv_inspect(context,p):
+        from .spirv_metrics import inspect,compare
+        result=inspect(p['artifact'],p.get('encoding','spv'))
+        if p.get('reference'):result=compare(inspect(p['reference'],p.get('reference_encoding','spv')),result)
+        return {'report':result}
     def compile_project(context,p):
         from .project import snapshot, digest
         root=context.path('compiled/project/project.cysf.json').parent.parent
         project=snapshot(Path(p['project']).resolve(),root/'project')
+        automatic(functions,context,root/'functions.json',project=project,source_root=root/'project')
         b=backend(context,p)
         if b.id!=project['backend']: raise ValueError('Project/backend mismatch')
         compiled=b.compile(context,project,root/'project',root/'shader.bin')
@@ -93,19 +122,19 @@ def create_runtime(data_dir,*,memory_dir=None,**options):
         from .project import load_project
         if load_project(Path(p["project"]))["backend"]!=selected_backend.id:
             raise ValueError("Requested backend differs from project.backend; create a separate project/experiment for each backend")
-        root=create_experiment(context,Path(p["project"]),selected_backend,p.get("conditions","Unspecified load/power/thermal conditions"))
+        root=create_experiment(context,Path(p["project"]),selected_backend,p.get("conditions","Unspecified load/power/thermal conditions"),function_index=functions)
         return {"experiment":str(root),"report":report(root)}
     def candidate(context,p):
         pattern=recipe(p)
         code=Path(p["source"]).read_text(encoding="utf-8-sig")
         metadata={'provider':'manual','strategy':pattern['strategy'],'transformation':pattern} if pattern else None
-        vid=attempt(context,p,lambda:add_candidate(context,p["experiment"],backend(context,p),code,p.get("parent") or None,metadata),pattern)
+        vid=attempt(context,p,lambda:add_candidate(context,p["experiment"],backend(context,p),code,p.get("parent") or None,metadata,function_index=functions),pattern)
         remember(context,p,vid,pattern)
         return {"experiment":p["experiment"],"variant":vid,"report":report(Path(p["experiment"]))}
     def search(context,p):
         from .optimize import optimize
         ids=optimize(context,p["experiment"],backend(context,p),iterations=p["iterations"],parent=p.get("parent") or None,
-                     strategies=p.get("strategies") or None,url=p.get("url") or None,model=p.get("model") or None,timeout=p.get("llm_timeout",120),memory=memory)
+                     strategies=p.get("strategies") or None,url=p.get("url") or None,model=p.get("model") or None,timeout=p.get("llm_timeout",120),memory=memory,function_index=functions)
         return {"experiment":p["experiment"],"variants":ids,"report":report(Path(p["experiment"]))}
     def inspect(context,p): return {"report":report(Path(p["experiment"]))}
     def prepare(context,p):
@@ -120,14 +149,16 @@ def create_runtime(data_dir,*,memory_dir=None,**options):
             deps={f:(directory/f).read_text(encoding="utf-8-sig") for f in source_files(project) if f!=project['source']['file']}
             feedback=[{"variant":v["id"],"status":v["status"],"reason":v["reason"]} for v in h.variants()[-5:]]
             prompt=build_prompt(project,code,h.setting("environment")["hardware"],p["strategy"],feedback,deps)
+            prompt['function_reuse']=automatic(functions,context,context.path('functions.json'),project=project,source_root=directory)
             prompt['transformation_memory']=memory.hints(p['experiment'],p['strategy'])
+            prompt['function_replacements']=function_library.hints(code)
             return {"parent":parent,"configuration_id":h.setting("configuration_id"),"prompt":prompt}
     def propose(context,p):
         pattern=recipe(p)
         metadata={"provider":p.get("provider","external-mcp-sdk"),"model":p.get("model","unspecified"),
                   "strategy":p.get("strategy","manual"),"changes":p.get("changes","")}
         if pattern: metadata.update(transformation=pattern,strategy=pattern['strategy'])
-        vid=attempt(context,p,lambda:add_candidate(context,p["experiment"],backend(context,p),p["code"],p.get("parent") or None,metadata),pattern)
+        vid=attempt(context,p,lambda:add_candidate(context,p["experiment"],backend(context,p),p["code"],p.get("parent") or None,metadata,function_index=functions),pattern)
         remember(context,p,vid,pattern)
         return {"experiment":p["experiment"],"variant":vid,"report":report(Path(p["experiment"]))}
     def select(context,p):
@@ -141,13 +172,18 @@ def create_runtime(data_dir,*,memory_dir=None,**options):
         return {"directory":str(saved),"report":str(saved/"report.json")}
     def unreal_import(context,p):
         from . import unreal
-        return unreal.create(context,p['capture'],p.get('destination') or None)
+        result=unreal.create(context,p['capture'],p.get('destination') or None)
+        automatic(functions,context,Path(result['experiment'])/'functions.json',unreal_root=result['experiment'])
+        return result
     def unreal_inspect(context,p):
         from . import unreal
         return {'report':unreal.report(p['experiment'])}
     def unreal_prepare(context,p):
         from . import unreal
         result=unreal.prepare(p['experiment'],p.get('parent') or None,p.get('strategy','redundant_math'))
+        result['prompt']['function_reuse']=automatic(functions,context,context.path('functions.json'),unreal_root=p['experiment'],parent=result['parent'])
+        with History(Path(p['experiment']),writable=False) as h:
+            result['prompt']['function_replacements']=function_library.hints((h.source_dir(result['parent'])/'source.hlsl').read_text(encoding='utf-8-sig'))
         if p.get('scene'):
             from .unreal_scene import load,resident
             scene=load(p['scene']); target=resident(scene,result['prompt']['selection'])
@@ -170,7 +206,7 @@ def create_runtime(data_dir,*,memory_dir=None,**options):
         metadata={'provider':p.get('provider','external-mcp-sdk'),'changes':p.get('changes',''),
                   'strategy':pattern['strategy'] if pattern else p.get('strategy','manual')}
         if pattern: metadata['transformation']=pattern
-        result=attempt(context,p,lambda:unreal.propose(context,p['experiment'],p['code'],get_unreal_worker(p),p['engine_root'],p['host_project'],p.get('parent') or None,metadata),pattern)
+        result=attempt(context,p,lambda:unreal.propose(context,p['experiment'],p['code'],get_unreal_worker(p),p['engine_root'],p['host_project'],p.get('parent') or None,metadata,function_index=functions),pattern)
         remember(context,p,result['variant'],pattern)
         return result
 
@@ -187,7 +223,7 @@ def create_runtime(data_dir,*,memory_dir=None,**options):
         return memory.export(p['destination'],p.get('outcomes'))
     def unreal_capture(context,p):
         destination=Path(p['destination']).resolve() if p.get('destination') else context.path('unreal-output-anchor').with_name('unreal-capture')
-        actions={'catalog':'Catalog','global':'ExportGlobal','material':'CaptureMaterial','debug_dump':'ImportDebug','global_demo':'Smoke','material_demo':'MaterialSmoke','material_fixture':'MaterialFixture','material_parameters_fixture':'MaterialParametersFixture','material_texture_fixture':'MaterialTextureFixture','material_mips_fixture':'MaterialMipFixture','material_trilinear_fixture':'MaterialTrilinearFixture','material_array_fixture':'MaterialArrayFixture'}
+        actions={'catalog':'Catalog','assets':'InspectAssets','material_target':'CaptureMaterialTarget','global':'ExportGlobal','material':'CaptureMaterial','debug_dump':'ImportDebug','global_demo':'Smoke','material_demo':'MaterialSmoke','material_fixture':'MaterialFixture','material_parameters_fixture':'MaterialParametersFixture','material_texture_fixture':'MaterialTextureFixture','material_mips_fixture':'MaterialMipFixture','material_trilinear_fixture':'MaterialTrilinearFixture','material_array_fixture':'MaterialArrayFixture'}
         request={k:v for k,v in p.items() if k not in ('engine_root','host_project','destination','worker_timeout','kind','material_inputs','material_texture_inputs')}
         if p.get('material_inputs') is not None:
             if p['kind']!='material_parameters_fixture': raise ValueError('Custom material inputs require material_parameters_fixture')
@@ -397,6 +433,10 @@ def create_runtime(data_dir,*,memory_dir=None,**options):
     def unreal_jobs(context,p):
         from .unreal_jobs import inventory
         return inventory(p['source'],**{k:v for k,v in p.items() if k!='source'})
+    def unreal_compile_batch(context,p):
+        from .unreal_compile_batch import run
+        destination=p.get('destination') or context.path('native-batch-anchor').with_name('native-batch')
+        return run(context,get_unreal_worker(p),p['source'],p['engine_root'],p['host_project'],destination,function_index=functions)
     def unreal_batch_create(context,p):
         from .unreal_jobs import create_batch
         destination=p.get('destination') or context.path('batch-anchor').with_name('unreal-batch')
@@ -419,7 +459,8 @@ def create_runtime(data_dir,*,memory_dir=None,**options):
             node=h.get(result['variant'])
         if node['parent']: remember(context,p,result['variant'],node['metadata'].get('transformation'))
         return result
-    handlers={"devices":devices,"capabilities":capabilities,"compile":compile_project,"run":run,"candidate":candidate,"prepare":prepare,"propose":propose,"optimize":search,"inspect":inspect,"select":select,"export":export,
+    handlers={"devices":devices,"capabilities":capabilities,"functions_scan":functions_scan,"functions_query":functions_query,"compile":compile_project,"run":run,"candidate":candidate,"prepare":prepare,"propose":propose,"optimize":search,"inspect":inspect,"select":select,"export":export,
+              'functions_plan':functions_plan,'functions_record':functions_record,'functions_library':functions_library_query,'functions_apply':functions_apply,'functions_fixture':functions_fixture,'spirv_inspect':spirv_inspect,
               'unreal_android_campaign_create':unreal_android_campaign_create,'unreal_android_campaign_run':unreal_android_campaign_run,
               'unreal_android_campaign_inspect':unreal_android_campaign_inspect,'unreal_android_campaign_export':unreal_android_campaign_export,
               'unreal_android_campaign_preview':unreal_android_campaign_preview,'unreal_android_buffer_validate':unreal_android_buffer_validate,
@@ -430,7 +471,7 @@ def create_runtime(data_dir,*,memory_dir=None,**options):
               'unreal_scene_fixture':unreal_scene_fixture,'unreal_scene_capture':unreal_scene_capture,'unreal_scene_inspect':unreal_scene_inspect,'unreal_scene_validate':unreal_scene_validate,'unreal_scene_export':unreal_scene_export,
               'unreal_scene_suite_create':unreal_scene_suite_create,'unreal_scene_suite_run':unreal_scene_suite_run,
               'unreal_scene_suite_inspect':unreal_scene_suite_inspect,'unreal_scene_suite_export':unreal_scene_suite_export,
-              'unreal_jobs':unreal_jobs,'unreal_batch_create':unreal_batch_create,'unreal_batch_run':unreal_batch_run,
+              'unreal_compile_batch':unreal_compile_batch,'unreal_jobs':unreal_jobs,'unreal_batch_create':unreal_batch_create,'unreal_batch_run':unreal_batch_run,
               'unreal_batch_inspect':unreal_batch_inspect,'unreal_batch_export':unreal_batch_export,
               'unreal_capture':unreal_capture,'unreal_import':unreal_import,'unreal_inspect':unreal_inspect,'unreal_prepare':unreal_prepare,'unreal_propose':unreal_propose,'unreal_export':unreal_export,'unreal_stage':unreal_stage,
               'unreal_override_install':unreal_override_install,'unreal_override_rollback':unreal_override_rollback,'unreal_cook':unreal_cook,'unreal_runtime_run':unreal_runtime_run}
@@ -455,5 +496,9 @@ def create_runtime(data_dir,*,memory_dir=None,**options):
             try: return handler(context,p)
             except CyToolError: raise
             except (ValueError,OSError,KeyError) as exc: raise CyToolError("ExperimentError",str(exc),recoverable=True) from exc
-        runtime.register(op,safe,estimate=estimate if op in ("run","candidate","propose","optimize") else None)
+        estimator=estimate if op in ("run","candidate","propose","optimize") else None
+        if op=='unreal_compile_batch':
+            from .unreal_compile_batch import estimate as native_batch_estimate
+            estimator=native_batch_estimate
+        runtime.register(op,safe,estimate=estimator)
     return runtime

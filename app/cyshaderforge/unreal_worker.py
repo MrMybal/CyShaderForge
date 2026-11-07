@@ -46,7 +46,7 @@ def execute(request):
     log = destination.parent / (destination.name + '.engine.log')
     if log.exists(): raise ValueError('Choose a new compilation log destination')
     action=request.get('action','Compile')
-    if action not in ('Compile','Catalog','ExportGlobal','CaptureMaterial','ImportDebug','Smoke','MaterialSmoke','MaterialFixture','MaterialParametersFixture','MaterialTextureFixture','MaterialMipFixture','MaterialTrilinearFixture','MaterialArrayFixture','ValidateGlobal','ValidateRaster','SceneFixture','LitSceneFixture','PostProcessSceneFixture','PostProcessUVSceneFixture','CaptureScene','RenderScene'):
+    if action not in ('Compile','Catalog','ExportGlobal','CaptureMaterial','InspectAssets','CaptureMaterialTarget','CompileBatch','ImportDebug','Smoke','MaterialSmoke','MaterialFixture','MaterialParametersFixture','MaterialTextureFixture','MaterialMipFixture','MaterialTrilinearFixture','MaterialArrayFixture','ValidateGlobal','ValidateRaster','SceneFixture','LitSceneFixture','PostProcessSceneFixture','PostProcessUVSceneFixture','CaptureScene','RenderScene'):
         raise ValueError('Unknown CyShaderForge Unreal action')
     if action=='ExportGlobal':
         request=dict(request)
@@ -57,6 +57,16 @@ def execute(request):
         request['shader_format']=request.get('shader_format') or ('PCD3D_SM6' if backend=='d3d12' else 'SF_VULKAN_'+level.upper())
     arguments = ['-run=CyShaderForge', f'-Action={action}', f'-Destination={destination}',
                  '-unattended', '-nop4', '-nosplash', '-nocrashreports', f'-abslog={log}']
+    if action in ('Compile','Catalog','ExportGlobal','CaptureMaterial','ImportDebug','InspectAssets','CaptureMaterialTarget','CompileBatch'):
+        arguments.append('-nowrite')
+    if action in ('InspectAssets','CaptureMaterialTarget'):
+        from cyshaderforge.unreal_asset_audit import load_plan
+        plan=load_plan(request['source'],action)
+        if action=='InspectAssets': arguments.append('-NoShaderCompile')
+        if action=='CaptureMaterialTarget':
+            arguments += [f'-CysfCaptureDir={destination / "captures"}',f'-CysfAuditDir={destination / "audit"}',
+                          '-CysfFreshShaderKey',f'-CysfShaderFilter={plan.get("shader_filter","MobileBasePass")}',
+                          f'-CysfShaderFormat={plan["shader_format"]}']
     for field,option in {'capture':'Capture','candidate':'Candidate','shader_type':'Type','permutation':'Permutation',
                          'material':'Material','source':'Source','shader_format':'Format','stage':'Stage','entry':'Entry','family':'Family','vertex_factory':'VertexFactory','shader_pipeline':'Pipeline',
                          'artifact':'Artifact','compilation':'Compilation'}.items():
@@ -72,11 +82,14 @@ def execute(request):
     result = subprocess.run(engine_command(executable,host,arguments), executable=str(executable), shell=False,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True,
                             cwd=host.parent, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
-    report = destination / {'Compile':'compilation.json','Catalog':'catalog.json','ExportGlobal':'capture.json',
+    report = destination / {'Compile':'compilation.json','Catalog':'catalog.json','ExportGlobal':'capture.json','InspectAssets':'asset-audit.json','CaptureMaterialTarget':'material-target-capture.json','CompileBatch':'compile-batch.json',
         'ImportDebug':'capture.json','CaptureMaterial':'material-capture.json','Smoke':'smoke.json','MaterialSmoke':'material-capture.json','MaterialFixture':'material-capture.json','MaterialParametersFixture':'material-capture.json','MaterialTextureFixture':'material-capture.json','MaterialMipFixture':'material-capture.json','MaterialTrilinearFixture':'material-capture.json','MaterialArrayFixture':'material-capture.json','ValidateGlobal':'validation.json','ValidateRaster':'validation.json','SceneFixture':'material-capture.json','LitSceneFixture':'material-capture.json','PostProcessSceneFixture':'material-capture.json','PostProcessUVSceneFixture':'material-capture.json','CaptureScene':'material-capture.json','RenderScene':'scene-readbacks.json'}[action]
     if result.returncode or not report.is_file():
         tail = log.read_text(encoding='utf8', errors='replace')[-5000:] if log.is_file() else 'No engine log was produced'
         raise ValueError(f'Unreal commandlet failed ({result.returncode}); {log}\n{tail}')
+    if action=='CaptureMaterialTarget':
+        from cyshaderforge.unreal_asset_audit import capture_index
+        capture_index(destination)
     return {'ok': True, 'compilation' if action=='Compile' else 'result': json.loads(report.read_text(encoding='utf-8-sig')),
             'directory':str(destination),'log':str(log)}
 

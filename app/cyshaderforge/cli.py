@@ -13,7 +13,16 @@ def main(argv=None):
     parser=argparse.ArgumentParser(prog="cysf",description="CyShaderForge — measured HLSL GPU experiments")
     parser.add_argument("--data-dir",type=Path,default=ROOT/"data/jobs")
     parser.add_argument('--memory-dir',type=Path,default=None,help='Persistent transformation memory (default CYSF_MEMORY_DIR or data/transformation-memory)')
+    parser.add_argument('--function-index-dir',type=Path,default=None,help='Persistent HLSL function index (default CYSF_FUNCTION_INDEX_DIR or data/function-index)')
     sub=parser.add_subparsers(dest="command",required=True)
+    scan=sub.add_parser('functions-scan',help='Detect repeated and similar functions without a GPU');scan.add_argument('sources',nargs='+');scan.add_argument('--context-file',default='')
+    query=sub.add_parser('functions-query');query.add_argument('--query',default='');query.add_argument('--limit',type=int,default=20);query.add_argument('--minimum-similarity',type=float,default=.85)
+    plan=sub.add_parser('functions-plan');plan.add_argument('sources',nargs='+');plan.add_argument('--roots',nargs='*',default=[])
+    record=sub.add_parser('functions-record');record.add_argument('experiment');record.add_argument('variant');record.add_argument('function_id');record.add_argument('--contract-file',required=True)
+    library=sub.add_parser('functions-library');library.add_argument('--function-id',default='')
+    apply=sub.add_parser('functions-apply');apply.add_argument('key');apply.add_argument('source');apply.add_argument('destination')
+    fixture=sub.add_parser('functions-fixture');fixture.add_argument('source');fixture.add_argument('function_id');fixture.add_argument('destination');fixture.add_argument('--rows',type=int,default=1024);fixture.add_argument('--seed',type=int,default=755031);fixture.add_argument('--domains-file',default='')
+    spirv=sub.add_parser('spirv-inspect');spirv.add_argument('artifact');spirv.add_argument('--encoding',choices=['spv','uncompressed_rhi_shader_code_v1'],default='spv');spirv.add_argument('--reference',default='');spirv.add_argument('--reference-encoding',choices=['spv','uncompressed_rhi_shader_code_v1'],default='spv')
     devices=sub.add_parser("devices"); devices.add_argument("--backend",choices=["d3d12","vulkan"],default="d3d12")
     caps=sub.add_parser('capabilities'); caps.add_argument('--backend',choices=['d3d12','vulkan'],default='d3d12'); caps.add_argument('--adapter',type=int,default=0)
     run=sub.add_parser("run"); run.add_argument("project"); run.add_argument("--conditions",default="Unspecified load/power/thermal conditions")
@@ -37,7 +46,7 @@ def main(argv=None):
     un=sub.add_parser('unreal-propose'); un.add_argument('experiment'); un.add_argument('source'); un.add_argument('--parent',default=''); un.add_argument('--engine',dest='engine_root',required=True); un.add_argument('--host-project',required=True); un.add_argument('--worker-timeout',type=int,default=300)
     ux=sub.add_parser('unreal-export'); ux.add_argument('experiment'); ux.add_argument('destination')
     ur=sub.add_parser('unreal-inspect'); ur.add_argument('experiment')
-    uc=sub.add_parser('unreal-capture'); uc.add_argument('kind',choices=['catalog','global','material','debug_dump','global_demo','material_demo','material_fixture','material_parameters_fixture','material_texture_fixture','material_mips_fixture','material_trilinear_fixture','material_array_fixture']); uc.add_argument('--engine',dest='engine_root',required=True); uc.add_argument('--host-project',required=True); uc.add_argument('--destination',default=''); uc.add_argument('--worker-timeout',type=int,default=300); uc.add_argument('--backend',choices=['d3d12','vulkan'],default='d3d12'); uc.add_argument('--adapter',type=int,default=0)
+    uc=sub.add_parser('unreal-capture'); uc.add_argument('kind',choices=['catalog','assets','material_target','global','material','debug_dump','global_demo','material_demo','material_fixture','material_parameters_fixture','material_texture_fixture','material_mips_fixture','material_trilinear_fixture','material_array_fixture']); uc.add_argument('--engine',dest='engine_root',required=True); uc.add_argument('--host-project',required=True); uc.add_argument('--destination',default=''); uc.add_argument('--worker-timeout',type=int,default=300); uc.add_argument('--backend',choices=['d3d12','vulkan'],default='d3d12'); uc.add_argument('--adapter',type=int,default=0)
     uc.add_argument('--material-inputs-file',default='',help='Controlled linear emissive input suite v1 JSON; material_parameters_fixture only')
     uc.add_argument('--material-texture-inputs-file',default='',help='Controlled texture Material input suite v1 JSON; point, bilinear or trilinear Material fixtures')
     for option in ('shader-type','material','source','shader-format','stage','entry','family','shader-pipeline'): uc.add_argument('--'+option)
@@ -109,6 +118,7 @@ def main(argv=None):
     ae=sub.add_parser('unreal-android-campaign-export');ae.add_argument('campaign');ae.add_argument('destination')
     uj=sub.add_parser('unreal-jobs'); uj.add_argument('source'); uj.add_argument('--query',default=''); uj.add_argument('--limit',type=int,default=100); uj.add_argument('--offset',type=int,default=0); uj.add_argument('--permutation',type=int)
     for option in ('family','stage','shader-type','vertex-factory'): uj.add_argument('--'+option,default='')
+    cb=sub.add_parser('unreal-compile-batch');cb.add_argument('source');cb.add_argument('--engine',dest='engine_root',required=True);cb.add_argument('--host-project',required=True);cb.add_argument('--destination',default='');cb.add_argument('--worker-timeout',type=int,default=300)
     bc=sub.add_parser('unreal-batch-create'); bc.add_argument('source'); bc.add_argument('job_ids',nargs='+'); bc.add_argument('--destination',default='')
     br=sub.add_parser('unreal-batch-run'); br.add_argument('batch'); br.add_argument('--engine',dest='engine_root',required=True); br.add_argument('--host-project',required=True); br.add_argument('--worker-timeout',type=int,default=300); br.add_argument('--max-jobs',type=int,default=64); br.add_argument('--retry-errors',action='store_true')
     bi=sub.add_parser('unreal-batch-inspect'); bi.add_argument('batch')
@@ -117,8 +127,9 @@ def main(argv=None):
     mr=sub.add_parser('memory-record'); mr.add_argument('experiment'); mr.add_argument('variant'); mr.add_argument('--transformation-file',default='')
     ms=sub.add_parser('memory-search'); ms.add_argument('--query',default=''); ms.add_argument('--strategy',default=''); ms.add_argument('--limit',type=int,default=5); ms.add_argument('--context-file',default='')
     me=sub.add_parser('memory-export'); me.add_argument('destination'); me.add_argument('--outcomes',nargs='+')
-    args=vars(parser.parse_args(argv)); command=args.pop("command"); data_dir=args.pop("data_dir"); memory_dir=args.pop('memory_dir')
+    args=vars(parser.parse_args(argv)); command=args.pop("command"); data_dir=args.pop("data_dir"); memory_dir=args.pop('memory_dir');function_index_dir=args.pop('function_index_dir')
     args={k.replace("-","_"):v for k,v in args.items() if v is not None}
+    if 'sources' in args:args['sources']=[str(Path(f).resolve()) for f in args['sources']]
     # CLI paths are resolved before CyToolsCore's automatic private imports.
     for key in ("project","source","experiment","destination","capture","engine_root","host_project","batch","scene","package","game_executable","suite","campaign","apk","baseline_apk","candidate_apk"):
         if key in args and args[key]: args[key]=str(Path(args[key]).resolve())
@@ -142,11 +153,11 @@ def main(argv=None):
     if command=='unreal_android_campaign_create':
         from .unreal_android_campaign import items_from_file
         args['items']=items_from_file(args.pop('items_file'))
-    for key,target in [('transformation_file','transformation'),('context_file','context'),('material_inputs_file','material_inputs'),('material_texture_inputs_file','material_texture_inputs')]:
+    for key,target in [('transformation_file','transformation'),('context_file','context'),('contract_file','contract'),('domains_file','domains'),('material_inputs_file','material_inputs'),('material_texture_inputs_file','material_texture_inputs')]:
         file=args.pop(key,None)
         if file: args[target]=json.loads(Path(file).read_text(encoding='utf-8-sig'))
     if command=='unreal_propose': args['code']=Path(args.pop('source')).read_text(encoding='utf-8-sig')
-    with create_runtime(data_dir,memory_dir=memory_dir) as runtime:
+    with create_runtime(data_dir,memory_dir=memory_dir,function_index_dir=function_index_dir) as runtime:
         actor=local_actor(runtime)
         session=runtime.create_session(actor,temporary=False)["sessionId"]
         job=runtime.submit(actor,session,command,args)

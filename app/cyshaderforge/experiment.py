@@ -21,7 +21,7 @@ def source_copy(project,src,dst):
         target=confined(dst,relative); target.parent.mkdir(parents=True,exist_ok=True)
         shutil.copyfile(confined(src,relative),target)
 
-def create_experiment(context,project_file: Path,backend: Backend,conditions: str) -> Path:
+def create_experiment(context,project_file: Path,backend: Backend,conditions: str,*,function_index=None) -> Path:
     if compile_only(load_project(project_file)): raise ValueError('Compile-only projects cannot create a validated experiment; use the compile operation')
     root=context.path("experiment/project/project.cysf.json").parent.parent
     project=snapshot(project_file.resolve(),root/"project")
@@ -33,7 +33,7 @@ def create_experiment(context,project_file: Path,backend: Backend,conditions: st
         files={p.relative_to(root/"project").as_posix():digest(p) for p in (root/"project").rglob("*") if p.is_file()}
         h.set("bundle_hashes",files)
         h.set("configuration_id",fingerprint({"environment":env,"project":project,"inputs":files,"conditions":conditions}))
-        vid=evaluate(context,h,backend,parent=None,candidate=None,metadata={"provider":"original","changes":"Reference source"})
+        vid=evaluate(context,h,backend,parent=None,candidate=None,metadata={"provider":"original","changes":"Reference source"},function_index=function_index)
         if h.get(vid)["status"]!="baseline": raise CyToolError("BaselineFailed",h.get(vid)["reason"],details={"experiment":str(root),"variant":vid})
         h.set("baseline",vid); h.set("selected",vid)
     return root
@@ -59,7 +59,7 @@ def compare_outputs(project,expected: dict,actual: dict) -> dict:
         checks[name]=compare_resource(Path(expected[name]).read_bytes(),Path(actual[name]).read_bytes(),r,project["comparison"])
     return {"passed":all(c["passed"] for c in checks.values()),"buffers":checks}
 
-def evaluate(context,h: History,backend: Backend,*,parent: str|None,candidate: str|None,metadata: dict) -> str:
+def evaluate(context,h: History,backend: Backend,*,parent: str|None,candidate: str|None,metadata: dict,function_index=None) -> str:
     project=h.setting("project"); source=project["source"]["file"]
     if parent:
         previous=h.get(parent)
@@ -77,9 +77,15 @@ def evaluate(context,h: History,backend: Backend,*,parent: str|None,candidate: s
     result={"artifact_root":str(h.root),"configuration_id":h.setting("configuration_id"),"validation":{},"benchmarks":{},"environment":h.setting("environment"),"conditions":h.setting("conditions")}
     try:
         context.cancellation.check(); context.log(f"Compiling {vid}")
+        if function_index is not None:
+            from .function_index import automatic
+            result['function_analysis']=automatic(function_index,context,directory/'functions.json',project=project,source_root=source_dir)
         compiled=backend.compile(context,project,source_dir,directory/"shader.bin")
         result["compilation"]={k:v for k,v in compiled.items() if k!="project"}
         reference=h.get(h.setting("baseline"))["result"] if parent else None
+        if reference and compiled.get('spirv_metrics') and reference['compilation'].get('spirv_metrics'):
+            from .spirv_metrics import compare
+            result['spirv_comparison']=compare(reference['compilation']['spirv_metrics'],compiled['spirv_metrics'])
         for index,case in enumerate(project["tests"]):
             context.cancellation.check()
             context.progress(5+45*(index+1)/len(project["tests"]),currentStep=f"Validate {vid}: {case['id']}")
@@ -93,6 +99,10 @@ def evaluate(context,h: History,backend: Backend,*,parent: str|None,candidate: s
                 validation.update(compare_outputs(project,ref["outputs"],actual["outputs"]))
                 if not project["constraints"]["allow_thread_group_change"] and actual["threads"]!=ref["threads"]:
                     validation.update(passed=False,reason="Thread group change is forbidden")
+            else:
+                # A nonfinite output in a non-benchmark case must not become a
+                # valid reference simply because no CPU oracle was supplied.
+                validation.update(compare_outputs(project,actual['outputs'],actual['outputs']))
             if case.get("expected"):
                 oracles={name:str(confined(h.root/"project",file)) for name,file in case["expected"].items()}
                 if set(oracles)!=set(actual["outputs"]): raise ValueError("Expected outputs must cover every UAV")
@@ -149,10 +159,10 @@ def evaluate(context,h: History,backend: Backend,*,parent: str|None,candidate: s
         if code in ("Cancelled","Timeout"): raise
         return vid
 
-def add_candidate(context,root,backend,code,parent=None,metadata=None):
+def add_candidate(context,root,backend,code,parent=None,metadata=None,*,function_index=None):
     with History(Path(root)) as h:
         verify_experiment(h,backend)
-        return evaluate(context,h,backend,parent=parent or h.setting("selected"),candidate=code,metadata=metadata or {"provider":"manual"})
+        return evaluate(context,h,backend,parent=parent or h.setting("selected"),candidate=code,metadata=metadata or {"provider":"manual"},function_index=function_index)
 
 def report(root: Path) -> dict:
     with History(root,writable=False) as h:

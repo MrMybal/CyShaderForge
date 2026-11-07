@@ -130,24 +130,29 @@ class Adb:
             telemetry_before=self.telemetry() if telemetry else None
             started=time.monotonic()
             if request is not None:
-                counter=0
-                def translate(value):
-                    nonlocal counter,uploads
-                    if isinstance(value,list): return [translate(item) for item in value]
-                    if not isinstance(value,dict): return value
-                    result={}
-                    for key,item in value.items():
-                        if key in ('spirv','artifact','input','index_input') and isinstance(item,str):
-                            source=Path(item).resolve()
-                            if not source.is_file() or source.stat().st_size>512*1024**2: raise ValueError('Invalid Android shader/input file')
-                            remote_file=root+'/input-'+str(counter); counter+=1
-                            self.command(['push',str(source),remote_file],timeout=60); uploads+=source.stat().st_size; result[key]=remote_file
-                        elif key in ('output','depth_output_path','stencil_output_path') and isinstance(item,str):
-                            remote_file=root+'/output-'+str(counter);counter+=1;pulls[remote_file]=Path(item).resolve();result[key]=remote_file
-                        else: result[key]=translate(item)
-                    return result
-                request=translate(request); write_json(local/'request.json',{'parameters':request})
-                self.command(['push',str(local/'request.json'),root+'/request.json'])
+                with tempfile.TemporaryDirectory(prefix='cysf-upload-') as staging:
+                    payload=Path(staging)/'payload';payload.mkdir()
+                    counter=0
+                    def translate(value):
+                        nonlocal counter,uploads
+                        if isinstance(value,list): return [translate(item) for item in value]
+                        if not isinstance(value,dict): return value
+                        result={}
+                        for key,item in value.items():
+                            if key in ('spirv','artifact','input','index_input') and isinstance(item,str):
+                                source=Path(item).resolve()
+                                if not source.is_file() or source.stat().st_size>512*1024**2: raise ValueError('Invalid Android shader/input file')
+                                filename='input-'+str(counter);counter+=1
+                                remote_file=root+'/payload/'+filename
+                                shutil.copyfile(source,payload/filename);uploads+=source.stat().st_size;result[key]=remote_file
+                            elif key in ('output','depth_output_path','stencil_output_path') and isinstance(item,str):
+                                remote_file=root+'/output-'+str(counter);counter+=1;pulls[remote_file]=Path(item).resolve();result[key]=remote_file
+                            else: result[key]=translate(item)
+                        return result
+                    request=translate(request)
+                    self.command(['push',str(payload),root+'/'],timeout=60)
+                    write_json(local/'request.json',{'parameters':request})
+                    self.command(['push',str(local/'request.json'),root+'/request.json'])
             upload_wall_ms=1000*(time.monotonic()-started)
             arguments='--probe' if request is None else '--request '+root+'/request.json'
             script=f'echo $$ > {root}/run.pid; exec {remote} {arguments}'

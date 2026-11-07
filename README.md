@@ -16,6 +16,7 @@ An **Android ARM64 Vulkan runner** executes compute, offscreen raster and suppor
 - Record GPU/driver/compiler identities, execution conditions, raw samples, numerical differences, and reasons for acceptance or rejection.
 - Preserve a branchable transformation history, resume experiments, compare sources, and export selected variants with their reports.
 - Retain structured transformation recipes, evidence, and scores per hardware configuration; export datasets for future training. No trained model is bundled.
+- Detect repeated, renamed and similar HLSL functions, their callers and dependency contexts through an incremental local index, CyUI and CyToolsCore SDK/MCP. See [function discovery](app/docs/HLSL_FUNCTION_INDEX.md).
 - Capture Unreal compiler jobs, validate supported shaders in the Unreal renderer, and apply validated source overrides during an audited cook.
 
 Compilation support, GPU execution, correctness validation, and a measured improvement are separate results. See the [support matrix](app/docs/SUPPORT_MATRIX.md) for stage and resource limitations.
@@ -52,6 +53,8 @@ The shared compiler hook preserves shader family, frequency, permutation, vertex
 - [Existing-project trials and Slate UI materials](app/docs/UNREAL_UI_MATERIALS.md)
 - [Resumable scene validation suites](app/docs/UNREAL_SCENE_SUITES.md)
 - [Persistent overrides, cook audit, and packaged runtime](app/docs/UNREAL_COOK.md)
+- [Map/mesh material inspection and target-platform Material capture](app/docs/UNREAL_ASSET_AUDIT.md)
+- [Identical-input tests of generated Unreal Material evaluation](app/docs/UNREAL_MATERIAL_DIFFERENTIAL.md)
 - [Source-engine build and end-to-end reproduction](app/docs/UNREAL_SOURCE_BUILD.md)
 - [English qualification summary](app/docs/UNREAL_VALIDATION.md)
 - [Cooked Android and OpenXR qualification](app/docs/UNREAL_ANDROID.md)

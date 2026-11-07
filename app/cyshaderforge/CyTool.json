@@ -45,6 +45,134 @@
   },
   "operations": [
     {
+      "id": "functions_scan",
+      "name": "functions_scan",
+      "description": "Index HLSL files, explicit directories, project bundles or verified Unreal captures without compiling or using a GPU. Discover exact/renamed/near functions, call sites and dependency context; incremental persistent index, no source copies or equivalence approval.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sources": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 512,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "context": {
+            "type": "object",
+            "default": {}
+          }
+        },
+        "required": [
+          "sources"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "string"
+          },
+          "report": {
+            "type": "object"
+          },
+          "report_file": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "report",
+          "report_file"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "functions_query",
+      "name": "functions_query",
+      "description": "Find indexed HLSL functions by name or fingerprint, with occurrences, callers, renamed groups and similar functions. Similarity never grants correctness, performance or replacement permission.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 256,
+            "default": ""
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "minimum_similarity": {
+            "type": "number",
+            "minimum": 0.8,
+            "maximum": 1,
+            "default": 0.85
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "string"
+          },
+          "query": {
+            "type": "string"
+          },
+          "groups": {
+            "type": "array"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "validated": {
+            "const": false
+          },
+          "benchmarked": {
+            "const": false
+          }
+        },
+        "required": [
+          "index",
+          "query",
+          "groups",
+          "scope",
+          "validated",
+          "benchmarked"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
       "id": "devices",
       "name": "devices",
       "description": "List actual hardware adapters for D3D12 or Vulkan; no software fallback",
@@ -1315,6 +1443,135 @@
       "exclusiveGroups": []
     },
     {
+      "id": "functions_fixture",
+      "name": "functions_fixture",
+      "description": "Generate a batched scalar/vector/matrix numeric function fixture with return/out/inout capture, deterministic domains, finite output checks and exact bit comparisons. Opaque structures, resources and derivatives require explicit fixtures.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "function_id": {
+            "type": "string"
+          },
+          "destination": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4096,
+            "default": 1024
+          },
+          "seed": {
+            "type": "integer",
+            "default": 755031
+          },
+          "domains": {
+            "type": "object",
+            "default": {}
+          }
+        },
+        "required": [
+          "source",
+          "function_id",
+          "destination"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "report": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "report"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "unreal_compile_batch",
+      "name": "unreal_compile_batch",
+      "description": "Snapshot a bounded original/candidate compilation plan, compile in one native Unreal process and compare resource ABI per job. No GPU validation or gain claim.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1
+          },
+          "engine_root": {
+            "type": "string",
+            "minLength": 1
+          },
+          "host_project": {
+            "type": "string",
+            "minLength": 1
+          },
+          "destination": {
+            "type": "string",
+            "default": ""
+          },
+          "worker_timeout": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 1800,
+            "default": 300
+          }
+        },
+        "required": [
+          "source",
+          "engine_root",
+          "host_project"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "report": {
+            "type": "object"
+          },
+          "inputs": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "directory",
+          "report",
+          "inputs"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 1073741824,
+        "diskBytes": 805306368
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
       "id": "unreal_jobs",
       "name": "unreal_jobs",
       "description": "Inventory native capture indexes and observed debug shader jobs with family, stage, VF and permutation filters, stable IDs, coverage cells and pagination; never execute dump command text.",
@@ -1782,6 +2039,8 @@
               "debug_dump",
               "global_demo",
               "material_demo",
+              "assets",
+              "material_target",
               "material_fixture",
               "material_parameters_fixture",
               "material_texture_fixture",
@@ -6368,6 +6627,327 @@
         "required": [
           "directory",
           "manifest"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "functions_plan",
+      "name": "functions_plan",
+      "description": "Plan one representative per function group, conservative call reachability, and generated Material input/expression analysis. No GPU required.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sources": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 512,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "roots": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "type": "string"
+            },
+            "default": []
+          }
+        },
+        "required": [
+          "sources"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "report": {
+            "type": "object"
+          },
+          "report_file": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "report",
+          "report_file"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "functions_record",
+      "name": "functions_record",
+      "description": "Revalidate saved outputs and store a reusable exact function replacement with its explicit input domain and GPU/compiler evidence. Changes outside this function are refused.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "experiment": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Absolute path to a saved CyShaderForge experiment bundle"
+          },
+          "variant": {
+            "type": "string"
+          },
+          "function_id": {
+            "type": "string"
+          },
+          "contract": {
+            "type": "object",
+            "required": [
+              "input_domain"
+            ],
+            "properties": {
+              "input_domain": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "required": [
+          "experiment",
+          "variant",
+          "function_id",
+          "contract"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "recorded": {
+            "type": "boolean"
+          },
+          "entry": {
+            "type": "object"
+          },
+          "automatic_promotion": {
+            "const": false
+          }
+        },
+        "required": [
+          "key",
+          "recorded",
+          "entry",
+          "automatic_promotion"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "functions_library",
+      "name": "functions_library",
+      "description": "Query reusable function replacements and their scoped evidence; no automatic semantic or performance transfer.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "function_id": {
+            "type": "string",
+            "default": ""
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "entries": {
+            "type": "array"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "scope": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "directory",
+          "entries",
+          "count",
+          "scope"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "functions_apply",
+      "name": "functions_apply",
+      "description": "Write a new candidate by replacing exact matching function definitions. Preserve surrounding HLSL; target compilation/validation remains required. Never installs an override.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "destination": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "source",
+          "destination"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "candidate": {
+            "type": "string"
+          },
+          "replacements": {
+            "type": "integer"
+          },
+          "key": {
+            "type": "string"
+          },
+          "contract": {
+            "type": "object"
+          },
+          "source_sha256": {
+            "type": "string"
+          },
+          "candidate_sha256": {
+            "type": "string"
+          },
+          "validated": {
+            "const": false
+          },
+          "benchmarked": {
+            "const": false
+          },
+          "requires_target_validation": {
+            "const": true
+          },
+          "installed": {
+            "const": false
+          }
+        },
+        "required": [
+          "candidate",
+          "replacements",
+          "key",
+          "contract",
+          "source_sha256",
+          "candidate_sha256",
+          "validated",
+          "benchmarked",
+          "requires_target_validation",
+          "installed"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {
+        "ramBytes": 268435456,
+        "diskBytes": 134217728
+      },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "spirv_inspect",
+      "name": "spirv_inspect",
+      "description": "Inspect or compare SPIR-V size and static instructions, including UE length-prefixed uncompressed Vulkan code. These metrics are not execution-time estimates.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "artifact": {
+            "type": "string"
+          },
+          "encoding": {
+            "enum": [
+              "spv",
+              "uncompressed_rhi_shader_code_v1"
+            ],
+            "default": "spv"
+          },
+          "reference": {
+            "type": "string",
+            "default": ""
+          },
+          "reference_encoding": {
+            "enum": [
+              "spv",
+              "uncompressed_rhi_shader_code_v1"
+            ],
+            "default": "spv"
+          }
+        },
+        "required": [
+          "artifact"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "report": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "report"
         ],
         "additionalProperties": false
       },

@@ -30,7 +30,8 @@
     "constraints":{"type":"object","additionalProperties":false,"required":["allow_precision_change","allow_approximation","allow_thread_group_change"],"properties":{
       "allow_precision_change":{"type":"boolean"},"allow_approximation":{"type":"boolean"},"allow_thread_group_change":{"type":"boolean"},
       "forbidden_tokens":{"type":"array","items":{"type":"string","minLength":1}},"required_tokens":{"type":"array","items":{"type":"string","minLength":1}},
-      "instructions":{"type":"string","maxLength":16000}
+      "preserved_precision_uses":{"type": "array", "maxItems": 4096, "items": {"type": "string", "minLength": 4, "maxLength": 4096}, "description": "Original precision declaration type/name, cast or constructor expressions. No new expression or additional occurrence is permitted; output validation remains required."},
+      "preserved_intrinsic_calls":{"type":"array","maxItems":512,"items":{"type":"string","minLength":4,"maxLength":4096},"description":"Exact original rcp/rsqrt/mad call expressions retained without new approximation permission; counts cannot increase."}, "instructions":{"type":"string","maxLength":16000}
     }},
     "benchmark":{"type":"object","additionalProperties":false,"required":["cases","warmup","repetitions","rounds","max_cv","min_gain"],"properties":{
       "cases":{"type":"array","minItems":1,"uniqueItems":true,"items":{"type":"string"}},

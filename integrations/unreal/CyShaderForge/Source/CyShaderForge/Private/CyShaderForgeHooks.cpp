@@ -32,11 +32,12 @@ namespace CyShaderForge
     static FCriticalSection CaptureMutex;
     struct FOverride { FString Context, Original, Candidate, Engine, State; };
     static TArray<FOverride> Overrides;
-    static FString ManifestHash, CaptureRoot, Filter, AuditRoot, AuditKey;
+    static FString ManifestHash, CaptureRoot, Filter, CaptureFormat, AuditRoot, AuditKey;
     static bool CookInvocation()
     {
         FString Run; FParse::Value(FCommandLine::Get(),TEXT("run="),Run);
-        return IsRunningCookCommandlet() || Run.Equals(TEXT("Cook"),ESearchCase::IgnoreCase) || Run.Equals(TEXT("CookCommandlet"),ESearchCase::IgnoreCase);
+        return IsRunningCookCommandlet() || Run.Equals(TEXT("Cook"),ESearchCase::IgnoreCase) || Run.Equals(TEXT("CookCommandlet"),ESearchCase::IgnoreCase) ||
+            Run.Equals(TEXT("CookGlobalShaders"),ESearchCase::IgnoreCase) || Run.Equals(TEXT("CookGlobalShadersCommandlet"),ESearchCase::IgnoreCase);
     }
 
     void InstallHooks()
@@ -94,6 +95,7 @@ namespace CyShaderForge
         }
         FParse::Value(FCommandLine::Get(), TEXT("CysfCaptureDir="), CaptureRoot);
         FParse::Value(FCommandLine::Get(), TEXT("CysfShaderFilter="), Filter);
+        FParse::Value(FCommandLine::Get(), TEXT("CysfShaderFormat="), CaptureFormat);
         FParse::Value(FCommandLine::Get(), TEXT("CysfAuditDir="), AuditRoot);
 #if CYSF_ENGINE_HOOKS
         if (!AuditRoot.IsEmpty())
@@ -119,7 +121,8 @@ namespace CyShaderForge
         {
             if (!Job.PreprocessOutput.GetSucceeded()) return;
             const FString Name = Job.Input.ShaderName + TEXT(" ") + Job.Input.DebugGroupName + TEXT(" ") + Job.Input.VirtualSourceFilePath;
-            const bool bCapture = !CaptureRoot.IsEmpty() && !Filter.IsEmpty() && Name.Contains(Filter);
+            const bool bCapture = !CaptureRoot.IsEmpty() && !Filter.IsEmpty() && Name.Contains(Filter) &&
+                (CaptureFormat.IsEmpty() || Job.Input.ShaderFormat.ToString() == CaptureFormat);
             if (!bCapture && Overrides.IsEmpty()) return;
             const FString Context = ContextIdentity(Job);
             if (bCapture)
@@ -161,6 +164,6 @@ namespace CyShaderForge
 #if CYSF_ENGINE_HOOKS
         CysfEngine::Preprocessed().Remove(PreprocessedHandle); CysfEngine::ShaderMapKey().Remove(KeyHandle);
 #endif
-        Overrides.Empty(); ManifestHash.Empty(); AuditRoot.Empty(); AuditKey.Empty(); CaptureRoot.Empty(); Filter.Empty();
+        Overrides.Empty(); ManifestHash.Empty(); AuditRoot.Empty(); AuditKey.Empty(); CaptureRoot.Empty(); Filter.Empty(); CaptureFormat.Empty();
     }
 }

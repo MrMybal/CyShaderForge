@@ -4,7 +4,7 @@ Le parcours qualifié utilise Windows, Visual Studio 2022 avec C++, Windows SDK,
 
 ## Préparer le moteur et l’hôte
 
-Récupérer les sources et dépendances par la procédure Unreal habituelle. Le checkout utilisé ici est `external/UnrealEngine-5.5.4`. Les ressources de compilation d’AutomationTool doivent aussi être présentes : exclure toutes les dépendances iOS peut retirer deux images embarquées exigées par son projet C#, même pour un packaging Windows.
+Réutiliser un moteur source déjà installé et fournir explicitement son chemin. CyShaderForge n'a pas besoin de conserver un moteur dans son dossier `external` et les opérations de qualification ne téléchargent pas Unreal. Avant toute installation supplémentaire ou copie volumineuse, vérifier les installations disponibles et obtenir l'accord de l'utilisateur avec une estimation de l'espace nécessaire. Les ressources de compilation d'AutomationTool doivent aussi être présentes : exclure toutes les dépendances iOS peut retirer deux images embarquées exigées par son projet C#, même pour un packaging Windows.
 
 ```powershell
 $py='./runtime/python/Scripts/python.exe'

@@ -16,6 +16,10 @@ class FCysfSmokeCS : public FGlobalShader
         SHADER_PARAMETER(uint32, Count)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, Output)
     END_SHADER_PARAMETER_STRUCT()
+    static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& Parameters)
+    {
+        return EnumHasAllFlags(Parameters.Flags, EShaderPermutationFlags::HasEditorOnlyData);
+    }
 };
 IMPLEMENT_GLOBAL_SHADER(FCysfSmokeCS, "/Plugin/CyShaderForge/Private/Smoke.usf", "MainCS", SF_Compute);
 

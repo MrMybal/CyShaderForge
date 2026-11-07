@@ -2,6 +2,25 @@
 
 `schemaVersion: 2` sélectionne [project-v2.schema.json](../cyshaderforge/schemas/project-v2.schema.json). Le format v1 reste strictement accepté sans conversion. La description générale de l’historique, des tests, contraintes et exports reste celle du [format v1](PROJECT_FORMAT.md).
 
+When an original shader already uses `rcp`, `rsqrt` or `mad`, keep
+`allow_approximation: false` and explicitly list its unchanged calls under
+`constraints.preserved_intrinsic_calls`, for example `["rsqrt(max(dot(v,v),1e-8))"]`.
+Only those exact expressions and their listed multiplicities are permitted; changing an
+argument or adding a call is rejected. Whitespace/comments are ignored for this check.
+This preserves existing source operations without authorizing new approximations.
+Comments and quoted metadata do not count as numeric type declarations or intrinsic calls.
+These checks supplement GPU comparisons and do not prove semantic equivalence.
+
+An original shader can retain its existing precision types with
+`allow_precision_change: false` and `constraints.preserved_precision_uses`.
+Entries identify a declaration's type/name (`"min16float3 normal"`), a cast
+(`"(min16float3)"`) or a complete constructor (`"min16float3(0,0,1)"`).
+Changing that expression or increasing its occurrence count is rejected. Vector
+and matrix precision types are checked too. These bounded allowances preserve
+existing source uses; they do not prove that a transformation preserves precision.
+GPU validation remains required. Original reference outputs also obey the
+nonfinite policy in every test, including cases excluded from benchmarking.
+
 ## Ressources
 
 Chaque ressource précise `name`, `type`, `kind`, `register` et éventuellement `space` (0 par défaut, 0 à 7). Registres 0 à 31. Les couples kind/space/register sont uniques. `tests[].buffers` initialise chaque ressource de données ; les samplers ne prennent pas de fixture. Le nombre de bindings est limité à 64, avec des limites inférieures possibles sur le GPU.

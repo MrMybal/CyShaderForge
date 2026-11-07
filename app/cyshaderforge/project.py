@@ -7,12 +7,54 @@ import re
 import struct
 import random
 import shutil
+from collections import Counter
 from jsonschema import Draft202012Validator
 from .resources import SCALARS,category,byte_size,fixture_bytes,validate_resource,validate_bindings,subresources,stride
 from .pipeline import source_files,validate_pipeline,graphics,raytracing,compile_only,validate_draw_inputs
 
 ROOT = Path(__file__).resolve().parents[2]
 TYPES = SCALARS
+
+
+def _hlsl_code_only(text):
+    return re.sub(r'''"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|//[^\r\n]*|/\*[\s\S]*?\*/''',
+                  lambda match: ' '+ '\n'*match[0].count('\n'), text)
+
+
+def _approximate_calls(code):
+    calls=[]
+    for match in re.finditer(r'\b(rcp|rsqrt|mad)\s*\(',code):
+        depth=1;end=match.end()
+        while end<len(code) and depth:
+            depth+=(code[end]=='(')-(code[end]==')');end+=1
+        if depth:raise ValueError('Unclosed approximate intrinsic call')
+        calls.append(re.sub(r'\s+','',code[match.start():end]))
+    return calls
+
+
+def _precision_uses(code):
+    """Record original declarations/casts/constructors, including vector types.
+
+    This is a conservative source constraint, supplementary to output validation.
+    An allowance never grants additional occurrences of the same expression.
+    """
+    uses=[]
+    for match in re.finditer(r'\b(?:half|min16float|min10float|float16_t|double)(?:[1-4](?:x[1-4])?)?\b',code):
+        tail=code[match.end():]; following=re.match(r'\s*([A-Za-z_]\w*)',tail)
+        if following:
+            uses.append(match[0]+' '+following[1])
+        elif tail.lstrip().startswith('('):
+            start=match.end()+len(tail)-len(tail.lstrip());end=start+1;depth=1
+            while end<len(code) and depth:
+                depth+=(code[end]=='(')-(code[end]==')');end+=1
+            if depth:raise ValueError('Unclosed precision constructor')
+            uses.append(re.sub(r'\s+','',code[match.start():end]))
+        elif tail.lstrip().startswith(')') and code[:match.start()].rstrip().endswith('('):
+            uses.append('('+match[0]+')')
+        else:
+            # Do not silently permit unfamiliar template/alias syntax.
+            raise ValueError('Unsupported precision type use')
+    return uses
 
 def digest(path: Path) -> str:
     h = hashlib.sha256()
@@ -87,11 +129,27 @@ def check_source(project, source_dir: Path):
                 included = (p.parent / m[1]).resolve()
                 if included not in declared: raise ValueError(f"Include not declared in source.dependencies: {m[1]}")
     combined = "\n".join(texts)
+    # HLSL comments and quoted include/pragma text do not declare numeric types or calls.
+    # Leave a separator so removing a comment cannot merge adjacent identifiers.
+    code = _hlsl_code_only(combined)
     c = project["constraints"]
-    if not c["allow_precision_change"] and re.search(r"\b(half|min16float|min10float|float16_t|double)\b", combined):
-        raise ValueError("Precision-changing types are forbidden by project constraints")
-    if not c["allow_approximation"] and re.search(r"\b(rcp|rsqrt|mad)\s*\(", combined):
-        raise ValueError("Approximate intrinsics are forbidden by project constraints")
+    if not c["allow_precision_change"]:
+        preserved=Counter()
+        for expression in c.get('preserved_precision_uses',[]):
+            literal=_hlsl_code_only(expression).strip();uses=_precision_uses(literal)
+            if not uses or re.sub(r'\s+','',literal)!=re.sub(r'\s+','',uses[0]):
+                raise ValueError('Preserved precision use must be one original declaration type/name, cast or constructor')
+            preserved.update([uses[0]])
+        if Counter(_precision_uses(code))-preserved:
+            raise ValueError("Precision-changing types are forbidden except for explicitly preserved original uses")
+    if not c["allow_approximation"]:
+        preserved=Counter()
+        for expression in c.get('preserved_intrinsic_calls',[]):
+            literal=_hlsl_code_only(expression);calls=_approximate_calls(literal)
+            if not calls or re.sub(r'\s+','',literal)!=calls[0]:raise ValueError('Preserved intrinsic must be one complete original call expression')
+            preserved.update([calls[0]])
+        if Counter(_approximate_calls(code))-preserved:
+            raise ValueError("Approximate intrinsics are forbidden except for explicitly preserved original calls")
     for token in c.get("forbidden_tokens", []):
         if token in combined: raise ValueError(f"Forbidden token: {token}")
     for token in c.get("required_tokens", []):

@@ -51,6 +51,9 @@ int32 UCyShaderForgeCommandlet::Main(const FString& Params)
     }
     else if (Action == TEXT("ImportDebug")) bSuccess = CyShaderForge::ImportDebugDump(Source, Format, Stage, Entry, Family, Type, VertexFactory, Permutation, Destination, Error, Pipeline);
     else if (Action == TEXT("Compile")) bSuccess = CyShaderForge::CompileCapture(Capture, Candidate, Destination, Error);
+    else if (Action == TEXT("CompileBatch")) bSuccess = CyShaderForge::CompileBatch(Source, Destination, Error);
+    else if (Action == TEXT("InspectAssets")) bSuccess = CyShaderForge::InspectAssets(Source, Destination, Error);
+    else if (Action == TEXT("CaptureMaterialTarget")) bSuccess = CyShaderForge::CaptureMaterialTarget(Source, Destination, Error);
     else if (Action == TEXT("Smoke")) bSuccess = CyShaderForge::Smoke(Destination, Error);
     else if (Action == TEXT("SceneFixture")) bSuccess = CyShaderForge::SceneFixture(Destination, Error);
     else if (Action == TEXT("LitSceneFixture")) bSuccess = CyShaderForge::SceneFixture(Destination, Error,TEXT("lit"));

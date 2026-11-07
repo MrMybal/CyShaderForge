@@ -83,6 +83,8 @@ class VulkanBackend:
         if not output.is_file() or output.stat().st_size<20 or output.read_bytes()[:4]!=b"\x03\x02\x23\x07":
             raise CyToolError("CompileError","DXC did not produce a valid SPIR-V container")
         response.update(artifact=str(output),format="spv",sha256=digest(output),project=project)
+        from .spirv_metrics import inspect
+        response['spirv_metrics']=inspect(output)
         return compile_pipeline(self,context,project,source_dir,output,response)
 
     def execute(self,context,compiled,case,resources,*,benchmark=False,directory=None):

@@ -9,7 +9,7 @@ from .project import write_json
 from .strategies import STRATEGIES, build_prompt
 from .pipeline import source_files,stage
 
-def optimize(context,root,backend,*,iterations=3,parent=None,strategies=None,url=None,model=None,timeout=120,memory=None):
+def optimize(context,root,backend,*,iterations=3,parent=None,strategies=None,url=None,model=None,timeout=120,memory=None,function_index=None):
     url=url or os.getenv("CYSF_LLM_URL","http://127.0.0.1:11434/v1")
     model=model or os.getenv("CYSF_LLM_MODEL","")
     if not model: raise CyToolError("MissingModel","Set CYSF_LLM_MODEL or pass --model; no model is downloaded automatically")
@@ -29,6 +29,9 @@ def optimize(context,root,backend,*,iterations=3,parent=None,strategies=None,url
             code=(source_dir/project["source"]["file"]).read_text(encoding="utf-8")
             dependencies={f:(source_dir/f).read_text(encoding="utf-8-sig") for f in source_files(project) if f!=project['source']['file']}
             prompt=build_prompt(project,code,backend.environment()["hardware"],strategy,feedback[-3:],dependencies)
+            if function_index is not None:
+                from .function_index import automatic
+                prompt['function_reuse']=automatic(function_index,context,context.path(f'llm/{index}/functions.json'),project=project,source_root=source_dir)
             if memory: prompt['transformation_memory']=memory.hints(root,strategy)
             prompt_file=context.path(f"llm/{index}/prompt.json"); write_json(prompt_file,prompt)
             context.log(f"LLM proposal {index+1}/{iterations}: {strategy}")
@@ -37,7 +40,7 @@ def optimize(context,root,backend,*,iterations=3,parent=None,strategies=None,url
             if "error" in response: raise CyToolError("ProviderError",f"LLM request failed: {response['error']} (HTTP {response.get('status')})")
             proposal=response["proposal"]
             vid=evaluate(context,h,backend,parent=branch,candidate=proposal["source"],metadata={"provider":"openai-compatible", "url":url,"model":response["model"],
-                         "strategy":strategy,"changes":proposal["changes"],"usage":response.get("usage")})
+                         "strategy":strategy,"changes":proposal["changes"],"usage":response.get("usage")},function_index=function_index)
             # Keep the full prompt/answer next to the immutable variant, including intermediate steps.
             write_json(h.root/"variants"/vid/"llm.json",{"prompt":prompt,"response":response})
             variants.append(vid); record=h.get(vid)

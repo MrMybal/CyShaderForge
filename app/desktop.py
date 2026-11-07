@@ -85,6 +85,8 @@ def main(argv=None):
     parser.add_argument('--unreal-input-id',default='',help='Initially filter Unreal parameterized Material results by input ID')
     parser.add_argument('--unreal-show-inputs',action='store_true',help='Initially expand the immutable Unreal material inputs and dependencies')
     parser.add_argument('--memory-dir',default=None)
+    parser.add_argument('--function-index-dir',default=None)
+    parser.add_argument('--function-query',default='')
     parser.add_argument('--unreal-batch',default='')
     parser.add_argument('--unreal-scene-suite',default='')
     parser.add_argument('--quest-campaign',default='')
@@ -119,6 +121,7 @@ def main(argv=None):
         unreal_scene=args.unreal_scene,unreal_scene_plan=args.unreal_scene_plan,unreal_scene_probe='',unreal_scene_kind=0)
     from cyshaderforge.memory import TransformationMemory
     memory=TransformationMemory(args.memory_dir)
+    state.update(functions_report=None,functions_query_result=None,functions_query=args.function_query,functions_pending=False,functions_pending_query=bool(args.function_query))
     state.update(memory_query='',memory_result=memory.search(limit=50),memory_selected=0,
         memory_export=str(ROOT/'data/exports/transformation-dataset'),transformation_file='')
     state.update(unreal_backend=0,unreal_feature_level=1,unreal_adapter=0,unreal_jobs_query='',unreal_jobs_result=None,unreal_job_ids=set(),
@@ -152,6 +155,7 @@ def main(argv=None):
         state["constants_text"]=json.dumps(state["project"]["tests"][0]["constants"]) if state['project']['tests'] else '[]'
         state['project_json']=json.dumps(state['project'],indent=2,ensure_ascii=False)
         state["code"]=(Path(state["project_file"]).parent/state["project"]["source"]["file"]).read_text(encoding="utf-8-sig")
+        state.update(functions_pending=True,functions_report=None,functions_query_result=None)
     def refresh():
         state["report"]=report(Path(state["experiment"])); state["variant_index"]=min(state["variant_index"],len(state["report"]["variants"])-1)
         state['execution_target']=int(state['report']['environment'].get('execution_target',{}).get('kind')=='android_adb')
@@ -225,7 +229,7 @@ def main(argv=None):
         if args.quest_show_campaign_preview:
             from cyshaderforge.unreal_android_campaign import preview
             safe(lambda:state.update(quest_campaign_preview=preview(args.quest_campaign)))
-    with create_runtime(args.data_dir,memory_dir=memory.root) as runtime:
+    with create_runtime(args.data_dir,memory_dir=memory.root,function_index_dir=args.function_index_dir) as runtime:
         actor=local_actor(runtime); session=runtime.create_session(actor,temporary=False)["sessionId"]
         def submit(op,params):
             if op in ('candidate','propose','unreal_propose') and state['transformation_file']:
@@ -234,6 +238,64 @@ def main(argv=None):
             state["job"]=runtime.submit(actor,session,op,params); state["error"]=""
             state["log"]+=f"{op}: {state['job']['jobId']}\n"
         def gpu(): return {"adapter":state["adapter"],"backend":"auto",'execution_target':['desktop','android'][state['execution_target']],'android_device':state['android_device']}
+        def draw_functions(active):
+            c.text_dim('Analyse des sources enregistrées : doublons, renommages, ressemblances et sites d’appel.')
+            i.begin_disabled(active)
+            if c.button('Analyser le HLSL enregistré'):
+                safe(lambda:submit('functions_scan',{'sources':[str(Path(state['project_file']).resolve())]}))
+            if state['unreal_report']:
+                i.same_line()
+                if c.button('Analyser la capture Unreal'):
+                    def scan_unreal():
+                        with History(Path(state['unreal_experiment']),writable=False) as history:
+                            path=history.source_dir(history.setting('selected'))/'source.hlsl'
+                        submit('functions_scan',{'sources':[str(path)]})
+                    safe(scan_unreal)
+            _,state['functions_query']=i.input_text('Nom ou empreinte##function',state['functions_query'])
+            i.same_line()
+            if c.button('Rechercher les fonctions'):
+                safe(lambda:submit('functions_query',{'query':state['functions_query'],'limit':20}))
+            i.end_disabled()
+            analysis=state['functions_report']
+            if analysis:
+                c.text_dim(f"{analysis['function_definitions']} définitions | {analysis['unique_exact_functions']} fonctions distinctes | {analysis['cached_files']} fichier(s) déjà indexé(s)")
+                for title,key in [('Fonctions identiques','exact_groups'),('Fonctions renommées','renamed_groups'),('Fonctions proches','similar_pairs'),('Appels répétés','repeated_calls')]:
+                    if c.begin_section(title,True):
+                        if not analysis[key]:c.text_dim('Aucune correspondance dans cette analyse.')
+                        for row_index,row in enumerate(analysis[key][:5]):
+                            if key=='exact_groups':
+                                i.text_unformatted(row['name']+' — '+str(row['occurrences'])+' occurrences dans '+str(row['sources'])+' sources')
+                                query=row['function_id'];name=row['name']
+                            elif key=='renamed_groups':
+                                names=', '.join(g['name'] for g in row['examples'])
+                                i.text_wrapped(str(row['variants'])+' versions renommées, '+str(row['occurrences'])+' occurrences : '+names+('…' if row['variants']>5 else ''))
+                                query=row['renamed_id'];name=row['examples'][0]['name']
+                            elif key=='similar_pairs':
+                                i.text_unformatted(row['a_name']+' / '+row['b_name']+' — ressemblance '+str(round(row['score']*100,1))+' %')
+                                query=row['a'];name=row['a_name']
+                            else:
+                                i.text_unformatted(row['callee']+' — '+str(row['static_call_sites'])+' sites d’appel statiques')
+                                query=row['callee'];name=query
+                            i.begin_disabled(active)
+                            if c.button('Voir les occurrences##'+key+str(row_index)+query):
+                                state['functions_query']=name
+                                safe(lambda query=query:submit('functions_query',{'query':query,'limit':50}))
+                            i.end_disabled()
+                        if len(analysis[key])>5:c.text_dim('Aperçu de 5 groupes ; utilisez la recherche pour examiner une fonction.')
+                        c.end_section()
+                if analysis.get('warnings') and c.begin_section('Diagnostics de lecture',False):
+                    for warning in analysis['warnings']:i.text_wrapped(warning['file']+': '+warning['message'])
+                    c.end_section()
+            result=state['functions_query_result']
+            if result:
+                for group in result['groups']:
+                    if i.tree_node(group['name']+' | '+str(group['occurrences'])+' occurrence(s)##'+group['function_id']):
+                        for location in group['locations']:i.text_unformatted(location['file']+':'+str(location['line']))
+                        i.text_wrapped('Renommées : '+', '.join(g['name'] for g in group['renamed_matches']))
+                        i.text_wrapped('Proches : '+', '.join(m['group']['name']+' '+str(round(m['score']*100,1))+'%' for m in group['similar_matches']))
+                        i.text_wrapped('Sites d’appel : '+json.dumps(group['callers'],ensure_ascii=False))
+                        i.tree_pop()
+            c.text_faint('Une correspondance sert à retrouver du code et des essais ; elle ne valide aucune substitution ni aucun gain.')
         def draw_project(active):
             nonlocal diff_key
             i.begin_disabled(active)
@@ -296,6 +358,8 @@ def main(argv=None):
             c.text_faint(c.tr("Save the project before measuring edited source or tests."))
             c.section_title(c.tr("Shader source"))
             _,state["code"]=i.input_text_multiline("##source",state["code"],c.dp2(-1,230))
+            if state['functions_report']:
+                r=state['functions_report'];c.text_dim(f"Fonctions HLSL : {r['function_definitions']} définitions, {len(r['exact_groups'])} groupe(s) identique(s), {len(r['renamed_groups'])} renommé(s), {len(r['similar_pairs'])} paire(s) proche(s). Détails dans Fonctions HLSL.")
             project=state["project"]
             if project.get('pipeline',{}).get('type')=='compute_sequence':
                 i.text_wrapped(' → '.join(p['name'] for p in project['pipeline']['passes'])+' | source sélectionnée : '+project['pipeline']['selected_pass'])
@@ -1201,9 +1265,15 @@ def main(argv=None):
                             state['unreal_backend']=int('VULKAN' in output['report']['capture']['selection']['shader_format'])
                             state['unreal_feature_level']=int('SM5' not in output['report']['capture']['selection']['shader_format'])
                         elif "experiment" in output: state["experiment"]=output["experiment"]
-                        if "report" in output and isinstance(output["report"],dict) and not is_unreal:
+                        if "report" in output and isinstance(output["report"],dict) and 'variants' in output['report'] and not is_unreal:
                             state["report"]=output["report"]
                             state["variant_index"]=min(state["variant_index"],len(output["report"]["variants"])-1)
+                        if 'function_definitions' in output.get('report',{}):
+                            state['functions_report']=output['report']
+                            if state['functions_pending_query']:
+                                state['functions_pending_query']=False
+                                safe(lambda:submit('functions_query',{'query':state['functions_query'],'limit':20}))
+                        if 'groups' in output and 'index' in output:state['functions_query_result']=output
                         if "selected" in output: safe(refresh)
                         if "prompt" in output:
                             if 'selection' in output['prompt']:
@@ -1242,6 +1312,10 @@ def main(argv=None):
                             if assessment:state['quest_result']={**assessment,**assessment['hardware']}
                     else: state["error"]=json.dumps(job.get("error"),ensure_ascii=False)
             active=bool(state["job"] and state["job"]["state"] not in ("Completed","Failed","Cancelled"))
+            if state['functions_pending'] and not active:
+                state['functions_pending']=False
+                safe(lambda:submit('functions_scan',{'sources':[str(Path(state['project_file']).resolve())]}))
+                active=bool(state['job'] and state['job']['state'] not in ('Completed','Failed','Cancelled'))
             c.heading("CyShaderForge",1)
             c.text_dim("HLSL / DirectX 12 & Vulkan / CyToolsCore MCP & SDK")
             if active:
@@ -1249,7 +1323,7 @@ def main(argv=None):
                 if c.danger_button(label("Stop")): runtime.cancel(actor,job["jobId"])
             if state["error"]: c.callout("error",state["error"])
             if i.begin_tab_bar("main"):
-                for tab,title in enumerate(("Project","Variants","Agent / MCP","Options","Coverage","Unreal","Mémoire","Lots Unreal","Scènes en lot","Quest / XR","Campagnes Quest")):
+                for tab,title in enumerate(("Project","Variants","Agent / MCP","Options","Coverage","Unreal","Mémoire","Lots Unreal","Scènes en lot","Quest / XR","Campagnes Quest","Fonctions HLSL")):
                     flags=i.TabItemFlags_.set_selected if state["frame"]==1 and tab==args.tab else 0
                     opened,_=i.begin_tab_item(label(title),flags=flags)
                     if opened:
@@ -1263,6 +1337,7 @@ def main(argv=None):
                         elif tab==8: draw_unreal_scene_suite(active)
                         elif tab==9: draw_quest(active)
                         elif tab==10: draw_quest_campaign(active)
+                        elif tab==11: draw_functions(active)
                         else:
                             i.begin_disabled(active)
                             if c.button(label('Refresh capabilities')): safe(lambda:submit('capabilities',{**gpu(),'backend':state['project']['backend']}))
@@ -1299,7 +1374,7 @@ def main(argv=None):
                 if c.button(label("Copy logs")): i.set_clipboard_text(state["log"])
                 i.input_text_multiline("##logs",state["log"],c.dp2(-1,140),i.InputTextFlags_.read_only); c.end_section()
             c.render_notifications()
-            if args.smoke_test and state["frame"]>=12: runner.app_shall_exit=True
+            if args.smoke_test and state["frame"]>=12 and (args.tab!=11 or not active): runner.app_shall_exit=True
         runner.callbacks.show_gui=gui
         if args.tab==4:
             safe(lambda:submit('capabilities',{**gpu(),'backend':state['project']['backend']}))

@@ -8,12 +8,20 @@ class FCysfRasterVS : public FGlobalShader
     DECLARE_GLOBAL_SHADER(FCysfRasterVS);
     SHADER_USE_PARAMETER_STRUCT(FCysfRasterVS, FGlobalShader);
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, ) END_SHADER_PARAMETER_STRUCT()
+    static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& Parameters)
+    {
+        return EnumHasAllFlags(Parameters.Flags, EShaderPermutationFlags::HasEditorOnlyData);
+    }
 };
 class FCysfRasterPS : public FGlobalShader
 {
     DECLARE_GLOBAL_SHADER(FCysfRasterPS);
     SHADER_USE_PARAMETER_STRUCT(FCysfRasterPS, FGlobalShader);
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, ) END_SHADER_PARAMETER_STRUCT()
+    static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& Parameters)
+    {
+        return EnumHasAllFlags(Parameters.Flags, EShaderPermutationFlags::HasEditorOnlyData);
+    }
 };
 IMPLEMENT_GLOBAL_SHADER(FCysfRasterVS, "/Plugin/CyShaderForge/Private/Raster.usf", "MainVS", SF_Vertex);
 IMPLEMENT_GLOBAL_SHADER(FCysfRasterPS, "/Plugin/CyShaderForge/Private/Raster.usf", "MainPS", SF_Pixel);
@@ -26,7 +34,8 @@ public:
     FCysfMaterialPreviewPS(const ShaderMetaType::CompiledShaderInitializerType& Initializer) : FMaterialShader(Initializer) {}
     static bool ShouldCompilePermutation(const FMaterialShaderPermutationParameters& Parameters)
     {
-        return Parameters.MaterialParameters.MaterialDomain == MD_Surface &&
+        return EnumHasAllFlags(Parameters.Flags, EShaderPermutationFlags::HasEditorOnlyData) &&
+            Parameters.MaterialParameters.MaterialDomain == MD_Surface &&
             Parameters.MaterialParameters.ShadingModels.HasOnlyShadingModel(MSM_Unlit);
     }
 };
@@ -40,7 +49,8 @@ public:
     FCysfMaterialTexturePS(const ShaderMetaType::CompiledShaderInitializerType& Initializer):FMaterialShader(Initializer) {}
     static bool ShouldCompilePermutation(const FMaterialShaderPermutationParameters& Parameters)
     {
-        return Parameters.MaterialParameters.MaterialDomain==MD_Surface && Parameters.MaterialParameters.ShadingModels.HasOnlyShadingModel(MSM_Unlit) &&
+        return EnumHasAllFlags(Parameters.Flags, EShaderPermutationFlags::HasEditorOnlyData) &&
+            Parameters.MaterialParameters.MaterialDomain==MD_Surface && Parameters.MaterialParameters.ShadingModels.HasOnlyShadingModel(MSM_Unlit) &&
             Parameters.MaterialParameters.NumCustomizedUVs==1;
     }
 };
@@ -54,7 +64,8 @@ public:
     FCysfMaterialMipPS(const ShaderMetaType::CompiledShaderInitializerType& Initializer):FMaterialShader(Initializer) {}
     static bool ShouldCompilePermutation(const FMaterialShaderPermutationParameters& Parameters)
     {
-        return Parameters.MaterialParameters.MaterialDomain==MD_Surface && Parameters.MaterialParameters.ShadingModels.HasOnlyShadingModel(MSM_Unlit) &&
+        return EnumHasAllFlags(Parameters.Flags, EShaderPermutationFlags::HasEditorOnlyData) &&
+            Parameters.MaterialParameters.MaterialDomain==MD_Surface && Parameters.MaterialParameters.ShadingModels.HasOnlyShadingModel(MSM_Unlit) &&
             Parameters.MaterialParameters.NumCustomizedUVs==2;
     }
 };
@@ -68,7 +79,8 @@ public:
     FCysfMaterialTrilinearPS(const ShaderMetaType::CompiledShaderInitializerType& Initializer):FMaterialShader(Initializer) {}
     static bool ShouldCompilePermutation(const FMaterialShaderPermutationParameters& Parameters)
     {
-        return Parameters.MaterialParameters.MaterialDomain==MD_Surface && Parameters.MaterialParameters.ShadingModels.HasOnlyShadingModel(MSM_Unlit) &&
+        return EnumHasAllFlags(Parameters.Flags, EShaderPermutationFlags::HasEditorOnlyData) &&
+            Parameters.MaterialParameters.MaterialDomain==MD_Surface && Parameters.MaterialParameters.ShadingModels.HasOnlyShadingModel(MSM_Unlit) &&
             Parameters.MaterialParameters.NumCustomizedUVs==3;
     }
 };
@@ -82,7 +94,8 @@ public:
     FCysfMaterialArrayPS(const ShaderMetaType::CompiledShaderInitializerType& Initializer):FMaterialShader(Initializer) {}
     static bool ShouldCompilePermutation(const FMaterialShaderPermutationParameters& Parameters)
     {
-        return Parameters.MaterialParameters.MaterialDomain==MD_Surface && Parameters.MaterialParameters.ShadingModels.HasOnlyShadingModel(MSM_Unlit) &&
+        return EnumHasAllFlags(Parameters.Flags, EShaderPermutationFlags::HasEditorOnlyData) &&
+            Parameters.MaterialParameters.MaterialDomain==MD_Surface && Parameters.MaterialParameters.ShadingModels.HasOnlyShadingModel(MSM_Unlit) &&
             Parameters.MaterialParameters.NumCustomizedUVs==4;
     }
 };

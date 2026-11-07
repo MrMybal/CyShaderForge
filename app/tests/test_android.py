@@ -104,7 +104,7 @@ def test_android_capabilities_follow_device_features_without_emulation():
     assert value['execution_target']['kind']=='android_adb'
 
 class FakeAdb(Adb):
-    def __init__(self): self.files={}; self.scripts=[]; self.code=0;self.forge=False
+    def __init__(self): self.files={}; self.scripts=[]; self.transfers=[]; self.code=0;self.forge=False
     def deploy(self,runner): return '/data/local/tmp/cysf-worker-123/worker'
     def telemetry(self): return {'thermal_status':0}
     def shell(self,script,**kw):
@@ -116,7 +116,12 @@ class FakeAdb(Adb):
             self.files[ROOT+'/stderr.txt']=b''
         return subprocess.CompletedProcess([],self.code if script.startswith('timeout ') else 0,'','')
     def command(self,args,**kw):
-        if args[0]=='push': self.files[args[2]]=Path(args[1]).read_bytes()
+        self.transfers.append(args)
+        if args[0]=='push':
+            source=Path(args[1])
+            if source.is_dir():
+                for file in source.iterdir():self.files[args[2].rstrip('/')+'/'+source.name+'/'+file.name]=file.read_bytes()
+            else:self.files[args[2]]=source.read_bytes()
         elif args[0]=='pull': Path(args[2]).write_bytes(self.files[args[1]])
         return subprocess.CompletedProcess([],0,'','')
 
@@ -126,9 +131,12 @@ def test_transport_rewrites_linked_artifacts_and_collects_only_declared_outputs(
         'resources':[{'input':str(artifact),'output':str(out)}]}
     result=adb.invoke(artifact,ROOT,tmp_path/'logs',parameters,timeout=17)
     request=json.loads(adb.files[ROOT+'/request.json'])['parameters']
-    assert request['pipeline']['stages']['next']['artifact'].startswith(ROOT+'/input-')
+    assert request['pipeline']['stages']['next']['artifact'].startswith(ROOT+'/payload/input-')
     assert result['outputs']=={'Out':str(out)} and out.read_bytes()==b'readback'
     assert result['transport']['uploaded_bytes']==15
+    assert len([v for v in adb.transfers if v[0]=='push'])==2
+    assert adb.files[request['spirv']]==b'spirv'
+    assert adb.files[request['resources'][0]['input']]==b'spirv'
     assert result['execution_conditions']['before']['thermal_status']==0
     assert any('timeout -s KILL 17' in s for s in adb.scripts)
     assert adb.scripts[-1]=='rm -rf -- '+ROOT
