@@ -179,7 +179,13 @@ def _outcome(h, node, reference, candidate, parent, parent_is_reference):
     if h.setting('mode')=='unreal_host':
         validations=r.get('android_texture_validations',[]) or r.get('android_buffer_validations',[]) or r.get('android_scene_validations',[]) or r.get('android_validations',[]) or r.get('host_validations',[])
         if validations:
-            return {'passed':'validated_only','rejected_outputs':'rejected_host_validation'}.get(validations[-1]['state'],'inconclusive')
+            last=validations[-1]; verdict={'passed':'validated_only','rejected_outputs':'rejected_host_validation'}.get(last['state'],'inconclusive')
+            benchmark=(last.get('assessment') or {}).get('benchmark')
+            if verdict=='validated_only' and benchmark and parent_is_reference:
+                if any(c.get('binary_identical') for c in benchmark['cases'].values()): return 'binary_identical'
+                if benchmark['unstable']: return 'unstable'
+                return 'measured_gain' if benchmark['improved'] else 'no_gain'
+            return verdict
         return 'compile_only' if status in ('compiled','host_validated') else 'inconclusive'
     if status not in ('valid_improved','valid_intermediate','valid_unstable'): return 'inconclusive'
     project=h.setting('project'); config=project['benchmark']; validation=r.get('validation',{})

@@ -22,6 +22,11 @@
         "shader_type":{"type":"string","minLength":1},"vertex_factory":{"type":"string"},"shader_pipeline":{"type":"string"},"permutation_id":{"type":"integer","minimum":0},
         "output_hash":{"type":"string","pattern":"^(?:[a-fA-F0-9]{16}|[a-fA-F0-9]{40})$"}}}},
     "warmup_frames":{"type":"integer","minimum":1,"maximum":32},
+    "timing":{"type":"object","additionalProperties":false,"required":["rounds","warmup","samples"],
+      "description":"Optional paired GPU timing of whole SceneCapture2D renders after the correctness phases (world scenes only)",
+      "properties":{"rounds":{"type":"integer","minimum":2,"maximum":16},"warmup":{"type":"integer","minimum":0,"maximum":256},
+        "samples":{"type":"integer","minimum":3,"maximum":256},"min_gain":{"type":"number","minimum":0,"maximum":0.9,"default":0.03},
+        "max_cv":{"type":"number","exclusiveMinimum":0,"maximum":1,"default":0.1},"stable_power_state":{"type":"boolean","default":false}}},
     "rendering":{"type":"object","additionalProperties":false,"properties":{
       "capture_source":{"enum":["scene_color_hdr","final_color_hdr","scene_depth","device_depth","normal","base_color","ui_material"]},
       "material_only":{"type":"boolean"},

@@ -164,3 +164,51 @@ def test_export_includes_observed_jobs_before_cleanup(tmp_path):
     exported=scene.export(root/'scene.json',tmp_path/'export'); shutil.rmtree(root)
     assert scene.load(exported['scene'])==value and (tmp_path/'export/job.usf').read_text()=='shader source'
     for name,sha in json.loads((tmp_path/'export/checksums.json').read_text()).items(): assert digest(tmp_path/'export'/name)==sha
+
+
+def timed(root,baseline_us,candidate_us,*,rounds=2,samples=5,distinct=True):
+    """Synthetic scene receipt with paired GPU timestamps; makes no real GPU claim."""
+    value,receipt=readbacks(root)
+    if distinct:
+        write_json(root/'inputs/candidate/compilation.json',{'output_hash':'c'*40})
+        for row in receipt['outputs']:
+            if row['phase']=='candidate': row['rhi_shader_hash']='c'*40
+    value['timing']={'rounds':rounds,'warmup':2,'samples':samples,'min_gain':.03,'max_cv':.1}
+    write_json(root/'scene/scene.json',value); receipt['scene_sha256']=digest(root/'scene/scene.json'); receipt['benchmarked']=True
+    order=lambda i:['baseline','candidate'] if i%2==0 else ['candidate','baseline']
+    receipt['timing']={'unit':'microseconds','rounds':rounds,'warmup':2,'samples':samples,'d3d12_stable_power_state':0,
+        'cases':[{'id':c['id'],'rounds':[{'order':order(i),'baseline':[baseline_us]*samples,'candidate':[candidate_us]*samples} for i in range(rounds)]}
+                 for c in value['cases']]}
+    return value,receipt
+
+
+def test_scene_timing_is_recomputed_from_raw_samples(tmp_path):
+    value,receipt=timed(tmp_path/'fast',1000.,800.)
+    benchmark=scene.check(tmp_path/'fast',receipt,value,'a'*64)['benchmark']
+    assert benchmark['improved'] and not benchmark['unstable'] and abs(benchmark['cases']['front']['gain_fraction']-.2)<1e-9
+    value,receipt=timed(tmp_path/'same',1000.,1000.)
+    assert not scene.check(tmp_path/'same',receipt,value,'a'*64)['benchmark']['improved']
+    value,receipt=timed(tmp_path/'identical',1000.,800.,distinct=False)
+    identical=scene.check(tmp_path/'identical',receipt,value,'a'*64)['benchmark']
+    assert not identical['improved'] and identical['cases']['front']['binary_identical']
+
+
+@pytest.mark.parametrize('mutation',['order','count','negative','missing','unbenchmarked'])
+def test_scene_timing_tampering_is_rejected(tmp_path,mutation):
+    value,receipt=timed(tmp_path,1000.,800.)
+    rounds=receipt['timing']['cases'][0]['rounds']
+    if mutation=='order': rounds[1]['order']=['baseline','candidate']
+    if mutation=='count': rounds[0]['candidate']=rounds[0]['candidate'][:-1]
+    if mutation=='negative': rounds[0]['candidate'][0]=-1
+    if mutation=='missing': del receipt['timing']
+    if mutation=='unbenchmarked': receipt['benchmarked']=False
+    with pytest.raises(ValueError): scene.check(tmp_path,receipt,value,'a'*64)
+
+
+@pytest.mark.parametrize('plan,valid',[({'rounds':4,'warmup':8,'samples':31,'stable_power_state':True},True),
+    ({'rounds':1,'warmup':8,'samples':31},False),({'rounds':4,'warmup':8,'samples':2},False),({'rounds':4,'warmup':8},False)])
+def test_scene_timing_plan_is_bounded(tmp_path,plan,valid):
+    value=bundle(tmp_path); value['timing']=plan; write_json(tmp_path/'scene.json',value)
+    if valid: assert scene.load(tmp_path/'scene.json')['timing']==plan
+    else:
+        with pytest.raises(ValueError,match='Invalid Unreal scene'): scene.load(tmp_path/'scene.json')

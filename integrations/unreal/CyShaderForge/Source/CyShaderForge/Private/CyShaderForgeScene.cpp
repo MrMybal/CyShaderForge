@@ -474,6 +474,29 @@ namespace CyShaderForge
         return true;
     }
 
+    // GPU time of one SceneCapture2D render, in microseconds (the RHI converts
+    // RQT_AbsoluteTime to microseconds on D3D12 and Vulkan). The whole capture is
+    // timed, so a shader-level change is diluted by every other pass of the view.
+    static double TimeCapture(USceneCaptureComponent2D* Component)
+    {
+        FRenderQueryRHIRef Begin, End;
+        ENQUEUE_RENDER_COMMAND(CysfTimingBegin)([&Begin](FRHICommandListImmediate& RHICmdList)
+        { Begin = RHICreateRenderQuery(RQT_AbsoluteTime); RHICmdList.EndRenderQuery(Begin); });
+        ++GFrameCounter; Component->CaptureScene();
+        ENQUEUE_RENDER_COMMAND(CysfTimingEnd)([&End](FRHICommandListImmediate& RHICmdList)
+        { End = RHICreateRenderQuery(RQT_AbsoluteTime); RHICmdList.EndRenderQuery(End); RHICmdList.ImmediateFlush(EImmediateFlushType::DispatchToRHIThread); });
+        FlushRenderingCommands();
+        uint64 First = 0, Last = 0; bool bRead = false;
+        ENQUEUE_RENDER_COMMAND(CysfTimingRead)([&](FRHICommandListImmediate& RHICmdList)
+        {
+            RHICmdList.ImmediateFlush(EImmediateFlushType::FlushRHIThread);
+            bRead = RHIGetRenderQueryResult(Begin, First, true) && RHIGetRenderQueryResult(End, Last, true);
+            Begin.SafeRelease(); End.SafeRelease();
+        });
+        FlushRenderingCommands();
+        return bRead && Last >= First ? double(Last - First) : -1.0;
+    }
+
     bool RenderScene(const FString& RequestFile, const FString& Destination, FString& Error)
     {
         if (!GEditor || !GDynamicRHI || GUsingNullRHI || IFileManager::Get().DirectoryExists(*Destination)) { Error=TEXT("Scene validation requires a real editor RHI and new directory"); return false; }
@@ -592,6 +615,22 @@ namespace CyShaderForge
         for (const auto& Control:Controls) if (auto* CVar=IConsoleManager::Get().FindConsoleVariable(*Control.Key)) CVar->Set(Control.Value,ECVF_SetByCode);
         IFileManager::Get().MakeDirectory(*Destination,true);
         TArray<TSharedPtr<FJsonValue>> Outputs;
+        auto MakeCapture=[&](const TSharedPtr<FJsonObject>& Case,UTextureRenderTarget2D* Target,AActor*& Camera)->USceneCaptureComponent2D*
+        {
+            Camera=World->SpawnActor<AActor>(); auto* Component=NewObject<USceneCaptureComponent2D>(Camera);
+            Camera->AddInstanceComponent(Component); Camera->SetRootComponent(Component); Component->RegisterComponent();
+            const auto Location=Case->GetArrayField(TEXT("location")), Rotation=Case->GetArrayField(TEXT("rotation"));
+            Component->SetWorldLocation(FVector(Location[0]->AsNumber(),Location[1]->AsNumber(),Location[2]->AsNumber()));
+            Component->SetWorldRotation(FRotator(Rotation[0]->AsNumber(),Rotation[1]->AsNumber(),Rotation[2]->AsNumber()));
+            Component->FOVAngle=Case->GetNumberField(TEXT("fov")); Component->TextureTarget=Target; Component->CaptureSource=CaptureSource;
+            Component->bCaptureEveryFrame=false; Component->bCaptureOnMovement=false;
+            // Material blendables need a view state to keep their reusable dynamic instances.
+            Component->bAlwaysPersistRenderingState=bPostProcessing;
+            Component->ShowFlags=FEngineShowFlags(ESFIM_Game);
+            Component->ShowFlags.SetTemporalAA(false); Component->ShowFlags.SetAntiAliasing(false); Component->ShowFlags.SetMotionBlur(false);
+            Component->ShowFlags.SetEyeAdaptation(false); Component->ShowFlags.SetTonemapper(bToneMapper); Component->ShowFlags.SetPostProcessing(bPostProcessing);
+            return Component;
+        };
         for (const FString& Phase:TArray<FString>{TEXT("baseline"),TEXT("repeat"),TEXT("candidate"),TEXT("probe"),TEXT("restored")})
         {
             TRefCountPtr<FShaderMapResourceCode> Code=Original;
@@ -625,18 +664,7 @@ namespace CyShaderForge
                 }
                 else
                 {
-                Camera=World->SpawnActor<AActor>(); auto* Component=NewObject<USceneCaptureComponent2D>(Camera);
-                Camera->AddInstanceComponent(Component); Camera->SetRootComponent(Component); Component->RegisterComponent();
-                const auto Location=Case->GetArrayField(TEXT("location")), Rotation=Case->GetArrayField(TEXT("rotation"));
-                Component->SetWorldLocation(FVector(Location[0]->AsNumber(),Location[1]->AsNumber(),Location[2]->AsNumber()));
-                Component->SetWorldRotation(FRotator(Rotation[0]->AsNumber(),Rotation[1]->AsNumber(),Rotation[2]->AsNumber()));
-                Component->FOVAngle=Case->GetNumberField(TEXT("fov")); Component->TextureTarget=Target.Get(); Component->CaptureSource=CaptureSource;
-                Component->bCaptureEveryFrame=false; Component->bCaptureOnMovement=false;
-                // Material blendables need a view state to keep their reusable dynamic instances.
-                Component->bAlwaysPersistRenderingState=bPostProcessing;
-                Component->ShowFlags=FEngineShowFlags(ESFIM_Game);
-                Component->ShowFlags.SetTemporalAA(false); Component->ShowFlags.SetAntiAliasing(false); Component->ShowFlags.SetMotionBlur(false);
-                Component->ShowFlags.SetEyeAdaptation(false); Component->ShowFlags.SetTonemapper(bToneMapper); Component->ShowFlags.SetPostProcessing(bPostProcessing);
+                auto* Component=MakeCapture(Case,Target.Get(),Camera);
                 for (int32 Frame=0;Frame<=Scene->GetIntegerField(TEXT("warmup_frames"));++Frame) { ++GFrameCounter; Component->CaptureScene(); FlushRenderingCommands(); }
                 }
                 TArray<FLinearColor> Pixels;
@@ -651,13 +679,69 @@ namespace CyShaderForge
                 Outputs.Add(MakeShared<FJsonValueObject>(Row)); if (Camera) World->DestroyActor(Camera); FlushRenderingCommands();
             }
         }
+        TSharedPtr<FJsonObject> Timing;
+        const TSharedPtr<FJsonObject>* TimingPlan=nullptr;
+        if (!bUI && Scene->TryGetObjectField(TEXT("timing"),TimingPlan) && TimingPlan->IsValid())
+        {
+            // Same method as standalone experiments: alternate baseline/candidate order
+            // every round, untimed warmup captures, then individually timed captures.
+            const int32 Rounds=FMath::Clamp((*TimingPlan)->GetIntegerField(TEXT("rounds")),1,16);
+            const int32 Warmup=FMath::Clamp((*TimingPlan)->GetIntegerField(TEXT("warmup")),0,256);
+            const int32 Samples=FMath::Clamp((*TimingPlan)->GetIntegerField(TEXT("samples")),3,256);
+            TMap<FString,TRefCountPtr<FShaderMapResourceCode>> Codes;
+            for (const FString& Role:TArray<FString>{TEXT("baseline"),TEXT("candidate")})
+            {
+                const auto Input=Request->GetObjectField(Role); TRefCountPtr<FShaderMapResourceCode> Code;
+                if (!ReadSceneCode(Input->GetStringField(TEXT("artifact")),Input->GetStringField(TEXT("compilation")),Shader,Code,Error)) return false;
+                Codes.Add(Role,Code);
+            }
+            TArray<TSharedPtr<FJsonValue>> TimedCases;
+            for (const auto& Value:Scene->GetArrayField(TEXT("cases")))
+            {
+                const auto Case=Value->AsObject(); const int32 Width=Case->GetIntegerField(TEXT("width")), Height=Case->GetIntegerField(TEXT("height"));
+                TStrongObjectPtr<UTextureRenderTarget2D> Target(NewObject<UTextureRenderTarget2D>()); Target->ClearColor=FLinearColor::Black;
+                Target->InitCustomFormat(Width,Height,PF_FloatRGBA,true); Target->UpdateResourceImmediate(true);
+                AActor* Camera=nullptr; auto* Component=MakeCapture(Case,Target.Get(),Camera);
+                TArray<TSharedPtr<FJsonValue>> RoundRows;
+                for (int32 Round=0;Round<Rounds;++Round)
+                {
+                    auto Row=MakeShared<FJsonObject>(); TArray<TSharedPtr<FJsonValue>> Order;
+                    const TArray<FString> Roles=Round%2==0 ? TArray<FString>{TEXT("baseline"),TEXT("candidate")} : TArray<FString>{TEXT("candidate"),TEXT("baseline")};
+                    for (const FString& Role:Roles)
+                    {
+                        if (!SwapSceneCode(Shader,Codes[Role],Error)) return false;
+                        for (int32 Frame=0;Frame<Warmup;++Frame) { ++GFrameCounter; Component->CaptureScene(); FlushRenderingCommands(); }
+                        TArray<TSharedPtr<FJsonValue>> Values;
+                        for (int32 Sample=0;Sample<Samples;++Sample)
+                        {
+                            const double Microseconds=TimeCapture(Component);
+                            if (Microseconds<0) { Error=TEXT("GPU timestamp query failed during scene timing"); return false; }
+                            Values.Add(MakeShared<FJsonValueNumber>(Microseconds));
+                        }
+                        Row->SetArrayField(Role,Values); Order.Add(MakeShared<FJsonValueString>(Role));
+                    }
+                    Row->SetArrayField(TEXT("order"),Order); RoundRows.Add(MakeShared<FJsonValueObject>(Row));
+                }
+                auto CaseRow=MakeShared<FJsonObject>(); CaseRow->SetStringField(TEXT("id"),Case->GetStringField(TEXT("id"))); CaseRow->SetArrayField(TEXT("rounds"),RoundRows);
+                TimedCases.Add(MakeShared<FJsonValueObject>(CaseRow));
+                World->DestroyActor(Camera); FlushRenderingCommands();
+            }
+            if (!SwapSceneCode(Shader,Original,Error)) return false;
+            Timing=MakeShared<FJsonObject>(); Timing->SetStringField(TEXT("unit"),TEXT("microseconds"));
+            Timing->SetStringField(TEXT("clock"),TEXT("RHI RQT_AbsoluteTime around one SceneCapture2D render"));
+            Timing->SetNumberField(TEXT("rounds"),Rounds); Timing->SetNumberField(TEXT("warmup"),Warmup); Timing->SetNumberField(TEXT("samples"),Samples);
+            const auto* Stable=IConsoleManager::Get().FindConsoleVariable(TEXT("D3D12.StablePowerState"));
+            Timing->SetNumberField(TEXT("d3d12_stable_power_state"),Stable ? Stable->GetInt() : -1);
+            Timing->SetArrayField(TEXT("cases"),TimedCases);
+        }
         auto Hardware=MakeShared<FJsonObject>(); Hardware->SetStringField(TEXT("name"),GRHIAdapterName); Hardware->SetNumberField(TEXT("vendor_id"),GRHIVendorId); Hardware->SetNumberField(TEXT("device_id"),GRHIDeviceId);
         Hardware->SetStringField(TEXT("driver_version"),GRHIAdapterInternalDriverVersion); Hardware->SetStringField(TEXT("user_driver_version"),GRHIAdapterUserDriverVersion); Hardware->SetStringField(TEXT("driver_date"),GRHIAdapterDriverDate);
         auto Result=MakeShared<FJsonObject>(); Result->SetNumberField(TEXT("schemaVersion"),1); Result->SetStringField(TEXT("workload_id"),TEXT("unreal_scene_v1"));
         Result->SetStringField(TEXT("engine_version"),FEngineVersion::Current().ToString()); Result->SetStringField(TEXT("backend"),GDynamicRHI->GetName()); Result->SetObjectField(TEXT("hardware"),Hardware);
         Result->SetStringField(TEXT("scene_sha256"),HashFile(SceneFile)); Result->SetStringField(TEXT("request_sha256"),HashFile(RequestFile)); Result->SetArrayField(TEXT("outputs"),Outputs);
         Result->SetStringField(TEXT("plugin_sha256"),HashFile(FModuleManager::Get().GetModuleFilename(TEXT("CyShaderForge"))));
-        Result->SetBoolField(TEXT("benchmarked"),false); Result->SetBoolField(TEXT("cook_enabled"),false);
+        Result->SetBoolField(TEXT("benchmarked"),Timing.IsValid()); Result->SetBoolField(TEXT("cook_enabled"),false);
+        if (Timing.IsValid()) Result->SetObjectField(TEXT("timing"),Timing);
         Result->SetObjectField(TEXT("rendering"),Rendering);
         if (bUI)
         {

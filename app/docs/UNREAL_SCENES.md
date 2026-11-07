@@ -97,6 +97,20 @@ L’hôte conserve les hashes du descripteur de projet, des configurations du pr
 
 Les captures de compilateur ajoutent le format, sa version, les identifiants de flags, les sorties de pipeline utilisées et les empreintes des modules de compilation. `compile_ms` mesure l’appel au compilateur et exclut le démarrage de l’éditeur et l’exécution GPU. Le codec opaque et les identifiants numériques de flags exigent toujours le même build moteur.
 
+## Mesure GPU optionnelle
+
+Un champ `timing` dans `scene.json` ajoute une mesure après les cinq phases de correction (scènes monde uniquement, pas l'UI) :
+
+```json
+"timing": {"rounds": 4, "warmup": 8, "samples": 31, "min_gain": 0.03, "max_cv": 0.1, "stable_power_state": false}
+```
+
+Pour chaque vue déclarée, le plugin alterne l'ordre original/candidat à chaque tour, fait `warmup` captures non mesurées, puis `samples` captures mesurées chacune par des timestamps GPU RHI (`RQT_AbsoluteTime`, en microsecondes). Le reçu porte `benchmarked: true` et les échantillons bruts ; `unreal_scene.check` recalcule médianes, CV et ratios appariés avec les mêmes règles que les expériences autonomes (`validation.paired_result`) et n'utilise jamais un verdict fourni par le reçu. Le résultat est dans `assessment.benchmark`. La mémoire crédite alors `measured_gain`, `no_gain`, `unstable` ou `binary_identical` au lieu de `validated_only`, uniquement si la scène passe.
+
+La durée mesurée est celle de **toute** la capture SceneCapture2D de la vue : le changement du shader y est dilué par les autres passes. Ce n'est ni une mesure du jeu complet ni du runtime packagé. `stable_power_state: true` passe `D3D12.StablePowerState=2` au moteur et n'est accepté qu'en D3D12 avec le mode développeur Windows activé : sans lui, D3D12 retire le périphérique.
+
+Essai réel (UE 5.5.4, RTX 3090, D3D12, scène `surface` régénérée, 3 vues 64–96 px, 4 tours × 15 échantillons) : environ 450–540 µs par capture, CV de 0,1 à 0,5. Le verdict est donc `unstable` et aucun gain n'est revendiqué. Pour des mesures exploitables, utiliser des vues plus grandes, davantage d'échantillons et, si possible, l'état d'alimentation stable.
+
 ## CyUI, éditeur et MCP/SDK
 
 L’onglet Unreal de CyUI permet de créer les scènes, capturer un plan de projet, choisir une variante et fournir sa sonde. Les résultats distinguent les images différentes, la stabilité et la couverture du shader. La préparation de transformation peut joindre `scene` pour fournir le contexte des caméras et ressources à l’agent.

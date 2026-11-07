@@ -13,6 +13,7 @@ import struct
 import sys
 from array import array
 import uuid
+from .backend import developer_mode
 from jsonschema import Draft202012Validator
 from .project import confined,digest,write_json
 from .history import History,utc
@@ -29,6 +30,7 @@ def ui_profile(scene):
     result=dict(UI_TIMED_PROFILE if 'time_seconds' in scene['cases'][0] else UI_PROFILE)
     if scene.get('rendering',{}).get('material_only'):result.update(material_only=True,target_map_loaded=False)
     return result
+
 
 
 def valid_shader_hash(value,engine_version):
@@ -176,7 +178,7 @@ def check(directory,receipt,scene,request_sha):
     directory=Path(directory).resolve()
     if (receipt.get('schemaVersion')!=1 or receipt.get('workload_id')!=WORKLOAD or receipt.get('request_sha256')!=request_sha or
         receipt.get('scene_sha256')!=digest(directory/'scene/scene.json') or receipt.get('engine_version')!=scene['engine_version'] or
-        receipt.get('substitution')!='isolated_editor_inline_code_v1' or receipt.get('benchmarked') is not False or receipt.get('cook_enabled') is not False):
+        receipt.get('substitution')!='isolated_editor_inline_code_v1' or receipt.get('benchmarked') is not bool(scene.get('timing')) or receipt.get('cook_enabled') is not False):
         raise ValueError('Scene receipt identity/scope changed')
     hardware=receipt.get('hardware',{})
     if not all(k in hardware for k in ('name','vendor_id','device_id','driver_version','user_driver_version','driver_date')) or not hardware['name']:
@@ -214,8 +216,39 @@ def check(directory,receipt,scene,request_sha):
         cases.append({'id':case['id'],'width':case['width'],'height':case['height'],**({k:case[k] for k in ('tint','time_seconds') if k in case}),'stable':stable,'shader_exercised':coverage,
                       'passed':stable and coverage and correct,'comparisons':compared})
     passed=all(c['passed'] for c in cases)
+    benchmark=timing(receipt,scene,hashes) if scene.get('timing') else None
     return {'passed':passed,'cases':cases,'stable':all(c['stable'] for c in cases),'shader_exercised':all(c['shader_exercised'] for c in cases),
+            **({'benchmark':benchmark} if benchmark else {}),
             'scope':'Declared scene RGBA outputs only; mandatory shader reachability probe, repeated/restored references; no benchmark or cook authorization'}
+
+
+def timing(receipt,scene,hashes):
+    """Recompute paired statistics from raw scene timestamps (never trust a verdict field)."""
+    from .validation import stats, paired_result
+    plan=scene['timing']; value=receipt.get('timing') or {}
+    if (value.get('unit')!='microseconds' or value.get('rounds')!=plan['rounds'] or value.get('samples')!=plan['samples'] or
+        value.get('warmup')!=plan['warmup'] or [c.get('id') for c in value.get('cases',[])]!=[c['id'] for c in scene['cases']]):
+        raise ValueError('Scene timing receipt differs from the declared timing plan')
+    max_cv=plan.get('max_cv',.1); min_gain=plan.get('min_gain',.03); cases={}
+    for case in value['cases']:
+        rounds=[]
+        for index,row in enumerate(case.get('rounds',[])):
+            if row.get('order')!=(['baseline','candidate'] if index%2==0 else ['candidate','baseline']):
+                raise ValueError('Scene timing rounds must alternate baseline/candidate order')
+            pair={}
+            for role in ('baseline','candidate'):
+                samples=row.get(role)
+                if (not isinstance(samples,list) or len(samples)!=plan['samples'] or
+                    any(not isinstance(v,(int,float)) or isinstance(v,bool) or not math.isfinite(v) or v<0 for v in samples)):
+                    raise ValueError('Invalid scene GPU timing samples')
+                pair[role]=stats([float(v) for v in samples],max_cv)
+            rounds.append({'order':row['order'],**pair})
+        if len(rounds)!=plan['rounds']: raise ValueError('Incomplete scene timing rounds')
+        cases[case['id']]=paired_result(rounds,min_gain,max_cv,binary_identical=hashes['candidate'].lower()==hashes['baseline'].lower())
+    return {'cases':cases,'improved':all(c['improved'] for c in cases.values()),
+            'unstable':any(c['unstable'] or not c.get('comparable',True) for c in cases.values()),
+            'stable_power_state':value.get('d3d12_stable_power_state'),
+            'scope':'Whole SceneCapture2D GPU time of the declared views on this machine; the shader change is diluted by every other pass. Not a whole-game or packaged-runtime measurement.'}
 
 
 def verify_record(root,capture,node,record):
@@ -271,8 +304,12 @@ def validate(context,root,variant,probe_variant,scene_file,worker,engine,host_pr
                                'artifact_sha256':compiled['artifact_sha256'],'variant':vid}
             write_json(directory/'request.json',request)
             native_directory=directory/'render'
+            stable=bool(source_scene.get('timing',{}).get('stable_power_state'))
+            if stable and (backend!='d3d12' or not developer_mode()):
+                raise ValueError('stable_power_state needs D3D12 and Windows developer mode; without it D3D12 removes the device')
             response=worker.run(context,{'action':'RenderScene','engine':str(engine),'host_project':str(host_project),'source':str(directory/'request.json'),
-                'destination':str(native_directory),'backend':backend,'adapter':adapter,'feature_level':'sm5' if 'SM5' in capture['selection']['shader_format'] else 'sm6'})
+                'destination':str(native_directory),'backend':backend,'adapter':adapter,'feature_level':'sm5' if 'SM5' in capture['selection']['shader_format'] else 'sm6',
+                **({'stable_power_state':True} if stable else {})})
             if not response.get('ok'): raise ValueError(response.get('error','Unreal scene rendering failed'))
             # Keep native readbacks beside the request, with portable relative paths in the retained receipt.
             receipt=response['result']

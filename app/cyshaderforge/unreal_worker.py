@@ -77,6 +77,8 @@ def execute(request):
         level=request.get('feature_level','sm6')
         if level not in ('sm5','sm6') or (backend=='d3d12' and level!='sm6'): raise ValueError('Choose SM6 for D3D12 or SM5/SM6 for Vulkan')
         arguments += ['-AllowCommandletRendering','-'+backend,'-'+level,f"-graphicsadapter={int(request.get('adapter',0))}"]
+        # Opt-in; the caller has already checked D3D12 and Windows developer mode.
+        if action=='RenderScene' and request.get('stable_power_state') is True: arguments.append('-dpcvars=D3D12.StablePowerState=2')
     else: arguments.append('-nullrhi')
     # Unreal helper services may outlive the editor. They must never inherit a task log handle.
     result = subprocess.run(engine_command(executable,host,arguments), executable=str(executable), shell=False,
