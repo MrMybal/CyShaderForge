@@ -103,3 +103,9 @@ $env:CYSF_EXECUTION_TARGET = 'android'
 ```
 
 The [Unreal Android/XR workflow](UNREAL_ANDROID.md) now has separate real-device evidence: cooked Global Shader original/correct/wrong APKs, repeated scene readbacks in OpenXR, GPU capture/frame timing and MCP export/cleanup/reopen. Those proofs are explicitly scoped to the controlled host. General mobile Material contribution and whole-game performance still require representative validation.
+
+## Requested performance levels
+
+`benchmark.device_performance_levels` (`{"cpu": 0-5, "gpu": 0-5}`) requests `debug.oculus.cpuLevel` / `debug.oculus.gpuLevel` for timed runs only. The previous values are read first, the requested values are verified after `setprop`, and the originals are restored after each run, including on error or cancellation. Each `measurement.json` records `execution_conditions.performance_levels` (requested and restored values). Effective clocks are not read back.
+
+Trial on Quest 3 / Adreno 740 (scalar demo, 4 rounds × 2 sizes, unrolled candidate): the levels were applied and restored on all 16 timed runs, and the device returned to its original (empty) values. Dispersion was already very low without levels (CV ≈ 0.2 %). With 4/4 the paired-ratio CV went from 0.11 % to 0.09 % (medium) and from 0.065 % to 0.046 % (large), with the same speedups (×1.047 / ×1.043). This is not conclusive on its own. The option matters most for workloads with higher dispersion.

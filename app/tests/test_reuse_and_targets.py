@@ -213,3 +213,21 @@ def test_memory_index_is_a_disposable_cache_kept_in_sync(tmp_path):
     rebuilt = memory.search(strategy='redundant_math')['matches'][0]
     assert rebuilt['statistics'] == second['statistics'] and rebuilt['examples'] == second['examples']
     assert memory.related(BEFORE)[0]['function'] == 'Tint'
+
+
+def test_stable_power_state_is_refused_without_developer_mode(monkeypatch):
+    import pytest
+    from cyshaderforge import backend as module
+    from cyshaderforge.vulkan_backend import VulkanBackend
+    called = []
+    d3d12 = object.__new__(module.D3D12Backend)
+    d3d12.adapter, d3d12.debug, d3d12.dxc = 0, False, Path('dxc.exe')
+    d3d12.gpu = SimpleNamespace(run=lambda *a: called.append(a))
+    compiled = {'artifact': 'shader.bin', 'project': {'benchmark': {'warmup': 1, 'repetitions': 3, 'stable_power_state': True}}}
+    case = {'constants': [], 'count': 1}
+    monkeypatch.setattr(module, 'developer_mode', lambda: False)
+    with pytest.raises(ValueError, match='developer mode'):
+        d3d12.execute(CONTEXT, compiled, case, [], benchmark=True)
+    assert not called  # the worker never received a request that would remove the device
+    with pytest.raises(ValueError, match='D3D12-only'):
+        object.__new__(VulkanBackend).execute(CONTEXT, compiled, case, [], benchmark=True)

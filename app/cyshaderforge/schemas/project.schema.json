@@ -36,7 +36,9 @@
     "benchmark":{"type":"object","additionalProperties":false,"required":["cases","warmup","repetitions","rounds","max_cv","min_gain"],"properties":{
       "cases":{"type":"array","minItems":1,"uniqueItems":true,"items":{"type":"string"}},
       "warmup":{"type":"integer","minimum":1,"maximum":1000},"repetitions":{"type":"integer","minimum":5,"maximum":10000},
-      "rounds":{"type":"integer","minimum":2,"maximum":20},"max_cv":{"type":"number","exclusiveMinimum":0,"maximum":1},"min_gain":{"type":"number","minimum":0,"maximum":0.9}
+      "rounds":{"type":"integer","minimum":2,"maximum":20},"max_cv":{"type":"number","exclusiveMinimum":0,"maximum":1},"min_gain":{"type":"number","minimum":0,"maximum":0.9},
+      "stable_power_state":{"type":"boolean","default":false,"description":"D3D12 desktop only: ID3D12Device::SetStablePowerState during timed runs; requires Windows developer mode"},
+      "device_performance_levels":{"type":"object","additionalProperties":false,"required":["cpu","gpu"],"description":"Android/Quest only: debug.oculus.cpuLevel/gpuLevel requested during timed runs, then restored","properties":{"cpu":{"type":"integer","minimum":0,"maximum":5},"gpu":{"type":"integer","minimum":0,"maximum":5}}}
     }},
     "adjustable":{"type":"object","additionalProperties":true},
     "integration":{"type":"object","additionalProperties":true}

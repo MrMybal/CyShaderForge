@@ -94,6 +94,9 @@ static std::vector<Adapter> adapters() {
     }
     return result;
 }
+// Opt-in, D3D12 only: the orchestrator checks Windows developer mode first, since
+// SetStablePowerState without it removes the device instead of failing cleanly.
+static bool g_stable_power_state=false;
 struct Gpu {
     ComPtr<ID3D12Device> device; ComPtr<ID3D12CommandQueue> queue;
     ComPtr<ID3D12CommandAllocator> allocator; ComPtr<ID3D12GraphicsCommandList> list;
@@ -102,6 +105,7 @@ struct Gpu {
     explicit Gpu(IDXGIAdapter1* a, bool debug) {
         if(debug){ ComPtr<ID3D12Debug> d; check(D3D12GetDebugInterface(IID_PPV_ARGS(&d)),"D3D12 debug layer unavailable"); d->EnableDebugLayer(); }
         check(D3D12CreateDevice(a,D3D_FEATURE_LEVEL_12_0,IID_PPV_ARGS(&device)),"D3D12CreateDevice");
+        if(g_stable_power_state) check(device->SetStablePowerState(TRUE),"SetStablePowerState (requires Windows developer mode)");
         if(debug) check(device.As(&info_queue),"D3D12 debug info queue");
         D3D12_COMMAND_QUEUE_DESC q{}; q.Type=D3D12_COMMAND_LIST_TYPE_DIRECT;
         check(device->CreateCommandQueue(&q,IID_PPV_ARGS(&queue)),"CreateCommandQueue");
@@ -143,10 +147,16 @@ struct Gpu {
 #include "d3d_graphics.hpp"
 #include "d3d_compute.hpp"
 #include "d3d_ray_pipeline.hpp"
-static json run(const json& p) {
+static json run_selected(const json& p) {
     if(p.contains("pipeline")&&p.at("pipeline").value("type","")=="graphics") return run_graphics(p);
     if(p.contains("pipeline")&&p.at("pipeline").value("type","")=="raytracing") return run_ray_pipeline(p);
     return run_compute(p);
+}
+static json run(const json& p) {
+    g_stable_power_state=p.value("stable_power_state",false);
+    json result=run_selected(p);
+    if(g_stable_power_state && result.value("ok",false)) result["stable_power_state"]=true;
+    return result;
 }
 // D3D12's Map/Unmap range has to outlive the call, including timestamp readback.
 int wmain(int argc,wchar_t** argv) {

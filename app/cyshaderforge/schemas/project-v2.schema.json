@@ -664,6 +664,32 @@
           "type": "number",
           "minimum": 0,
           "maximum": 0.9
+        },
+        "device_performance_levels": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "cpu",
+            "gpu"
+          ],
+          "description": "Android/Quest only: debug.oculus.cpuLevel/gpuLevel requested during timed runs, then restored",
+          "properties": {
+            "cpu": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5
+            },
+            "gpu": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5
+            }
+          }
+        },
+        "stable_power_state": {
+          "type": "boolean",
+          "default": false,
+          "description": "D3D12 desktop only: ID3D12Device::SetStablePowerState during timed runs; requires Windows developer mode"
         }
       }
     },

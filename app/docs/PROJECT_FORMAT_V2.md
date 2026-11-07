@@ -124,6 +124,13 @@ Exemples : mrt (huit cibles, dernière entière), mrt-blend, blend, write-mask, 
 
 Les mappings s'appuient sur les contrats [D3D12 de copie des plans depth/stencil](https://microsoft.github.io/DirectX-Specs/d3d/PlanarDepthStencilDDISpec.html) et [Vulkan de multisampling](https://github.khronos.org/Vulkan-Site/samples/latest/samples/performance/msaa/README.html). Les deux backends partagent le projet et les oracles, avec leurs ressources et synchronisations propres.
 
+## Stabilité des mesures
+
+Deux champs facultatifs de `benchmark` ne s'appliquent qu'aux exécutions mesurées :
+
+- `stable_power_state` (D3D12 bureau) : `ID3D12Device::SetStablePowerState` dans le worker. Il est refusé avant tout lancement si le mode développeur Windows est désactivé, car D3D12 retirerait le périphérique. Il est refusé aussi en Vulkan.
+- `device_performance_levels` (Android/Quest) : niveaux CPU/GPU demandés puis restaurés ; voir [QUEST.md](QUEST.md#requested-performance-levels).
+
 ## Compilation sans replay
 
 `purpose: compile` permet tests et benchmark.cases vides. `cysf compile PROJET --destination NOUVEAU_DOSSIER` compile le shader ou le pipeline, sauvegarde les diagnostics et l’environnement et retourne `scope: compilation_only`, `validated: false`, `benchmarked: false`. `run` refuse ce projet. Aucune variante validée ou classement n’est créé.

@@ -22,6 +22,15 @@ class Backend(Protocol):
     def compile(self, context, project: dict, source_dir: Path, output: Path) -> dict: ...
     def execute(self, context, compiled: dict, case: dict, resources: list[dict], *, benchmark: bool,directory: Path|None=None) -> dict: ...
 
+def developer_mode() -> bool:
+    """ID3D12Device::SetStablePowerState removes the device unless Windows developer mode is on."""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,r'SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock') as key:
+            return winreg.QueryValueEx(key,'AllowDevelopmentWithoutDevLicense')[0]==1
+    except (ImportError,OSError):
+        return False
+
 def dxc_path(path: Path) -> str:
     """DXC needs extended Win32 paths for deep session/experiment directories."""
     value=str(path.resolve())
@@ -113,6 +122,9 @@ class D3D12Backend:
         if "groups" in case: request["groups"]=case["groups"]
         else: request["elements"]=case.get("elements",[case["count"],1,1])
         if 'pipeline' in compiled: request['pipeline']=execution_pipeline(compiled,directory)
+        if benchmark and config.get('stable_power_state'):
+            if not developer_mode(): raise ValueError('benchmark.stable_power_state requires Windows developer mode; without it D3D12 removes the device')
+            request['stable_power_state']=True
         response=self.gpu.run(context,request)
         if not response.get("ok"): raise CyToolError("BackendError",response.get("error","Worker failed"))
         # The requested adapter cannot silently be replaced after a device/driver change.

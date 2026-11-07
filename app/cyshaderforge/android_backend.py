@@ -16,6 +16,7 @@ class AndroidProcessWorker(ProcessWorker):
     def __init__(self,adb,runner,timeout):
         super().__init__([sys.executable,str(Path(__file__).with_name('android_worker.py'))],idle_timeout=timeout)
         self.adb,self.runner,self.remote_root=adb,runner,None
+        self.levels=None
         self._run_lock=threading.Lock()
 
     def run(self,context,parameters):
@@ -26,7 +27,7 @@ class AndroidProcessWorker(ProcessWorker):
             self.remote_root=root
             local=context.path('android-runs/'+root.rsplit('-',1)[1]+'/anchor').parent
             settings={'adb':str(self.adb.executable),'device':self.adb.serial,'runner':str(self.runner),
-                'root':root,'local':str(local),'timeout':max(1,self.idle_timeout-10)}
+                'root':root,'local':str(local),'timeout':max(1,self.idle_timeout-10),'levels':self.levels}
             return super().run(context,{**parameters,'_android':settings})
         finally:
             self.remote_root=None
@@ -80,7 +81,11 @@ class AndroidVulkanBackend(VulkanBackend):
     def execute(self,context,compiled,case,resources,*,benchmark=False,directory=None):
         # The shared native worker checks each stage, format and usage against this device.
         # Graphics readbacks use the same declared output mapping as compute resources.
-        return super().execute(context,compiled,case,resources,benchmark=benchmark,directory=directory)
+        # Requested Quest performance levels apply to timed runs only and are always restored.
+        levels=(compiled.get('project') or {}).get('benchmark',{}).get('device_performance_levels') if benchmark else None
+        self.gpu.levels=levels
+        try: return super().execute(context,compiled,case,resources,benchmark=benchmark,directory=directory)
+        finally: self.gpu.levels=None
 
     def capabilities(self,hardware):
         from .capabilities import describe

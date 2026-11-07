@@ -121,12 +121,35 @@ class Adb:
         if not RUN.fullmatch(root): raise ValueError('Refusing a non-owned Android cleanup path')
         self.shell('rm -rf -- '+root,timeout=5,check=False)
 
-    def invoke(self,runner,root,local,parameters=None,*,timeout=50,telemetry=True):
+    LEVEL_PROPERTIES=(('cpu','debug.oculus.cpuLevel'),('gpu','debug.oculus.gpuLevel'))
+
+    def set_levels(self,levels):
+        """Request Quest CPU/GPU levels; return the previous values for restore_levels."""
+        if set(levels)!={'cpu','gpu'} or any(type(levels[k]) is not int or not 0<=levels[k]<=5 for k in levels):
+            raise ValueError('Performance levels must be integers 0..5 for cpu and gpu')
+        previous={name:self.shell('getprop '+prop,check=False).stdout.strip() for name,prop in self.LEVEL_PROPERTIES}
+        for name,prop in self.LEVEL_PROPERTIES: self.shell(f'setprop {prop} {levels[name]}')
+        applied={name:self.shell('getprop '+prop,check=False).stdout.strip() for name,prop in self.LEVEL_PROPERTIES}
+        if applied!={k:str(v) for k,v in levels.items()}:
+            self.restore_levels(previous)
+            raise CyToolError('DeviceError','The device refused the requested performance levels')
+        return previous
+
+    def restore_levels(self,previous):
+        for name,prop in self.LEVEL_PROPERTIES:
+            value=previous.get(name,'')
+            if value and not value.isdigit(): raise ValueError('Unexpected previous performance level')
+            self.shell(f'setprop {prop} '+(value or '""'),check=False)
+        return {name:self.shell('getprop '+prop,check=False).stdout.strip() for name,prop in self.LEVEL_PROPERTIES}
+
+    def invoke(self,runner,root,local,parameters=None,*,timeout=50,telemetry=True,levels=None):
         if not RUN.fullmatch(root): raise ValueError('Invalid Android run path')
         local=Path(local); local.mkdir(parents=True,exist_ok=True)
         remote=self.deploy(runner); self.shell('mkdir -p '+root)
         uploads=0; pulls={}; request=json.loads(json.dumps(parameters)) if parameters is not None else None
+        previous_levels=None; restored_levels=None
         try:
+            if levels: previous_levels=self.set_levels(levels)
             telemetry_before=self.telemetry() if telemetry else None
             started=time.monotonic()
             if request is not None:
@@ -174,9 +197,16 @@ class Adb:
                     'pull_wall_ms':1000*(time.monotonic()-pull_start),'uploaded_bytes':uploads,
                     'scope':'ADB and process wall times excluded from Vulkan GPU timestamps'}
             if telemetry: response['execution_conditions']={'before':telemetry_before,'after':self.telemetry(),'scope':'Headless Vulkan under the ADB shell; not an Unreal scene or XR frame measurement'}
+            if levels:
+                restored_levels=self.restore_levels(previous_levels); previous_levels=None
+                response.setdefault('execution_conditions',{})['performance_levels']={'requested':levels,'restored_to':restored_levels,
+                    'scope':'debug.oculus.cpuLevel/gpuLevel requested for this timed run only; effective clocks are not read back'}
             write_json(local/'android-response.json',response)
             return response
         finally:
+            if previous_levels is not None:
+                try: self.restore_levels(previous_levels)
+                except CyToolError: pass
             # Device disconnection must not hide the initial compiler/execution error.
             for operation in (self.cancel,self.cleanup):
                 try: operation(root)

@@ -161,3 +161,24 @@ def test_transport_failure_still_stops_and_cleans_owned_job(tmp_path,failure):
         adb.invoke(artifact,ROOT,tmp_path/'logs',{'spirv':str(artifact),'resources':[{'output':str(tmp_path/'out')}]})
     assert adb.scripts[-1]=='rm -rf -- '+ROOT
     assert '/proc/$pid/cmdline' in adb.scripts[-2]
+
+
+def test_quest_performance_levels_are_verified_and_restored():
+    import pytest
+    from types import SimpleNamespace
+    from cyshaderforge.android_transport import Adb
+    props={'debug.oculus.cpuLevel':'','debug.oculus.gpuLevel':'2'}; refuse=[]
+    def shell(script,check=True,**_):
+        words=script.split()
+        if words[0]=='setprop':
+            if words[1] not in refuse: props[words[1]]='' if words[2]=='""' else words[2]
+            return SimpleNamespace(stdout='')
+        return SimpleNamespace(stdout=props[words[1]]+'\n')
+    adb=object.__new__(Adb); adb.shell=shell
+    previous=adb.set_levels({'cpu':4,'gpu':5})
+    assert previous=={'cpu':'','gpu':'2'} and props=={'debug.oculus.cpuLevel':'4','debug.oculus.gpuLevel':'5'}
+    assert adb.restore_levels(previous)=={'cpu':'','gpu':'2'}
+    refuse.append('debug.oculus.gpuLevel')
+    with pytest.raises(Exception,match='refused'): adb.set_levels({'cpu':3,'gpu':3})
+    assert props=={'debug.oculus.cpuLevel':'','debug.oculus.gpuLevel':'2'}  # rolled back
+    with pytest.raises(ValueError): adb.set_levels({'cpu':6,'gpu':1})

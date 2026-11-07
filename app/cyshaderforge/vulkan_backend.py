@@ -88,6 +88,8 @@ class VulkanBackend:
         return compile_pipeline(self,context,project,source_dir,output,response)
 
     def execute(self,context,compiled,case,resources,*,benchmark=False,directory=None):
+        if benchmark and (compiled.get('project') or {}).get('benchmark',{}).get('stable_power_state'):
+            raise ValueError('benchmark.stable_power_state is D3D12-only; on Quest use benchmark.device_performance_levels')
         config=compiled["project"]["benchmark"]
         request={"adapter":self.adapter,"debug":self.debug,"spirv":compiled["artifact"],"entry":compiled["project"]["source"]["entry"],
                  "resources":resources,"constants":case["constants"],"warmup":config["warmup"] if benchmark else 0,
