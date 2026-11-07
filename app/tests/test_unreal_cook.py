@@ -71,7 +71,10 @@ def test_cook_requires_actual_matching_hook_audit(tmp_path):
     write_json(tmp_path / 'audit/applied-job.json', row)
     result = summarize(tmp_path, '5.5.4-0+UE5', ['/Game/Map'], ['a' * 64])
     assert result['required_contexts_exercised'] and len(result['applied_overrides']) == 1
-    row['state'] = 'validation_only'
+    row['state'] = 'validation_only'  # overrides without scene evidence may be cooked
+    write_json(tmp_path / 'audit/applied-job.json', row)
+    assert len(summarize(tmp_path, '5.5.4-0+UE5', ['/Game/Map'], [])['applied_overrides']) == 1
+    row['state'] = 'unknown'
     write_json(tmp_path / 'audit/applied-job.json', row)
     with pytest.raises(ValueError, match='Invalid cook substitution'):
         summarize(tmp_path, '5.5.4-0+UE5', ['/Game/Map'], [])

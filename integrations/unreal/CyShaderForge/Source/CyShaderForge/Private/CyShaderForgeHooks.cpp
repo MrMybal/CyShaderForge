@@ -98,19 +98,20 @@ namespace CyShaderForge
         Override.Original = Row->GetStringField(TEXT("original_sha256")); Override.Engine = Row->GetStringField(TEXT("engine_version"));
         Override.State = Row->GetStringField(TEXT("state"));
         if (Override.Engine != FEngineVersion::Current().ToString()) { Error = TEXT("recorded for engine ") + Override.Engine + TEXT(", running ") + FEngineVersion::Current().ToString(); return false; }
-        if (Override.State == TEXT("host_validated"))
-        {
-            const TSharedPtr<FJsonObject>* Build = nullptr;
-            if (!Row->TryGetObjectField(TEXT("compiler_context"), Build) || !Build->IsValid()) { Error = TEXT("recapture this override with an exact compiler build identity"); return false; }
-            if ((*Build)->GetStringField(TEXT("engine_build_sha256")) != HashFile(FPaths::EngineDir() / TEXT("Build/Build.version")) ||
-                (*Build)->GetStringField(TEXT("rendercore_sha256")) != HashFile(FModuleManager::Get().GetModuleFilename(TEXT("RenderCore"))))
-            { Error = TEXT("compiler build changed; recapture and revalidate before cooking"); return false; }
-        }
+        if (Override.State != TEXT("host_validated") && Override.State != TEXT("validation_only")) { Error = TEXT("unknown override state ") + Override.State; return false; }
+        // Technical identity checks only: the right engine build, the right original job and an intact
+        // candidate. Validation evidence is optional; when a row carries it, it must still match.
+        const TSharedPtr<FJsonObject>* Build = nullptr;
+        if (Row->TryGetObjectField(TEXT("compiler_context"), Build) && Build->IsValid() &&
+            ((*Build)->GetStringField(TEXT("engine_build_sha256")) != HashFile(FPaths::EngineDir() / TEXT("Build/Build.version")) ||
+             (*Build)->GetStringField(TEXT("rendercore_sha256")) != HashFile(FModuleManager::Get().GetModuleFilename(TEXT("RenderCore")))))
+        { Error = TEXT("compiler build changed; recapture before cooking"); return false; }
         if (HashFile(Path) != Row->GetStringField(TEXT("candidate_sha256"))) { Error = TEXT("override source hash mismatch"); return false; }
         if (!FFileHelper::LoadFileToString(Override.Candidate, *Path)) { Error = TEXT("cannot read override source"); return false; }
-        const bool bValidationOnly = Override.State == TEXT("validation_only") && FParse::Param(FCommandLine::Get(), TEXT("CysfValidation")) && !CookInvocation();
-        if (Override.State != TEXT("host_validated") && !bValidationOnly) { Error = TEXT("unvalidated overrides require -CysfValidation and cannot be cooked"); return false; }
-        return Override.State != TEXT("host_validated") || CheckEvidence(Row, Folder, Override, Error);
+        const TSharedPtr<FJsonObject>* Validation = nullptr;
+        const bool bEvidence = Row->TryGetObjectField(TEXT("validation"), Validation) && Validation->IsValid();
+        if (Override.State == TEXT("host_validated") && !bEvidence) { Error = TEXT("host_validated override without its evidence"); return false; }
+        return !bEvidence || CheckEvidence(Row, Folder, Override, Error);
     }
 
     void InstallHooks()

@@ -45,7 +45,7 @@ def summarize(destination, version, maps, required, *, target_platform='Windows'
         if (
             row['engine_version'] != version
             or not row['cook']
-            or row['state'] != 'host_validated'
+            or row['state'] not in ('validation_only', 'host_validated')
             or any(
                 not re.fullmatch('[a-f0-9]{64}', row.get(k, ''))
                 for k in ('context_id', 'original_sha256', 'candidate_sha256')

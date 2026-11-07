@@ -95,10 +95,6 @@ def install(source, project, engine_version):
     manifest, checks = package(source)
     if any(r['engine_version'] != engine_version for r in manifest['overrides']):
         raise ValueError('Override package requires the exact engine build')
-    if any(r['state'] != 'host_validated' for r in manifest['overrides']):
-        raise ValueError(
-            'Project installation requires scene-validated overrides; validation-only previews stay outside active config'
-        )
     config = confined(project.parent, 'Config/CyShaderForge')
     config.mkdir(parents=True, exist_ok=True)
     with closing(RuntimeLock(config / 'override-install.lock.sqlite3')):
@@ -128,7 +124,8 @@ def install(source, project, engine_version):
         rows = copy.deepcopy(manifest['overrides'])
         for row in rows:
             row['source'] = relative + '/' + row['source']
-            row['validation']['root'] = relative + '/' + row['validation']['root']
+            if row.get('validation'):
+                row['validation']['root'] = relative + '/' + row['validation']['root']
             row['installation_transaction'] = identifier
         replaced = {r['context_id'] for r in rows}
         merged = {

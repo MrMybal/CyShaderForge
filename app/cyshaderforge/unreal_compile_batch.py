@@ -171,3 +171,78 @@ def run(context, worker, source, engine, host, destination, *, function_index=No
     )
     write_json(destination / 'assessment.json', report)
     return {'directory': str(destination), 'report': report, 'inputs': str(receipt)}
+
+
+def stage_overrides(batches, destination, *, skip_identical=True):
+    """Build one cook override package from completed native compilation batches.
+
+    `batches` lists (inputs_dir, results_dir) pairs: the snapshot written by a batch
+    (plan.json, job captures and candidates) and its native results. A job becomes an
+    override only when both programs compiled, the resource bindings are identical and the
+    candidate file still matches its compiled hash. Natively identical programs are skipped
+    (nothing to substitute). Rows carry no validation evidence ('validation_only').
+    """
+    destination = Path(destination).resolve()
+    if destination.exists():
+        raise ValueError('Choose a new override package directory')
+    rows, skipped = [], []
+    for inputs, results in batches:
+        inputs, results = Path(inputs).resolve(), Path(results).resolve()
+        for job in load_plan(inputs / 'plan.json')['jobs']:
+            folder = results / job['id']
+            original = json.loads((folder / 'original/compilation.json').read_text(encoding='utf-8-sig'))
+            candidate = json.loads((folder / 'candidate/compilation.json').read_text(encoding='utf-8-sig'))
+            capture = load_capture(Path(job['capture']))
+            reason = None
+            if not (original.get('compiled') and candidate.get('compiled')):
+                reason = 'not compiled'
+            elif original.get('bindings') != candidate.get('bindings'):
+                reason = 'resource binding ABI changed'
+            elif (
+                candidate.get('candidate_sha256') != digest(Path(job['candidate']))
+                or candidate.get('context_id') != capture['context_id']
+            ):
+                raise ValueError('Native batch result no longer matches its candidate/capture: ' + job['id'])
+            elif skip_identical and original.get('artifact_sha256') == candidate.get('artifact_sha256'):
+                reason = 'native program identical to the original'
+            if reason:
+                skipped.append({'context_id': capture['context_id'], 'job': job['id'], 'reason': reason})
+                continue
+            name = f"sources/{capture['context_id']}.hlsl"
+            target = confined(destination, name)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(job['candidate'], target)
+            rows.append(
+                {
+                    'context_id': capture['context_id'],
+                    'engine_version': capture['engine_version'],
+                    'original_sha256': capture['files'][capture['source']],
+                    'candidate_sha256': digest(target),
+                    'source': name,
+                    'state': 'validation_only',
+                    'selection': capture['selection'],
+                    'compiler_context': capture.get('compiler_context', {}),
+                    'native_output_hash': candidate.get('output_hash'),
+                }
+            )
+    if not 1 <= len(rows) <= 256:
+        raise ValueError(f'An override package holds 1 to 256 contexts, got {len(rows)}')
+    if len({r['context_id'] for r in rows}) != len(rows):
+        raise ValueError('Duplicate override contexts across batches')
+    write_json(destination / 'overrides.json', {'schemaVersion': 1, 'overrides': rows})
+    write_json(
+        destination / 'receipt.json',
+        {
+            'source': 'native_compile_batches',
+            'contexts': len(rows),
+            'skipped': skipped,
+            'outputs_validated': False,
+            'benchmarked': False,
+            'requires_engine_hooks': True,
+            'cook_tested': False,
+            'installed': False,
+        },
+    )
+    index = {p.relative_to(destination).as_posix(): digest(p) for p in sorted(destination.rglob('*')) if p.is_file()}
+    write_json(destination / 'checksums.json', index)
+    return {'directory': str(destination), 'overrides': len(rows), 'skipped': skipped}

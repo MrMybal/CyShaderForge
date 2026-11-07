@@ -153,3 +153,50 @@ def test_receipt_written_is_not_mistaken_for_compiler_success(tmp_path):
     assert not result['report']['jobs'][0]['candidate_compiled']
     assert not result['report']['jobs'][0]['binding_abi_passed']
     assert not result['report']['all_compiled_and_compatible']
+
+
+def test_stage_overrides_from_native_batches(tmp_path, monkeypatch):
+    from cyshaderforge import unreal_compile_batch as batch
+    from cyshaderforge.project import digest, write_json
+
+    captures = {}
+    jobs = []
+    for i, (abi_same, identical) in enumerate([(True, False), (False, False), (True, True)]):
+        capture = tmp_path / f'in/job-{i}/capture'
+        capture.mkdir(parents=True)
+        candidate = tmp_path / f'in/job-{i}/candidate.hlsl'
+        candidate.write_text(f'candidate {i}')
+        context = f'{i}' * 64
+        captures[str(capture)] = {
+            'context_id': context,
+            'engine_version': '5.5.3',
+            'files': {'source.hlsl': 'a' * 64},
+            'source': 'source.hlsl',
+            'selection': {'stage': 'pixel'},
+            'compiler_context': {'shader_format': 'SF_VULKAN_ES31_ANDROID'},
+        }
+        jobs.append({'id': f'job-{i}', 'capture': str(capture), 'candidate': str(candidate)})
+        for role in ('original', 'candidate'):
+            write_json(
+                tmp_path / f'out/job-{i}/{role}/compilation.json',
+                {
+                    'compiled': True,
+                    'context_id': context,
+                    'bindings': {'t0': 1} if (role == 'original' or abi_same) else {'t0': 2},
+                    'candidate_sha256': digest(candidate) if role == 'candidate' else 'a' * 64,
+                    'artifact_sha256': 'same' if identical or role == 'original' else 'new',
+                    'output_hash': role,
+                },
+            )
+    write_json(tmp_path / 'in/plan.json', {'schemaVersion': 1, 'jobs': jobs})
+    monkeypatch.setattr(batch, 'load_capture', lambda root: captures[str(root)])
+    result = batch.stage_overrides([(tmp_path / 'in', tmp_path / 'out')], tmp_path / 'package')
+    assert result['overrides'] == 1
+    assert sorted(s['reason'] for s in result['skipped']) == [
+        'native program identical to the original',
+        'resource binding ABI changed',
+    ]
+    from cyshaderforge import unreal_overrides
+
+    manifest, _ = unreal_overrides.package(tmp_path / 'package')
+    assert manifest['overrides'][0]['state'] == 'validation_only' and manifest['overrides'][0]['context_id'] == '0' * 64

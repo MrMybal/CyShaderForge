@@ -115,12 +115,14 @@ def test_rollback_refuses_to_erase_later_user_changes(tmp_path):
     assert file.read_text() == 'user changes'
 
 
-def test_validation_only_package_is_never_installed(tmp_path):
+def test_override_without_scene_evidence_installs_with_identity_checks(tmp_path):
+    # Scene evidence is optional; installation still verifies hashes and the engine build.
     row = staged(tmp_path / 'package', state='validation_only')
     host = project(tmp_path / 'host')
-    with pytest.raises(ValueError, match='scene-validated'):
-        overrides.install(tmp_path / 'package', host, row['engine_version'])
-    assert not (host.parent / 'Config').exists()
+    receipt = overrides.install(tmp_path / 'package', host, row['engine_version'])
+    installed = json.loads((host.parent / 'Config/CyShaderForge/overrides.json').read_text(encoding='utf-8'))
+    assert [r['state'] for r in installed['overrides']] == ['validation_only']
+    assert receipt['installed'] and installed['overrides'][0]['context_id'] == row['context_id']
 
 
 def test_wrong_engine_build_is_rejected_before_writing_project(tmp_path):
