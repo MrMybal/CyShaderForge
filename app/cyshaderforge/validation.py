@@ -98,6 +98,14 @@ def stats(samples: list[float], max_cv: float) -> dict:
     ordered = sorted(samples)
     under_resolution = any(v == 0 for v in samples)
     cv = stdev / mean if mean else None
+    # Stability is judged on the median and the MAD, like the gain itself. A rare
+    # preemption spike (e.g. the Quest compositor taking the GPU for one sample)
+    # inflates the mean-based CV without changing the typical execution time;
+    # frequent spikes still widen the MAD and mark the series unstable.
+    median = statistics.median(samples)
+    mad = statistics.median([abs(v - median) for v in samples])
+    robust_cv = 1.4826 * mad / median if median else None
+    outliers = sum(1 for v in samples if median and abs(v - median) > 3 * 1.4826 * mad + 1e-12)
     return {
         "n": len(samples),
         "median_us": statistics.median(samples),
@@ -107,7 +115,10 @@ def stats(samples: list[float], max_cv: float) -> dict:
         "p95_us": ordered[math.ceil(0.95 * len(ordered)) - 1],
         "stdev_us": stdev,
         "cv": cv,
-        "unstable": under_resolution or cv > max_cv,
+        "robust_cv": robust_cv,
+        "outliers": outliers,
+        "unstable": under_resolution or robust_cv is None or robust_cv > max_cv,
+        "dispersion": "robust_cv = 1.4826*MAD/median; cv is the mean-based coefficient, kept for reference",
         "under_resolution": under_resolution,
         "samples_us": samples,
     }

@@ -87,3 +87,11 @@ def test_identical_binaries_cannot_turn_measurement_drift_into_optimization():
     duplicate = paired_result(rounds, 0.03, 0.1, binary_identical=True)
     assert duplicate['rounds'] == rounds and not duplicate['improved'] and not duplicate['comparable']
     assert duplicate['gain_fraction'] is None and duplicate['speedup'] is None
+
+
+def test_rare_spike_does_not_mark_a_stable_series_unstable():
+    steady = [207.0 + 0.1 * (i % 5) for i in range(50)]
+    spiked = stats(steady + [927.0], 0.1)
+    assert spiked['cv'] > 0.1 and spiked['robust_cv'] < 0.01 and not spiked['unstable'] and spiked['outliers'] == 1
+    noisy = stats([100.0, 150.0, 60.0, 140.0, 90.0, 160.0, 70.0] * 7, 0.1)
+    assert noisy['unstable']  # genuinely dispersed timings stay unstable
