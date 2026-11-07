@@ -26,6 +26,19 @@ def same_program(candidate,reference):
         return (compiled['format'],compiled['sha256'],tuple((name,item['sha256'],item.get('entry'),item.get('profile')) for name,item in sorted(stages.items())))
     value=signature(candidate)
     return value is not None and value==signature(reference)
+
+def same_executable(candidate,reference):
+    """Like same_program, but SPIR-V modules that differ only in debug names/lines match.
+
+    Only the main module has static metrics; linked stages must still be byte-identical.
+    """
+    if same_program(candidate,reference): return True
+    if not candidate or not reference or candidate.get('format')!='spv' or reference.get('format')!='spv': return False
+    a=(candidate.get('spirv_metrics') or {}).get('normalized_sha256'); b=(reference.get('spirv_metrics') or {}).get('normalized_sha256')
+    if not a or a!=b: return False
+    stages=lambda c:tuple((n,i.get('sha256'),i.get('entry'),i.get('profile')) for n,i in sorted(c.get('pipeline',{}).get('stages',{}).items()))
+    if any(s[1] is None for s in stages(candidate)): return False
+    return stages(candidate)==stages(reference)
 def color_targets(pipeline): return pipeline.get('targets',[pipeline['target']] if 'target' in pipeline else [])
 
 def output_resources(project):

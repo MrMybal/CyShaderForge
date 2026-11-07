@@ -52,6 +52,20 @@ def verify_experiment(h: History,backend):
                 if digest(h.source_dir(v["id"])/dependency)!=hashes[dependency.replace("\\","/")]:
                     raise ValueError("An immutable include was modified")
 
+def duplicate_program(h: History, vid: str, compiled: dict):
+    """Return the earliest finished variant compiled to the same executable program."""
+    from .pipeline import same_executable
+    for other in h.variants():
+        if other["id"]==vid or other["status"] not in VALID or other["status"]=="baseline": continue
+        previous=other["result"].get("compilation")
+        if previous and same_executable(compiled,previous): return other["id"]
+    return None
+
+def skipped_benchmark(identical: bool, duplicate: str|None) -> dict:
+    return {"rounds":[],"skipped":True,"binary_identical":bool(identical),"duplicate_of":duplicate,
+            "speedup":None,"gain_fraction":None,"paired_ratio_cv":None,"unstable":False,"improved":False,"comparable":False,
+            "criterion":"identical compiled program; GPU timing is not repeated and cannot establish an optimization gain"}
+
 def compare_outputs(project,expected: dict,actual: dict) -> dict:
     checks={}
     for r in output_resources(project):
@@ -120,9 +134,23 @@ def evaluate(context,h: History,backend: Backend,*,parent: str|None,candidate: s
             if digest(Path(artifact))!=baseline_compiled["sha256"]: raise ValueError("Baseline artifact changed")
             for item in baseline_compiled.get('pipeline',{}).get('stages',{}).values():
                 if digest(Path(item['artifact']))!=item['sha256']: raise ValueError('Baseline pipeline stage artifact changed')
-        from .pipeline import same_program
-        identical=bool(parent) and same_program(compiled,baseline_compiled)
-        if parent: result['binary_identical_to_reference']=identical
+        from .pipeline import same_program,same_executable
+        identical=bool(parent) and same_executable(compiled,baseline_compiled)
+        if parent:
+            result['binary_identical_to_reference']=identical
+            if identical and not same_program(compiled,baseline_compiled): result['identity']='spirv_without_debug_instructions'
+        duplicate=None if not parent or identical else duplicate_program(h,vid,compiled)
+        if duplicate: result['duplicate_of']=duplicate
+        if identical or duplicate:
+            # The GPU executes exactly the same program as an already measured
+            # node: repeating paired timings costs GPU time and cannot add a gain.
+            for case in benchmark_cases:
+                result["benchmarks"][case["id"]]=skipped_benchmark(identical,duplicate)
+            if identical: reason="Correct on tested cases; compiled program identical to reference; benchmark skipped, no optimization gain"
+            else: reason=f"Correct on tested cases; compiled program identical to variant {duplicate}; benchmark skipped, see that variant"
+            h.finish(vid,"valid_intermediate",reason,result)
+            context.log(f"{vid}: valid_intermediate (benchmark skipped, {'reference' if identical else duplicate} binary)")
+            return vid
         for ci,case in enumerate(benchmark_cases):
             rounds=[]
             for ri in range(config["rounds"] if parent else 1):

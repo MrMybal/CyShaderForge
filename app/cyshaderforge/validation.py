@@ -2,30 +2,48 @@
 import math
 import struct
 import statistics
+import numpy as np
 from .project import TYPES
 from .resources import fields,stride,category
 
 def compare(reference: bytes, candidate: bytes, dtype: str, rules: dict) -> dict:
+    """Element-wise comparison, vectorized so full-resolution readbacks stay fast.
+
+    Integers are exact. Floats pass when |a-b| <= absolute + relative*|a|;
+    nonfinite values pass only under nonfinite='same' with identical classes.
+    """
     scalar_bytes=struct.calcsize(TYPES[dtype])
     if len(reference)!=len(candidate) or len(reference)%scalar_bytes:
         return {"passed":False,"reason":"byte_length", "reference_bytes":len(reference),"candidate_bytes":len(candidate)}
-    fmt="<"+TYPES[dtype]; failures=0; max_abs=0.; max_rel=0.; first=[]
-    for index, (a,b) in enumerate(zip(struct.iter_unpack(fmt,reference),struct.iter_unpack(fmt,candidate))):
-        a,b=a[0],b[0]
-        if not dtype.startswith('float'): ok=a==b; absolute=abs(a-b); relative=absolute/max(abs(a),1)
-        elif not math.isfinite(a) or not math.isfinite(b):
-            ok=rules["nonfinite"]=="same" and ((math.isnan(a) and math.isnan(b)) or a==b)
-            absolute=0 if ok else math.inf; relative=absolute
+    native=np.dtype("<"+TYPES[dtype])
+    a=np.frombuffer(reference,dtype=native); b=np.frombuffer(candidate,dtype=native)
+    if not dtype.startswith('float'):
+        bad=np.flatnonzero(a!=b)
+        # Python integers avoid uint64/int64 wrap-around in the reported deltas.
+        deltas=[(abs(int(a[i])-int(b[i])),max(abs(int(a[i])),1)) for i in bad]
+        max_abs=max((d for d,_ in deltas),default=0.); max_rel=max((d/s for d,s in deltas),default=0.)
+    else:
+        x=a.astype(np.float64); y=b.astype(np.float64)
+        finite=np.isfinite(x)&np.isfinite(y)
+        with np.errstate(invalid='ignore',over='ignore',divide='ignore'):
+            absolute=np.where(finite,np.abs(x-y),0.)
+            ok_finite=absolute<=rules["absolute"]+rules["relative"]*np.abs(x)
+            relative=np.where(x!=0,absolute/np.where(x!=0,np.abs(x),1.),np.where(absolute==0,0.,np.inf))
+        if rules["nonfinite"]=="same":
+            ok_nonfinite=(np.isnan(x)&np.isnan(y))|(x==y)
         else:
-            absolute=abs(a-b); relative=absolute/abs(a) if a else (0 if not absolute else math.inf)
-            ok=absolute <= rules["absolute"] + rules["relative"]*abs(a)
-        max_abs=max(max_abs,absolute); max_rel=max(max_rel,relative)
-        if not ok:
-            failures+=1
-            if len(first)<8: first.append({"index":index,"reference":repr(a),"actual":repr(b)})
-    def finite(x): return x if math.isfinite(x) else str(x)
-    return {"passed":failures==0,"elements":len(reference)//scalar_bytes,"failed_elements":failures,
-            "max_absolute":finite(max_abs),"max_relative":finite(max_rel),"first_mismatches":first}
+            ok_nonfinite=np.zeros(x.shape,dtype=bool)
+        ok=np.where(finite,ok_finite,ok_nonfinite)
+        nonfinite_bad=~finite&~ok_nonfinite
+        absolute=np.where(nonfinite_bad,np.inf,np.where(finite,absolute,0.))
+        relative=np.where(nonfinite_bad,np.inf,np.where(finite,relative,0.))
+        bad=np.flatnonzero(~ok)
+        max_abs=float(absolute.max()) if absolute.size else 0.
+        max_rel=float(relative.max()) if relative.size else 0.
+    first=[{"index":int(i),"reference":repr(a[i].item()),"actual":repr(b[i].item())} for i in bad[:8]]
+    def finite_value(value): return value if math.isfinite(value) else str(value)
+    return {"passed":bad.size==0,"elements":len(reference)//scalar_bytes,"failed_elements":int(bad.size),
+            "max_absolute":finite_value(max_abs),"max_relative":finite_value(max_rel),"first_mismatches":first}
 
 def compare_resource(reference,candidate,resource,rules):
     layout=fields(resource)
@@ -35,7 +53,7 @@ def compare_resource(reference,candidate,resource,rules):
     checks={}
     for field in layout:
         offset=field['offset']; length=struct.calcsize(TYPES[field['dtype']])*field.get('components',1)
-        extract=lambda data:b''.join(data[i+offset:i+offset+length] for i in range(0,len(data),size))
+        extract=lambda data:np.frombuffer(data,dtype=np.uint8).reshape(-1,size)[:,offset:offset+length].tobytes()
         checks[field['name']]=compare(extract(reference),extract(candidate),field['dtype'],rules)
     return {'passed':all(v['passed'] for v in checks.values()),'records':len(reference)//size,'fields':checks,'padding':'ignored; field offsets/types are compared'}
 

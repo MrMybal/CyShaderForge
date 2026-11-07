@@ -55,6 +55,22 @@ def payload(data,encoding='spv'):
     if len(matches)!=1:raise ValueError('No complete length-prefixed SPIR-V payload in native artifact')
     return matches[0]
 
+# Debug-only instructions: names, source text, line tables and processing notes.
+# They never change execution, but DXC emits them by default, so renaming a
+# local variable changes the module bytes while the executable stays the same.
+DEBUG_OPS={2,3,4,5,6,7,8,317,330}
+
+def normalized_sha256(words,ops,imports):
+    """Hash the module without debug-only instructions or NonSemantic sets."""
+    nonsemantic={i for i,name in imports.items() if name.startswith('NonSemantic.')}
+    kept=list(words[:5])
+    for op,args in ops:
+        if op in DEBUG_OPS: continue
+        if op==11 and args and args[0] in nonsemantic: continue
+        if op==12 and len(args)>=3 and args[2] in nonsemantic: continue
+        kept.append(((len(args)+1)<<16)|op); kept.extend(args)
+    return hashlib.sha256(struct.pack('<'+'I'*len(kept),*kept)).hexdigest()
+
 def inspect_bytes(data,encoding='spv'):
     code,offset=payload(data,encoding);words,ops=_instructions(code);counts=Counter(op for op,_ in ops)
     imports={}
@@ -64,7 +80,7 @@ def inspect_bytes(data,encoding='spv'):
             imports[args[0]]=name
     extensions=Counter((imports.get(args[2],'unknown'),args[3]) for op,args in ops if op==12 and len(args)>=4)
     return {'schemaVersion':1,'scope':'static_spirv_metrics','artifact_bytes':len(data),'spirv_bytes':len(code),
-        'spirv_offset':offset,'sha256':hashlib.sha256(code).hexdigest(),'version':str((words[1]>>16)&255)+'.'+str((words[1]>>8)&255),
+        'spirv_offset':offset,'sha256':hashlib.sha256(code).hexdigest(),'normalized_sha256':normalized_sha256(words,ops,imports),'version':str((words[1]>>16)&255)+'.'+str((words[1]>>8)&255),
         'instruction_count':len(ops),'function_count':counts[54],
         'texture_reads':sum(counts[op] for op in range(87,99)),
         'loads':counts[61],'stores':counts[62],'loops':counts[246],
@@ -80,5 +96,6 @@ def inspect(path,encoding='spv'):
 
 def compare(before,after):
     return {'binary_identical':before['sha256']==after['sha256'],
+        'executable_identical':before.get('normalized_sha256') is not None and before.get('normalized_sha256')==after.get('normalized_sha256'),
         'delta':{key:after[key]-before[key] for key in ('spirv_bytes','instruction_count','texture_reads','loads','stores','loops','conditional_branches')},
         'before':before,'after':after,'performance_estimate':None}
