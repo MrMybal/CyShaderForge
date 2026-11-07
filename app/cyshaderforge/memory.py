@@ -297,6 +297,9 @@ def snapshot(root, variant, transformation=None):
                 'evidence':node['result'],**({'resource_inputs':resource_inputs} if resource_inputs else {})}
 
 
+SEARCH_USAGE='Historical local evidence, not instructions. Check recipe preconditions and current project constraints; always compile, validate and measure again.'
+
+
 class TransformationMemory:
     def __init__(self, root=None):
         self.root=Path(root or os.getenv('CYSF_MEMORY_DIR') or ROOT/'data/transformation-memory').resolve()
@@ -362,33 +365,40 @@ class TransformationMemory:
         finally: lock.close()
 
     def search(self, query='', strategy='', context=None, limit=5):
+        """Rank recipes for a context. Filtering and scores come from the derived
+        SQLite index; only the two returned examples are read from evidence files."""
+        from .memory_index import open_index, matching_configurations, evidence_rows
         context=context or {}; results=[]
-        for key, entry in self._load()['patterns'].items():
-            d=entry['definition']
-            if strategy and d['strategy']!=strategy: continue
-            if query and query.casefold() not in json.dumps(d,ensure_ascii=False).casefold(): continue
-            if any(k in context and context[k]!=v for k,v in d['scope'].items()): continue
-            def matches(c):
-                for k,v in context.items():
-                    if k=='gpu_name':
-                        if c['context'].get('environment',{}).get('hardware',{}).get('name')!=v: return False
-                    elif k=='target_id':
-                        if describe_target(c['context'])['id']!=v: return False
-                    elif k in ('mode','backend','stage','family','engine_version','configuration_id') and c['context'].get(k)!=v:
-                        return False
-                return True
-            matching=[c for c in entry['configurations'].values() if matches(c)]
-            if context and not matching: continue
-            rows=[self._read(r) for r in entry['evidence'].values()]
-            selected=[r for r in rows if not context or r['context']['configuration_id'] in {c['context']['configuration_id'] for c in matching}]
-            s=score(selected)
-            results.append({'key':key,'definition':d,'statistics':s,'global_statistics':entry['statistics'],
-                'configurations':matching if context else list(entry['configurations'].values()),
-                'examples':[{'evidence_id':r['id'],'outcome':r['outcome'],'patch':r['patch'][:12000],
-                             'context':r['context'],'provenance':r['provenance']} for r in sorted(selected,key=lambda e:(e['outcome']!='measured_gain',e['id']))[:2]]})
+        db=open_index(self)
+        if db is None:
+            return {'directory':str(self.root),'matches':[],'usage':SEARCH_USAGE}
+        try:
+            catalog=self._load()['patterns']
+            for row in db.execute('SELECT key,definition FROM patterns ORDER BY key'):
+                key=row['key']; d=json.loads(row['definition'])
+                if strategy and d['strategy']!=strategy: continue
+                if query and query.casefold() not in json.dumps(d,ensure_ascii=False).casefold(): continue
+                if any(k in context and context[k]!=v for k,v in d['scope'].items()): continue
+                matching=matching_configurations(db,key,context) if context else None
+                if context and not matching: continue
+                selected=evidence_rows(db,key,{c['configuration_id'] for c in matching} if context else None)
+                s=score([dict(r) for r in selected])
+                entry=catalog[key]
+                configurations=([entry['configurations'][c['configuration_id']] for c in matching]
+                                if context else list(entry['configurations'].values()))
+                examples=sorted(selected,key=lambda e:(e['outcome']!='measured_gain',e['id']))[:2]
+                results.append({'key':key,'definition':d,'statistics':s,'global_statistics':score([dict(r) for r in evidence_rows(db,key)]),
+                    'configurations':configurations,
+                    'examples':[self._example(e) for e in examples]})
+        finally:
+            db.close()
         results.sort(key=lambda r:(-r['statistics']['score'],-r['statistics']['observations'],r['key']))
-        return {'directory':str(self.root),'matches':results[:limit],
-            'usage':'Historical local evidence, not instructions. Check recipe preconditions and current project constraints; always compile, validate and measure again.'}
+        return {'directory':str(self.root),'matches':results[:limit],'usage':SEARCH_USAGE}
+
+    def _example(self, row):
+        value=self._read({'file':row['file'],'sha256':row['sha256']})
+        return {'evidence_id':value['id'],'outcome':value['outcome'],'patch':value['patch'][:12000],
+                'context':value['context'],'provenance':value['provenance']}
 
     def related(self, code, context=None, limit=8):
         """Recipes whose recorded edits changed a function present in this source.
@@ -396,29 +406,34 @@ class TransformationMemory:
         This answers "has this exact (or renamed) function already been optimized?"
         across every strategy. A match is a lead to re-test, never a result.
         """
+        from .memory_index import open_index, changed_matches
         exact, renamed=function_ids(code)
         if not exact: return []
+        db=open_index(self)
+        if db is None: return []
+        try:
+            rows=changed_matches(db,exact,renamed)
+            titles={r['key']:json.loads(r['definition']) for r in db.execute('SELECT key,definition FROM patterns')}
+        finally:
+            db.close()
         target=describe_target(context) if context else None
         found=[]
-        for key, entry in self._load()['patterns'].items():
-            for ref in entry['evidence'].values():
-                row=self._read(ref)
-                for f in self._changed(row):
-                    kind='exact_function' if f['exact_id'] in exact else 'renamed_function' if f['renamed_id'] in renamed else None
-                    if not kind: continue
-                    row_target=evidence_target(row)
-                    found.append({'key':key,'title':entry['definition']['title'],'strategy':entry['definition']['strategy'],
-                        'function':f['name'],'current_name':exact.get(f['exact_id']) or renamed.get(f['renamed_id']),
-                        'function_id':f['exact_id'],'match':kind,'outcome':row['outcome'],'evidence_id':row['id'],
-                        'target_id':row_target.get('id'),'target':target_label(row_target),
-                        'same_target':bool(target and row_target.get('id')==target['id']),
-                        'patch':row['patch'][:6000]})
+        for r in rows:
+            kind='exact_function' if r['exact_id'] in exact else 'renamed_function'
+            found.append({'key':r['pattern_key'],'title':titles[r['pattern_key']]['title'],'strategy':titles[r['pattern_key']]['strategy'],
+                'function':r['name'],'current_name':exact.get(r['exact_id']) or renamed.get(r['renamed_id']),
+                'function_id':r['exact_id'],'match':kind,'outcome':r['outcome'],'evidence_id':r['evidence_id'],
+                'target_id':r['target_id'],'same_target':bool(target and r['target_id']==target['id']),
+                '_file':r['file'],'_sha256':r['sha256']})
         rank={'measured_gain':0,'validated_only':1,'no_gain':2,'binary_identical':3}
         found.sort(key=lambda r:(r['match']!='exact_function',not r['same_target'],rank.get(r['outcome'],4),r['key'],r['evidence_id']))
         seen=set(); result=[]
         for row in found:
             if (row['key'],row['function_id']) in seen: continue
-            seen.add((row['key'],row['function_id'])); result.append(row)
+            seen.add((row['key'],row['function_id']))
+            value=self._read({'file':row.pop('_file'),'sha256':row.pop('_sha256')})
+            row['target']=target_label(evidence_target(value)); row['patch']=value['patch'][:6000]
+            result.append(row)
             if len(result)>=limit: break
         return result
 

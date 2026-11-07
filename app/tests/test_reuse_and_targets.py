@@ -194,3 +194,22 @@ def test_memory_finds_same_target_and_already_optimized_functions(tmp_path):
     # Re-recording the same attempt must not create a second observation.
     again = memory.record(tmp_path / 'old', variant, RECIPE)
     assert not again['recorded']
+
+
+def test_memory_index_is_a_disposable_cache_kept_in_sync(tmp_path):
+    from cyshaderforge.memory_index import NAME
+    memory = TransformationMemory(tmp_path / 'memory')
+    assert memory.search()['matches'] == [] and memory.related(BEFORE) == []
+    memory.record(tmp_path / 'old', history(tmp_path / 'old', 'A'), RECIPE)
+    first = memory.search(strategy='redundant_math')['matches']
+    assert first[0]['statistics']['wins'] == 1 and (tmp_path / 'memory' / NAME).is_file()
+    # A second recorded attempt is visible immediately: memory.json changed.
+    memory.record(tmp_path / 'new', history(tmp_path / 'new', 'B'), RECIPE)
+    second = memory.search(strategy='redundant_math')['matches'][0]
+    assert second['statistics']['attempts'] == 2 and len(second['configurations']) == 2
+    # Deleting the index loses nothing; it is rebuilt from memory.json and evidence.
+    for path in (tmp_path / 'memory').glob(NAME + '*'):
+        path.unlink()
+    rebuilt = memory.search(strategy='redundant_math')['matches'][0]
+    assert rebuilt['statistics'] == second['statistics'] and rebuilt['examples'] == second['examples']
+    assert memory.related(BEFORE)[0]['function'] == 'Tint'

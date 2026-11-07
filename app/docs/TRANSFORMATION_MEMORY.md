@@ -10,6 +10,8 @@ Les opérations `candidate`, `propose`, `unreal_propose` et les itérations term
 
 `memory_record` importe aussi une variante déjà enregistrée, notamment un essai terminé par délai ou annulation. La référence originale ne constitue pas une transformation. Les sources, dépendances, données du projet et artefacts de compilation doivent encore correspondre à leurs empreintes. L’import ne demande pas le GPU ni la version du compilateur d’origine et ne relance aucune mesure. Si une écriture de mémoire échoue après un essai, l’historique de l’expérience reste disponible ; `memory_record` permet de réessayer.
 
+`memory.index.sqlite3` est un index dérivé de `memory.json` et des preuves : recherches, scores et fonctions déjà optimisées y sont lus par requêtes SQL, sans relire chaque preuve à chaque `prepare`. Il est reconstruit automatiquement (incrémentalement) dès que `memory.json` change et peut être supprimé sans perte ; dans un dossier en lecture seule, il est construit en mémoire.
+
 Le verrou SQLite CyToolsCore protège les écritures concurrentes, avec une erreur `Busy` si un autre processus écrit. Chaque fichier est remplacé atomiquement. Un arrêt avant la publication du catalogue peut laisser un fichier de preuve non référencé ; il ne compte pas dans les scores.
 
 ## Recette schématique
