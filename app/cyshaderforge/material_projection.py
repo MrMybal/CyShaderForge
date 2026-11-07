@@ -1,4 +1,4 @@
-"""Prepare a bounded emissive/opacity projection of a Material replay bundle."""
+"""Prepare a bounded projection (emissive/opacity or surface attributes) of a Material replay bundle."""
 
 from __future__ import annotations
 
@@ -12,7 +12,17 @@ from .pipeline import source_files
 from .project import confined, load_project, write_json
 
 
-def _project_source(code: str, width: int, height: int) -> str:
+# Frame expression per projection. 'surface' keeps BaseColor, Normal, Roughness and
+# Metallic live, so changes to those layers are compiled and timed, not optimized out.
+PROJECTIONS = {
+    'emissive': ' return float4(M.EmissiveColor,M.Opacity);',
+    'surface': ' return float4(M.BaseColor+M.Normal*0.5,M.Roughness+M.Metallic*0.5);',
+}
+
+
+def _project_source(code: str, width: int, height: int, projection: str = 'emissive') -> str:
+    if projection not in PROJECTIONS:
+        raise ValueError('Projection attributes must be one of: ' + ', '.join(PROJECTIONS))
     declaration = 'RWStructuredBuffer<float4> CysfOutputs : register(u0,space1);'
     if code.count(declaration) != 1 or code.count('float4 CysfMain(') != 1:
         raise ValueError('Expected the generated single-Material attribute replay wrapper')
@@ -26,7 +36,7 @@ def _project_source(code: str, width: int, height: int) -> str:
     if tail.count(' return float4(M.BaseColor,M.Opacity);') != 1:
         raise ValueError('Expected the original Material replay frame projection')
     tail = tail[: stores.start()] + tail[stores.end() :]
-    tail = tail.replace(' return float4(M.BaseColor,M.Opacity);', ' return float4(M.EmissiveColor,M.Opacity);')
+    tail = tail.replace(' return float4(M.BaseColor,M.Opacity);', PROJECTIONS[projection])
     # Change only the generated wrapper. Native Material code stays byte-for-byte.
     tail = tail.replace('float4(16,16,1./16,1./16)', f'float4({width},{height},1./{width},1./{height})')
     return (code[:main] + tail).replace(declaration, '', 1)
@@ -43,6 +53,7 @@ def prepare_projection(
     candidate=None,
     budget_bytes=32 * 1024**2,
     plan_only=False,
+    projection='emissive',
 ):
     """Keep declared files only, estimate trial storage before writing anything.
 
@@ -91,7 +102,7 @@ def prepare_projection(
     if any(c.get('expected') for c in selected):
         raise ValueError('Explicit output oracles must be regenerated for a changed projection')
     original = confined(project_file.parent, project['source']['file']).read_text(encoding='utf-8-sig')
-    projected = _project_source(original, width, height)
+    projected = _project_source(original, width, height, projection)
     candidate_code = None
     if candidate is not None:
         candidate = Path(candidate).resolve()
@@ -100,7 +111,7 @@ def prepare_projection(
         candidate_code = candidate.read_text(encoding='utf-8-sig')
         if candidate_code[candidate_code.index('float4 CysfMain(') :] != original[original.index('float4 CysfMain(') :]:
             raise ValueError('Candidate changed the replay wrapper; qualify it separately first')
-        candidate_code = _project_source(candidate_code, width, height)
+        candidate_code = _project_source(candidate_code, width, height, projection)
     source_names = set(source_files(project))
     if 'candidate.hlsl' in source_names:
         raise ValueError('The reserved candidate output name is a source dependency')
@@ -126,7 +137,8 @@ def prepare_projection(
         4 * bundle_bytes + 4 * source_bytes + executions * (4 * largest_input + 3 * width * height * 16) + 4 * 1024**2
     )
     plan = {
-        'scope': 'isolated_emissive_opacity_projection_only',
+        'scope': f'isolated_{projection}_projection_only',
+        'projection': projection,
         'validated': False,
         'benchmarked': False,
         'source_project': str(project_file),

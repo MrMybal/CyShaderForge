@@ -20,6 +20,12 @@ def main():
     parser.add_argument('--height', type=int, default=128)
     parser.add_argument('--budget-mib', type=int, default=32)
     parser.add_argument('--plan-only', action='store_true')
+    parser.add_argument(
+        '--projection',
+        choices=['emissive', 'surface'],
+        default='emissive',
+        help='surface keeps BaseColor/Normal/Roughness/Metallic live in the projected frame',
+    )
     args = parser.parse_args()
     result = prepare_projection(
         args.project,
@@ -31,6 +37,7 @@ def main():
         candidate=args.candidate,
         budget_bytes=args.budget_mib * 1024**2,
         plan_only=args.plan_only,
+        projection=args.projection,
     )
     print(json.dumps(result, indent=2))
 

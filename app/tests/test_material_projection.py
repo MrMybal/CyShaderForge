@@ -155,3 +155,12 @@ def test_explicit_reference_output_requires_new_oracle(tmp_path):
     source.write_text(json.dumps(p))
     with pytest.raises(ValueError, match='oracles'):
         prepare_projection(source, tmp_path / 'projection', cases=['a'])
+
+
+def test_surface_projection_keeps_base_color_and_normal_live():
+    from cyshaderforge.material_projection import PROJECTIONS, _project_source
+    import pytest
+
+    assert 'M.Normal' in PROJECTIONS['surface'] and 'M.BaseColor' in PROJECTIONS['surface']
+    with pytest.raises(ValueError, match='Projection attributes'):
+        _project_source('', 16, 16, 'unknown')
