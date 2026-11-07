@@ -66,7 +66,9 @@ def test_real_ray_scene_cycle(tmp_path,name):
         assert len(selected['result']['validation'])==(6 if name.startswith('indexed-') else 12)
         assert all(c['passed'] and c['oracle']['passed'] for c in selected['result']['validation'].values())
         assert len(list((tmp_path/'export/pipeline').glob('*')))==(3 if name.startswith('indexed-') else 7)
-        measurements=list((tmp_path/'export/experiment').glob('variants/*/benchmark/**/measurement.json')); assert len(measurements)==5
+        # The equivalent candidate compiles to the reference program: only the reference is timed.
+        assert all(b['skipped'] and b['binary_identical'] for b in selected['result']['benchmarks'].values())
+        measurements=list((tmp_path/'export/experiment').glob('variants/*/benchmark/**/measurement.json')); assert len(measurements)==1
         for file in measurements:
             m=json.loads(file.read_text(encoding='utf8')); assert m['validation']['passed'] and not m.get('validation_errors',[])
             assert m['dispatch_kind']=='rays' and m['groups']==[5,3,5] and len(m['samples_us'])==7
