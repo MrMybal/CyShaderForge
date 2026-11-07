@@ -8,7 +8,7 @@
   "properties": {
     "key": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_.-]{0,127}$"},
     "title": {"type": "string", "minLength": 1, "maxLength": 256},
-    "strategy": {"enum": ["memory_access", "data_reuse", "shared_memory", "work_partition", "thread_groups", "loop_unroll", "redundant_math", "manual"]},
+    "strategy": {"enum": ["memory_access", "data_reuse", "shared_memory", "work_partition", "thread_groups", "loop_unroll", "redundant_math", "texture_fetch_reduction", "branch_restructuring", "uniform_specialization", "precision_reduction", "math_approximation", "manual"]},
     "recipe": {"type": "string", "minLength": 1, "maxLength": 16000},
     "preconditions": {"type": "array", "maxItems": 64, "items": {"type": "string", "maxLength": 2000}},
     "scope": {

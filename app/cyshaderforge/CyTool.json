@@ -623,6 +623,11 @@
                   "thread_groups",
                   "loop_unroll",
                   "redundant_math",
+                  "texture_fetch_reduction",
+                  "branch_restructuring",
+                  "uniform_specialization",
+                  "precision_reduction",
+                  "math_approximation",
                   "manual"
                 ]
               },
@@ -782,7 +787,7 @@
           "strategies": {
             "type": "array",
             "minItems": 1,
-            "maxItems": 7,
+            "maxItems": 12,
             "items": {
               "enum": [
                 "memory_access",
@@ -791,7 +796,12 @@
                 "work_partition",
                 "thread_groups",
                 "loop_unroll",
-                "redundant_math"
+                "redundant_math",
+                "texture_fetch_reduction",
+                "branch_restructuring",
+                "uniform_specialization",
+                "precision_reduction",
+                "math_approximation"
               ]
             }
           },
@@ -1052,7 +1062,12 @@
               "work_partition",
               "thread_groups",
               "loop_unroll",
-              "redundant_math"
+              "redundant_math",
+              "texture_fetch_reduction",
+              "branch_restructuring",
+              "uniform_specialization",
+              "precision_reduction",
+              "math_approximation"
             ],
             "default": "loop_unroll"
           }
@@ -1208,6 +1223,11 @@
                   "thread_groups",
                   "loop_unroll",
                   "redundant_math",
+                  "texture_fetch_reduction",
+                  "branch_restructuring",
+                  "uniform_specialization",
+                  "precision_reduction",
+                  "math_approximation",
                   "manual"
                 ]
               },
@@ -2675,7 +2695,12 @@
               "work_partition",
               "thread_groups",
               "loop_unroll",
-              "redundant_math"
+              "redundant_math",
+              "texture_fetch_reduction",
+              "branch_restructuring",
+              "uniform_specialization",
+              "precision_reduction",
+              "math_approximation"
             ],
             "default": "redundant_math"
           },
@@ -2794,6 +2819,11 @@
                   "thread_groups",
                   "loop_unroll",
                   "redundant_math",
+                  "texture_fetch_reduction",
+                  "branch_restructuring",
+                  "uniform_specialization",
+                  "precision_reduction",
+                  "math_approximation",
                   "manual"
                 ]
               },
@@ -3247,6 +3277,11 @@
                   "thread_groups",
                   "loop_unroll",
                   "redundant_math",
+                  "texture_fetch_reduction",
+                  "branch_restructuring",
+                  "uniform_specialization",
+                  "precision_reduction",
+                  "math_approximation",
                   "manual"
                 ]
               },

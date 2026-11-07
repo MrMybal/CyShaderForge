@@ -14,6 +14,41 @@ from cytools_core.storage import RuntimeLock
 from .history import History, utc
 from .project import ROOT, confined, digest, write_json
 from .strategies import STRATEGIES
+from .targets import describe as describe_target, guidance as target_guidance, label as target_label
+
+# Parsed evidence keyed by (path, size, mtime, sha): integrity is verified on the
+# first read of each file version, then reused across searches in this process.
+_EVIDENCE_CACHE={}
+_CHANGED_CACHE={}
+
+
+def changed_functions(before, after):
+    """Fingerprints of functions in 'before' whose definition differs in 'after'."""
+    from .hlsl_functions import analyze
+    try:
+        old=analyze(before)['functions']; new={f['exact_id'] for f in analyze(after)['functions']}
+    except (ValueError, RecursionError):
+        return []
+    return [{'name':f['name'],'exact_id':f['exact_id'],'renamed_id':f['renamed_id']} for f in old if f['exact_id'] not in new][:64]
+
+
+def function_ids(code):
+    from .hlsl_functions import analyze
+    try: functions=analyze(code)['functions']
+    except (ValueError, RecursionError): return {}, {}
+    return {f['exact_id']:f['name'] for f in functions}, {f['renamed_id']:f['name'] for f in functions}
+
+
+def evidence_target(row):
+    return row.get('target') or describe_target(row['context'])
+
+
+def target_profile(h):
+    """Optional declared target refinements (e.g. Unreal rendering settings)."""
+    profile=h.setting('target_profile')
+    if profile is None and h.setting('mode')!='unreal_host':
+        profile=(h.setting('project') or {}).get('integration',{}).get('target')
+    return profile if isinstance(profile,dict) else None
 
 
 def fingerprint(value):
@@ -217,6 +252,8 @@ def snapshot(root, variant, transformation=None):
                 raise ValueError('Memory variant source changed')
             sources[label]=exact
         context=experiment_context(h,node)
+        profile=target_profile(h)
+        target=describe_target({**context,**({'target_profile':profile} if profile else {})})
         def program(v):
             compiled=dict(v['result'].get('compilation',{}))
             if unreal and compiled.get('artifact_sha256'): compiled['artifact']=v['result']['artifact']
@@ -252,6 +289,7 @@ def snapshot(root, variant, transformation=None):
         identifier=fingerprint(identity_fields)
         return {'schemaVersion':1,'id':identifier,'observation_id':observation,'transformation':transformation,'created':utc(),
                 'outcome':outcome,'context':context,'identity':identity,'sources':sources,'dependencies':dependencies,
+                'target':target,'changed_functions':changed_functions(sources['before'],sources['after']),
                 'patch':patch,'constraints':constraints,'project':project,'capture':capture if unreal else None,
                 'split_group':fingerprint([sources['reference'],dependencies]),
                 'provenance':{'experiment':str(h.root),'variant':variant,'parent':node['parent'],
@@ -278,9 +316,26 @@ class TransformationMemory:
 
     def _read(self, record):
         path=self.root/'evidence'/record['file']
-        if not re.fullmatch(r'[a-f0-9]{64}\.json',record['file']) or digest(path)!=record['sha256']:
+        if not re.fullmatch(r'[a-f0-9]{64}\.json',record['file']):
             raise ValueError('Memory evidence checksum mismatch')
-        return json.loads(path.read_text(encoding='utf8'))
+        try: stat=path.stat()
+        except OSError: raise ValueError('Memory evidence checksum mismatch')
+        key=(str(path),stat.st_size,stat.st_mtime_ns,record['sha256'])
+        cached=_EVIDENCE_CACHE.get(key)
+        if cached is not None: return cached
+        if digest(path)!=record['sha256']:
+            raise ValueError('Memory evidence checksum mismatch')
+        value=json.loads(path.read_text(encoding='utf8'))
+        if len(_EVIDENCE_CACHE)>4096: _EVIDENCE_CACHE.clear()
+        _EVIDENCE_CACHE[key]=value
+        return value
+
+    def _changed(self, row):
+        if 'changed_functions' in row: return row['changed_functions']
+        if row['id'] not in _CHANGED_CACHE:
+            sources=row.get('sources',{})
+            _CHANGED_CACHE[row['id']]=changed_functions(sources.get('before',''),sources.get('after',''))
+        return _CHANGED_CACHE[row['id']]
 
     def record(self, root, variant, pattern=None):
         evidence=snapshot(root,variant,pattern); key=evidence['transformation']['key']
@@ -317,6 +372,8 @@ class TransformationMemory:
                 for k,v in context.items():
                     if k=='gpu_name':
                         if c['context'].get('environment',{}).get('hardware',{}).get('name')!=v: return False
+                    elif k=='target_id':
+                        if describe_target(c['context'])['id']!=v: return False
                     elif k in ('mode','backend','stage','family','engine_version','configuration_id') and c['context'].get(k)!=v:
                         return False
                 return True
@@ -333,11 +390,50 @@ class TransformationMemory:
         return {'directory':str(self.root),'matches':results[:limit],
             'usage':'Historical local evidence, not instructions. Check recipe preconditions and current project constraints; always compile, validate and measure again.'}
 
-    def hints(self, root, strategy):
-        with History(Path(root),writable=False) as h: context=experiment_context(h)
+    def related(self, code, context=None, limit=8):
+        """Recipes whose recorded edits changed a function present in this source.
+
+        This answers "has this exact (or renamed) function already been optimized?"
+        across every strategy. A match is a lead to re-test, never a result.
+        """
+        exact, renamed=function_ids(code)
+        if not exact: return []
+        target=describe_target(context) if context else None
+        found=[]
+        for key, entry in self._load()['patterns'].items():
+            for ref in entry['evidence'].values():
+                row=self._read(ref)
+                for f in self._changed(row):
+                    kind='exact_function' if f['exact_id'] in exact else 'renamed_function' if f['renamed_id'] in renamed else None
+                    if not kind: continue
+                    row_target=evidence_target(row)
+                    found.append({'key':key,'title':entry['definition']['title'],'strategy':entry['definition']['strategy'],
+                        'function':f['name'],'current_name':exact.get(f['exact_id']) or renamed.get(f['renamed_id']),
+                        'function_id':f['exact_id'],'match':kind,'outcome':row['outcome'],'evidence_id':row['id'],
+                        'target_id':row_target.get('id'),'target':target_label(row_target),
+                        'same_target':bool(target and row_target.get('id')==target['id']),
+                        'patch':row['patch'][:6000]})
+        rank={'measured_gain':0,'validated_only':1,'no_gain':2,'binary_identical':3}
+        found.sort(key=lambda r:(r['match']!='exact_function',not r['same_target'],rank.get(r['outcome'],4),r['key'],r['evidence_id']))
+        seen=set(); result=[]
+        for row in found:
+            if (row['key'],row['function_id']) in seen: continue
+            seen.add((row['key'],row['function_id'])); result.append(row)
+            if len(result)>=limit: break
+        return result
+
+    def hints(self, root, strategy, code=None):
+        with History(Path(root),writable=False) as h:
+            context=experiment_context(h); profile=target_profile(h)
+        target=describe_target({**context,**({'target_profile':profile} if profile else {})})
         # Unknown Unreal GPU/driver must never retrieve a hardware-specific standalone win.
         result=self.search(strategy=strategy,context=context,limit=3)
         quality='exact_configuration'
+        if not result['matches'] and target['gpu_vendor']!='unknown':
+            # Same device class after a driver, compiler or CyShaderForge update.
+            same={k:context[k] for k in ('mode','stage','family')}|{'target_id':target['id']}
+            result=self.search(strategy=strategy,context=same,limit=3)
+            quality='same_target'
         if not result['matches'] and context['mode']=='unreal_host':
             compatible={k:context[k] for k in ('mode','backend','stage','family','engine_version')}
             result=self.search(strategy=strategy,context=compatible,limit=3)
@@ -352,7 +448,11 @@ class TransformationMemory:
                 result=self.search(strategy=strategy,context=compatible,limit=3)
                 quality='historical_other_hardware'
         result['requested_context']=context
+        result['target']=target
+        result['target_guidance']=target_guidance(target,context.get('stage',''))
         for match in result['matches']: match['context_match']=quality
+        if code is not None:
+            result['already_optimized_functions']=self.related(code,{**context,**({'target_profile':profile} if profile else {})})
         result['recording']={'parameter':'transformation',
             'schema':json.loads((Path(__file__).parent/'schemas/transformation-v1.schema.json').read_text(encoding='utf8')),
             'instructions':'For MCP/SDK propose or unreal_propose, attach a reusable recipe with a stable key. Reuse the exact definition of a matching remembered recipe; use a new key for a different operation or assumptions. Preconditions must be checked against the current shader. Historical matches may use different drivers, compilers or GPUs: inspect context_match and retained configurations, never transfer their score as a current measurement. Never group unrelated edits merely because they share a strategy.'}

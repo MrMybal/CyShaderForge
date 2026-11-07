@@ -56,7 +56,7 @@ class FunctionLibrary:
             'original_dependency_ids':old['dependency_ids'],'candidate_dependency_ids':new['dependency_ids']}
         key=fingerprint(replacement)
         observation={'id':evidence['observation_id'],'experiment':str(Path(experiment).resolve()),'variant':variant,
-            'outcome':evidence['outcome'],'context':evidence['context'],'cases':sorted(expected),
+            'outcome':evidence['outcome'],'context':evidence['context'],'target':evidence.get('target'),'cases':sorted(expected),
             'comparison':project['comparison'],'constraints':project['constraints'],
             'test_project_sha256':fingerprint(project),'test_cases':project['tests'],
             'compilation':project['source'],'resources':project['resources'],'created':utc()}
@@ -77,17 +77,29 @@ class FunctionLibrary:
         return {'directory':str(self.directory),'entries':rows,'count':len(rows),
             'scope':'Reusable tested source edits; evidence is limited to its inputs/compiler/GPU. Target contexts require validation.'}
 
-    def hints(self,code):
-        ids={f['exact_id'] for f in analyze(code)['functions']};matches=[]
+    def hints(self,code,target=None):
+        """Exact replacements available for this source, best evidence on this target first."""
+        from .targets import describe,label
+        try:ids={f['exact_id'] for f in analyze(code)['functions']}
+        except ValueError as exc:return {'entries':[],'error':str(exc),'usage':'Function discovery failed; no replacement suggested.'}
+        target_id=(target or {}).get('id');matches=[]
+        rank={'measured_gain':0,'validated_only':1,'no_gain':2}
         for key,entry in self._load()['entries'].items():
             r=entry['replacement']
-            if r['original_id'] in ids:
-                matches.append({'key':key,'function_id':r['original_id'],'name':r['name'],
-                    'candidate':r['candidate'][:16000],'contract':r['contract'],
-                    'observations':[{'id':o['id'],'outcome':o['outcome'],'configuration_id':o['context']['configuration_id']} for o in entry['observations'].values()],
-                    'requires_target_validation':True})
-            if len(matches)==8:break
-        return {'entries':matches,'usage':'Reuse the exact edit and its test contract. Review target dependencies and compile/validate the complete Material; historical performance is not inherited.'}
+            if r['original_id'] not in ids:continue
+            observations=[]
+            for o in entry['observations'].values():
+                t=o.get('target') or describe(o['context'])
+                observations.append({'id':o['id'],'outcome':o['outcome'],'configuration_id':o['context']['configuration_id'],
+                    'target_id':t['id'],'target':label(t),'same_target':bool(target_id and t['id']==target_id)})
+            best=min(((not o['same_target'],rank.get(o['outcome'],3)) for o in observations),default=(True,3))
+            matches.append((best,key,{'key':key,'function_id':r['original_id'],'name':r['name'],
+                'candidate':r['candidate'][:16000],'contract':r['contract'],'observations':observations,
+                'measured_on_this_target':any(o['same_target'] and o['outcome']=='measured_gain' for o in observations),
+                'requires_target_validation':True}))
+        matches.sort(key=lambda m:(m[0],m[1]))
+        return {'entries':[m[2] for m in matches[:8]],'available':len(matches),
+            'usage':'Reuse the exact edit and its test contract. Prefer entries measured on this target; still compile/validate the complete shader here. Historical performance is not inherited.'}
 
     def apply(self,key,source,destination):
         item=self._load()['entries'].get(key)

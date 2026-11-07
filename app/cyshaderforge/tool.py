@@ -134,7 +134,7 @@ def create_runtime(data_dir,*,memory_dir=None,function_index_dir=None,**options)
     def search(context,p):
         from .optimize import optimize
         ids=optimize(context,p["experiment"],backend(context,p),iterations=p["iterations"],parent=p.get("parent") or None,
-                     strategies=p.get("strategies") or None,url=p.get("url") or None,model=p.get("model") or None,timeout=p.get("llm_timeout",120),memory=memory,function_index=functions)
+                     strategies=p.get("strategies") or None,url=p.get("url") or None,model=p.get("model") or None,timeout=p.get("llm_timeout",120),memory=memory,function_index=functions,function_library=function_library)
         return {"experiment":p["experiment"],"variants":ids,"report":report(Path(p["experiment"]))}
     def inspect(context,p): return {"report":report(Path(p["experiment"]))}
     def prepare(context,p):
@@ -148,10 +148,11 @@ def create_runtime(data_dir,*,memory_dir=None,function_index_dir=None,**options)
             from .pipeline import source_files
             deps={f:(directory/f).read_text(encoding="utf-8-sig") for f in source_files(project) if f!=project['source']['file']}
             feedback=[{"variant":v["id"],"status":v["status"],"reason":v["reason"]} for v in h.variants()[-5:]]
-            prompt=build_prompt(project,code,h.setting("environment")["hardware"],p["strategy"],feedback,deps)
+            remembered=memory.hints(p['experiment'],p['strategy'],code)
+            prompt=build_prompt(project,code,h.setting("environment")["hardware"],p["strategy"],feedback,deps,remembered['target'])
             prompt['function_reuse']=automatic(functions,context,context.path('functions.json'),project=project,source_root=directory)
-            prompt['transformation_memory']=memory.hints(p['experiment'],p['strategy'])
-            prompt['function_replacements']=function_library.hints(code)
+            prompt['transformation_memory']=remembered
+            prompt['function_replacements']=function_library.hints(code,remembered['target'])
             return {"parent":parent,"configuration_id":h.setting("configuration_id"),"prompt":prompt}
     def propose(context,p):
         pattern=recipe(p)
@@ -183,14 +184,16 @@ def create_runtime(data_dir,*,memory_dir=None,function_index_dir=None,**options)
         result=unreal.prepare(p['experiment'],p.get('parent') or None,p.get('strategy','redundant_math'))
         result['prompt']['function_reuse']=automatic(functions,context,context.path('functions.json'),unreal_root=p['experiment'],parent=result['parent'])
         with History(Path(p['experiment']),writable=False) as h:
-            result['prompt']['function_replacements']=function_library.hints((h.source_dir(result['parent'])/'source.hlsl').read_text(encoding='utf-8-sig'))
+            code=(h.source_dir(result['parent'])/'source.hlsl').read_text(encoding='utf-8-sig')
         if p.get('scene'):
             from .unreal_scene import load,resident
             scene=load(p['scene']); target=resident(scene,result['prompt']['selection'])
             if scene['engine_version']!=result['prompt']['engine_version']: raise ValueError('Scene engine build differs from shader capture')
             result['prompt']['scene_context']={'description':scene,'resident_output_hash':target,
                 'validation':'Requires a separately compiled deliberately different probe visible in every camera or UI dimension/tint case; final RGBA outputs only'}
-        result['prompt']['transformation_memory']=memory.hints(p['experiment'],p.get('strategy','redundant_math'))
+        result['prompt']['transformation_memory']=memory.hints(p['experiment'],p.get('strategy','redundant_math'),code)
+        result['prompt']['function_replacements']=function_library.hints(code,result['prompt']['transformation_memory']['target'])
+        result['prompt']['target']=result['prompt']['transformation_memory']['target_guidance']
         return result
     def get_unreal_worker(p):
         from .unreal_native_worker import UnrealNativeWorker
