@@ -41,6 +41,14 @@ an optimization when the project explicitly targets float-precision materials.
 
 ## Inputs and comparisons
 
+The replay keeps its four seeded input sets unchanged and adds up to four
+domain edge sets (`--edge-cases`, default 4): zero, one, alternating ±1 and
+large preshader values, constant/checkerboard/gradient textures, a back face
+and a large game time. A Material whose own math is undefined on one of these
+sets (for example `log(0)`) rejects its reference under the `reject` policy;
+rerun with fewer edge sets and record the reason. `replay-origin.json` lists the
+selected edge sets.
+
 For a targeted HLSL function, use a small wrapper with explicit input resources
 and parameters. Run the original and the candidate against the same texture
 bytes, mip levels, sampler settings, coordinates and constants. Record every

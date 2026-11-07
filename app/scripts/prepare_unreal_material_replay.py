@@ -22,6 +22,12 @@ VERTEX = """struct V {float4 Position:SV_Position;float2 UV:TEXCOORD0;};
 V MainVS(uint id:SV_VertexID) {V v;v.UV=float2((id<<1)&2,id&2);v.Position=float4(v.UV*float2(2,-2)+float2(-1,1),0,1);return v;}
 """
 
+# (uv scale, uv offset, scalar, time, facing, constant-buffer mode, texture mode).
+# A Material whose own math is undefined on one of these sets (e.g. log(0))
+# rejects its reference; rerun with fewer --edge-cases and record why.
+EDGE_CASES=[(1,0,1,0,1,0,0),(1,0,1,1,1,1,1),(2,.5,1,.5,-1,'alternate','checker'),(8,.25,8,1000,1,8,'gradient')]
+
+
 def captured_compile_context(capture, metadata):
  """Preserve the actual target and Material LWC define, without guessing defaults."""
  capture=Path(capture)
@@ -39,7 +45,7 @@ def captured_compile_context(capture, metadata):
   'scope':'Controlled generated Material evaluation; captured LWC setting retained. Helper names alone do not prove executed LWC arithmetic.'}
 
 
-def prepare(capture, dest, dxc, inspector):
+def prepare(capture, dest, dxc, inspector, edge_cases=4):
  """Create a bounded pixel-evaluation bundle from a verified native capture."""
  from cyshaderforge.unreal import load_capture
  capture=Path(capture).resolve()
@@ -148,21 +154,34 @@ float4 CysfMain(CysfVertex Input):SV_Target0 {
   else:raise ValueError('Native input not adapted: '+str(bind['name'])+' type '+str(typ))
   resources.append(r)
  tests=[]
- for ci,(uvscale,offset,scalar,time,face) in enumerate([(1,0,1,0,1),(4,.17,.5,.25,1),(.125,-.2,2,3.5,1),(16,.93,.1,17,-1)]):
+ if type(edge_cases) is not int or not 0<=edge_cases<=len(EDGE_CASES):raise ValueError(f'edge_cases must be 0..{len(EDGE_CASES)}')
+ # The first four sets are unchanged so earlier replays stay reproducible.
+ # Edge sets probe the input domain: zero/one/negative/large preshader values,
+ # constant, checkerboard and gradient textures, back faces and large times.
+ cases=[(1,0,1,0,1,None,None),(4,.17,.5,.25,1,None,None),(.125,-.2,2,3.5,1,None,None),(16,.93,.1,17,-1,None,None)]+EDGE_CASES[:edge_cases]
+ for ci,(uvscale,offset,scalar,time,face,cb_mode,tex_mode) in enumerate(cases):
   buffers={};case_dir=dest/f'inputs/{ci}';case_dir.mkdir(parents=True,exist_ok=True)
   for ri,r in enumerate(resources):
    name=r['name'];typ=r['type']
    if typ=='sampler':continue
    p=case_dir/(name+'.bin')
    if name=='CysfReplay':
-    floats=[uvscale,uvscale,offset,-offset, .1,.2,1,face, .2+.2*ci,.7,.4,1, time,ci%8,.25, .3, 10+ci*5,10-ci,1+ci,0]+list([(1,0,0,0, 0,1,0,0, 0,0,1,0),(0,1,0,0, 0,0,1,0, 1,0,0,0),(1,0,0,0, 0,0,1,0, 0,-1,0,0),(.70710678,.70710678,0,0, -.40824829,.40824829,.81649658,0, .57735027,-.57735027,.57735027,0)][ci])
+    floats=[uvscale,uvscale,offset,-offset, .1,.2,1,face, .2+.2*ci,.7,.4,1, time,ci%8,.25, .3, 10+ci*5,10-ci,1+ci,0]+list([(1,0,0,0, 0,1,0,0, 0,0,1,0),(0,1,0,0, 0,0,1,0, 1,0,0,0),(1,0,0,0, 0,0,1,0, 0,-1,0,0),(.70710678,.70710678,0,0, -.40824829,.40824829,.81649658,0, .57735027,-.57735027,.57735027,0)][ci%4])
     data=struct.pack('<32f',*floats)
-   elif typ=='constant_buffer':data=struct.pack('<'+'f'*(r['byte_size']//4),*([scalar*(.4+((wi*13+ci*7)%19)/10) for wi in range(r['byte_size']//4)]))
+   elif typ=='constant_buffer':
+    words=r['byte_size']//4
+    if cb_mode is None:values=[scalar*(.4+((wi*13+ci*7)%19)/10) for wi in range(words)]
+    elif cb_mode=='alternate':values=[(-1. if wi%2 else 1.)*scalar for wi in range(words)]
+    else:values=[float(cb_mode)]*words
+    data=struct.pack('<'+'f'*words,*values)
    elif typ=='texture':
     from cyshaderforge.resources import element_count
-    rng=random.Random(1000+ri*31+ci);floats=[]
-    for ti in range(element_count(r,{'count':256})):
-     floats.extend([.1+.8*rng.random(),.1+.8*rng.random(),.1+.8*rng.random(),.1+.8*rng.random()])
+    rng=random.Random(1000+ri*31+ci);floats=[];count=element_count(r,{'count':256})
+    for ti in range(count):
+     if tex_mode is None:floats.extend([.1+.8*rng.random(),.1+.8*rng.random(),.1+.8*rng.random(),.1+.8*rng.random()])
+     elif tex_mode=='checker':floats.extend([float((ti+ti//8)%2)]*4)
+     elif tex_mode=='gradient':floats.extend([ti/max(count-1,1),1-ti/max(count-1,1),.5,1.])
+     else:floats.extend([float(tex_mode)]*4)
     data=struct.pack('<'+'f'*len(floats),*floats)
    else:buffers[name]={'generator':'fill','value':0};continue
    p.write_bytes(data);buffers[name]={'file':p.relative_to(dest).as_posix()}
@@ -171,7 +190,7 @@ float4 CysfMain(CysfVertex Input):SV_Target0 {
  project={'schemaVersion':2,'name':'Unreal Material generated evaluation / '+dest.name,'backend':'vulkan','source':{'file':'original.hlsl','entry':'CysfMain','profile':'ps_6_0','options':['-O3'],'dependencies':[]},'resources':resources,'pipeline':{'type':'graphics','stages':{'vertex':{'file':'vertex.hlsl','entry':'MainVS','profile':'vs_6_0','options':['-O3'],'dependencies':[]}},'draw':{'vertex_count':3,'instance_count':1,'topology':'triangle_list'},'attributes':[],'targets':[{'name':'Frame','format':'rgba32_float','extent':[16,16]}]},'tests':tests,'comparison':{'absolute':0,'relative':0,'nonfinite':'reject'},'constraints':{'allow_precision_change':False,'allow_approximation':False,'allow_thread_group_change':False,'preserved_precision_uses':_precision_uses(code),'preserved_intrinsic_calls':_approximate_calls(code)},'benchmark':{'cases':['input-0'],'warmup':8,'repetitions':11,'rounds':2,'max_cv':.15,'min_gain':.03}}
  project['integration']=compile_context
  write_json(dest/'project.cysf.json',project);load_project(dest/'project.cysf.json');check_source(project,dest)
- write_json(dest/'replay-origin.json',{'capture':str(capture.resolve()),'capture_sha256':hashlib.sha256(capture.read_bytes()).hexdigest(),'native_source_sha256':hashlib.sha256((capture.parent/metadata['source']).read_bytes()).hexdigest(),'selection':metadata['selection'],'input_scope':'Four synthetic identical-input sets with distinct preshader components, four surface orientations, initialized ResolvedView, UV footprints, texture values, preshader values, view time, vertex color and facing. Full generated CalcPixelMaterialInputs and helpers, no native lighting/scene replay.','adapted_subpass_inputs':[n for a,b,t,n in attachments],'outputs':'All scalar Material attributes plus post-evaluation normal/reflection state, 256 pixels. No precision changes, zero numeric tolerance.'})
+ write_json(dest/'replay-origin.json',{'edge_cases':[c[5:] for c in EDGE_CASES[:edge_cases]],'capture':str(capture.resolve()),'capture_sha256':hashlib.sha256(capture.read_bytes()).hexdigest(),'native_source_sha256':hashlib.sha256((capture.parent/metadata['source']).read_bytes()).hexdigest(),'selection':metadata['selection'],'input_scope':f'Four synthetic identical-input sets plus {edge_cases} domain edge sets, with distinct preshader components, four surface orientations, initialized ResolvedView, UV footprints, texture values, preshader values, view time, vertex color and facing. Full generated CalcPixelMaterialInputs and helpers, no native lighting/scene replay.','adapted_subpass_inputs':[n for a,b,t,n in attachments],'outputs':'All scalar Material attributes plus post-evaluation normal/reflection state, 256 pixels. No precision changes, zero numeric tolerance.'})
  return project
 
 
@@ -180,9 +199,10 @@ def main():
  parser.add_argument('--capture',type=Path,required=True,help='Verified native capture.json')
  parser.add_argument('--destination',type=Path,required=True,help='New project directory')
  parser.add_argument('--inspector',type=Path,default=ROOT/'runtime/build/Release/cysf-spirv-inspect.exe')
+ parser.add_argument('--edge-cases',type=int,default=4,choices=range(0,len(EDGE_CASES)+1),help='Domain edge input sets added to the four seeded sets (default 4)')
  args=parser.parse_args()
  if not args.inspector.is_file():parser.error('Build the cysf-spirv-inspect CMake target first')
- project=prepare(args.capture,args.destination.resolve(),find_spirv_dxc(),args.inspector.resolve())
+ project=prepare(args.capture,args.destination.resolve(),find_spirv_dxc(),args.inspector.resolve(),args.edge_cases)
  print(json.dumps({'project':str(args.destination.resolve()/'project.cysf.json'),
     'tests':[test['id'] for test in project['tests']],
     'scope':'Generated Material evaluation with synthetic identical inputs; native scene qualification is separate.'}))
