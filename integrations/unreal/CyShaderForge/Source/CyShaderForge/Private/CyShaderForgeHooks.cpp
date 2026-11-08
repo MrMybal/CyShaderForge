@@ -1,6 +1,8 @@
 #include "CyShaderForgeBridge.h"
 #include "Dom/JsonObject.h"
 #include "HAL/FileManager.h"
+#include "HAL/PlatformProcess.h"
+#include "Misc/DateTime.h"
 #include "Misc/FileHelper.h"
 #include "Misc/CommandLine.h"
 #include "Misc/EngineVersion.h"
@@ -27,6 +29,7 @@ namespace CyShaderForge
     FString HashFile(const FString&);
     FString HashText(const FString&);
     FString ContextIdentity(FShaderCompileJob&);
+    FString SourceText(const FShaderPreprocessOutput&);
     bool WriteJson(const FString&,const TSharedRef<FJsonObject>&);
     static FDelegateHandle PreprocessedHandle, KeyHandle;
     static FCriticalSection CaptureMutex;
@@ -36,6 +39,93 @@ namespace CyShaderForge
     static TArray<FRejected> Rejected;
     static TSet<FString> AppliedContexts;
     static FString ManifestHash, CaptureRoot, Filter, CaptureFormat, AuditRoot, AuditKey;
+    namespace Rules
+    {
+        const TCHAR* Version();
+        bool IsKnown(const FString& Rule);
+        bool Apply(const FString& Rule, const FString& ShaderType, FString& Source, FString& Reason);
+        bool FindMaterialFunction(const FString& Source, int32& Start, int32& End);
+        FString NormalizeMaterialFunction(const FString& Text);
+    }
+    // Platform rules, one file per shader format: Config/CyShaderForge/Rules/<ShaderFormat>.json.
+    struct FRuleStats { int32 Applied = 0; TMap<FString, int32> Skipped; };
+    static TMap<FString, TArray<FString>> PlatformRules;
+    static TMap<FString, FRuleStats> RuleStats;
+    static FString RulesHash;
+    // Validated Material code replacements, one manifest per shader format:
+    // Config/CyShaderForge/Materials/<ShaderFormat>.json -> {key: CalcPixelMaterialInputs text}.
+    static TMap<FString, TMap<FString, FString>> MaterialCode;
+
+    static void LoadMaterialCode(const FString& Folder, FString& Key)
+    {
+        TArray<FString> Files;
+        IFileManager::Get().FindFiles(Files, *(Folder / TEXT("Materials") / TEXT("*.json")), true, false);
+        Files.Sort();
+        for (const FString& Name : Files)
+        {
+            const FString Path = Folder / TEXT("Materials") / Name;
+            const FString Format = FPaths::GetBaseFilename(Name);
+            const auto Json = ReadJson(Path);
+            int32 Schema = 0; const TArray<TSharedPtr<FJsonValue>>* Rows = nullptr;
+            if (!Json.IsValid() || !Json->TryGetNumberField(TEXT("schemaVersion"), Schema) || Schema != 1 || !Json->TryGetArrayField(TEXT("replacements"), Rows))
+            {
+                UE_LOG(LogTemp, Error, TEXT("CyShaderForge Material code manifest %s is invalid and was ignored"), *Path);
+                continue;
+            }
+            TMap<FString, FString> Set;
+            for (const auto& Value : *Rows)
+            {
+                const TSharedPtr<FJsonObject> Row = Value.IsValid() ? Value->AsObject() : nullptr;
+                FString RowKey, Relative, Sha, Text;
+                if (!Row.IsValid() || !Row->TryGetStringField(TEXT("key"), RowKey) || !Row->TryGetStringField(TEXT("file"), Relative) || !Row->TryGetStringField(TEXT("sha256"), Sha))
+                {
+                    UE_LOG(LogTemp, Error, TEXT("CyShaderForge Material code row in %s is malformed and was ignored"), *Path);
+                    continue;
+                }
+                FString File = FPaths::ConvertRelativePathToFull(Folder / TEXT("Materials") / Relative); FPaths::NormalizeFilename(File);
+                if (Relative.Contains(TEXT("..")) || !File.StartsWith(Folder + TEXT("/")) || HashFile(File) != Sha || !FFileHelper::LoadFileToString(Text, *File))
+                {
+                    UE_LOG(LogTemp, Error, TEXT("CyShaderForge Material code %s refused: missing file or hash mismatch"), *RowKey);
+                    continue;
+                }
+                Key += Format + TEXT(":") + RowKey + TEXT("=") + Sha + TEXT(";");
+                Set.Add(RowKey, MoveTemp(Text));
+            }
+            if (Set.IsEmpty()) continue;
+            UE_LOG(LogTemp, Display, TEXT("CyShaderForge Material code for %s: %d replacement(s)"), *Format, Set.Num());
+            MaterialCode.Add(Format, MoveTemp(Set));
+        }
+    }
+
+    static void LoadPlatformRules(const FString& Folder, FString& Key)
+    {
+        TArray<FString> Files;
+        IFileManager::Get().FindFiles(Files, *(Folder / TEXT("Rules") / TEXT("*.json")), true, false);
+        Files.Sort();
+        for (const FString& Name : Files)
+        {
+            const FString Path = Folder / TEXT("Rules") / Name;
+            const FString Format = FPaths::GetBaseFilename(Name);
+            const auto Json = ReadJson(Path);
+            int32 Schema = 0; const TArray<TSharedPtr<FJsonValue>>* Items = nullptr;
+            if (!Json.IsValid() || !Json->TryGetNumberField(TEXT("schemaVersion"), Schema) || Schema != 1 || !Json->TryGetArrayField(TEXT("rules"), Items))
+            {
+                UE_LOG(LogTemp, Error, TEXT("CyShaderForge rule file %s is invalid and was ignored"), *Path);
+                continue;
+            }
+            TArray<FString> Set;
+            for (const auto& Item : *Items)
+            {
+                const FString Rule = Item.IsValid() ? Item->AsString() : FString();
+                if (Rules::IsKnown(Rule)) Set.AddUnique(Rule);
+                else UE_LOG(LogTemp, Error, TEXT("CyShaderForge rule '%s' in %s is unknown and was ignored"), *Rule, *Path);
+            }
+            if (Set.IsEmpty()) continue;
+            Key += Format + TEXT("=") + FString::Join(Set, TEXT(",")) + TEXT(";");
+            UE_LOG(LogTemp, Display, TEXT("CyShaderForge rules for %s: %s"), *Format, *FString::Join(Set, TEXT(", ")));
+            PlatformRules.Add(Format, MoveTemp(Set));
+        }
+    }
     static bool CookInvocation()
     {
         FString Run; FParse::Value(FCommandLine::Get(),TEXT("run="),Run);
@@ -140,6 +230,12 @@ namespace CyShaderForge
                 UE_LOG(LogTemp, Display, TEXT("CyShaderForge overrides: %d loaded, %d rejected"), Overrides.Num(), Rejected.Num());
             }
         }
+        {
+            FString Key;
+            LoadPlatformRules(Folder, Key);
+            LoadMaterialCode(Folder, Key);
+            if (!Key.IsEmpty()) RulesHash = HashText(Key + Rules::Version());
+        }
         FParse::Value(FCommandLine::Get(), TEXT("CysfCaptureDir="), CaptureRoot);
         FParse::Value(FCommandLine::Get(), TEXT("CysfShaderFilter="), Filter);
         FParse::Value(FCommandLine::Get(), TEXT("CysfShaderFormat="), CaptureFormat);
@@ -148,12 +244,24 @@ namespace CyShaderForge
         if (!AuditRoot.IsEmpty())
         {
             AuditRoot=FPaths::ConvertRelativePathToFull(AuditRoot);
-            checkf(!IFileManager::Get().DirectoryExists(*AuditRoot),TEXT("Choose a new compiler audit directory"));
+            // The same path can be given to every cook: an existing folder gets one dated
+            // subfolder per session, so two cooks never mix their reports.
+            if (IFileManager::Get().DirectoryExists(*AuditRoot))
+                AuditRoot = AuditRoot / FDateTime::Now().ToString(TEXT("%Y.%m.%d-%H.%M.%S")) + FString::Printf(TEXT("-%u"), FPlatformProcess::GetCurrentProcessId());
             IFileManager::Get().MakeDirectory(*AuditRoot,true);
+            UE_LOG(LogTemp, Display, TEXT("CyShaderForge audit folder: %s"), *AuditRoot);
             auto Session=MakeShared<FJsonObject>(); Session->SetNumberField(TEXT("schemaVersion"),1);
             Session->SetStringField(TEXT("engine_version"),FEngineVersion::Current().ToString());
             Session->SetBoolField(TEXT("cook"),CookInvocation()); Session->SetBoolField(TEXT("engine_hooks_compiled"),true);
             Session->SetStringField(TEXT("override_manifest_sha256"),ManifestHash);
+            auto RuleSets = MakeShared<FJsonObject>();
+            for (const auto& Pair : PlatformRules)
+            {
+                TArray<TSharedPtr<FJsonValue>> Names;
+                for (const FString& Rule : Pair.Value) Names.Add(MakeShared<FJsonValueString>(Rule));
+                RuleSets->SetArrayField(Pair.Key, Names);
+            }
+            Session->SetObjectField(TEXT("platform_rules"),RuleSets); Session->SetStringField(TEXT("rules_key"),RulesHash);
             Session->SetStringField(TEXT("plugin_sha256"),HashFile(FModuleManager::Get().GetModuleFilename(TEXT("CyShaderForge"))));
             Session->SetBoolField(TEXT("fresh_shader_key"),FParse::Param(FCommandLine::Get(),TEXT("CysfFreshShaderKey")));
             TArray<TSharedPtr<FJsonValue>> Loaded, Refused;
@@ -164,22 +272,28 @@ namespace CyShaderForge
                 Refused.Add(MakeShared<FJsonValueObject>(Item));
             }
             Session->SetArrayField(TEXT("loaded_overrides"), Loaded); Session->SetArrayField(TEXT("rejected_overrides"), Refused);
-            checkf(WriteJson(AuditRoot/TEXT("session.json"),Session),TEXT("Could not write compiler audit session"));
+            if (!WriteJson(AuditRoot/TEXT("session.json"),Session)) UE_LOG(LogTemp, Error, TEXT("CyShaderForge could not write the audit session in %s"), *AuditRoot);
             if (FParse::Param(FCommandLine::Get(),TEXT("CysfFreshShaderKey"))) AuditKey=HashText(AuditRoot);
         }
         KeyHandle = CysfEngine::ShaderMapKey().AddLambda([](FString& Key)
         {
             if (!ManifestHash.IsEmpty()) Key += TEXT("_CYSF_") + ManifestHash;
+            // The engine does not pass the platform here: a rule file changes every
+            // platform's key (one recompile, identical output off its format).
+            if (!RulesHash.IsEmpty()) Key += TEXT("_CYSFR_") + RulesHash;
             if (!AuditKey.IsEmpty()) Key += TEXT("_CYSF_AUDIT_") + AuditKey;
         });
         PreprocessedHandle = CysfEngine::Preprocessed().AddLambda([](FShaderCompileJob& Job)
         {
             if (!Job.PreprocessOutput.GetSucceeded()) return;
             const FString Name = Job.Input.ShaderName + TEXT(" ") + Job.Input.DebugGroupName + TEXT(" ") + Job.Input.VirtualSourceFilePath;
+            const FString Format = Job.Input.ShaderFormat.ToString();
             const bool bCapture = !CaptureRoot.IsEmpty() && !Filter.IsEmpty() && Name.Contains(Filter) &&
-                (CaptureFormat.IsEmpty() || Job.Input.ShaderFormat.ToString() == CaptureFormat);
-            if (!bCapture && Overrides.IsEmpty()) return;
-            const FString Context = ContextIdentity(Job);
+                (CaptureFormat.IsEmpty() || Format == CaptureFormat);
+            const TArray<FString>* FormatRules = PlatformRules.Find(Format);
+            const TMap<FString, FString>* FormatCode = MaterialCode.Find(Format);
+            if (!bCapture && Overrides.IsEmpty() && !FormatRules && !FormatCode) return;
+            const FString Context = (bCapture || !Overrides.IsEmpty() || !AuditRoot.IsEmpty()) ? ContextIdentity(Job) : FString();
             if (bCapture)
             {
                 FScopeLock Guard(&CaptureMutex); FString Error;
@@ -189,7 +303,7 @@ namespace CyShaderForge
             for (const FOverride& Override : Overrides)
             {
                 if (Override.Context != Context || Override.Engine != FEngineVersion::Current().ToString()) continue;
-                const FString Original(Job.PreprocessOutput.GetSourceViewWide());
+                const FString Original = SourceText(Job.PreprocessOutput);
                 if (HashText(Original) != Override.Original)
                 {
                     // Same context identity but different preprocessed text: never substitute.
@@ -209,19 +323,72 @@ namespace CyShaderForge
                     Event->SetStringField(TEXT("state"),Override.State); Event->SetBoolField(TEXT("cook"),CookInvocation());
                     Event->SetStringField(TEXT("shader_name"),Job.Input.ShaderName); Event->SetStringField(TEXT("debug_group"),Job.Input.DebugGroupName);
                     Event->SetStringField(TEXT("virtual_source"),Job.Input.VirtualSourceFilePath);
-                    checkf(WriteJson(AuditRoot/(TEXT("applied-")+Context+TEXT(".json")),Event),TEXT("Could not retain compiler substitution audit"));
+                    if (!WriteJson(AuditRoot/(TEXT("applied-")+Context+TEXT(".json")),Event)) UE_LOG(LogTemp, Error, TEXT("CyShaderForge could not write the override audit of %s"), *Context);
                 }
                 { FScopeLock Guard(&CaptureMutex); AppliedContexts.Add(Context); }
                 UE_LOG(LogTemp, Display, TEXT("CyShaderForge override applied: %s"), *Context);
                 break;
             }
+            // Material code replacement then platform rules run after an exact override, on
+            // whatever source this job now has (an override's own Material code never matches).
+            if (!FormatRules && !FormatCode) return;
+            FString Source = SourceText(Job.PreprocessOutput);
+            const FString ShaderType = Job.Key.ShaderType ? Job.Key.ShaderType->GetName() : *Job.Input.ShaderName;
+            TArray<FString> Applied;
+            if (FormatCode && ShaderType.StartsWith(TEXT("TMobileBasePassPS"), ESearchCase::CaseSensitive))
+            {
+                int32 Start = INDEX_NONE, End = INDEX_NONE;
+                FString Reason;
+                if (!Rules::FindMaterialFunction(Source, Start, End)) Reason = TEXT("no single CalcPixelMaterialInputs");
+                else
+                {
+                    const FString CodeKey = HashText(Rules::NormalizeMaterialFunction(Source.Mid(Start, End - Start)));
+                    if (const FString* Replacement = FormatCode->Find(CodeKey))
+                    {
+                        Source = Source.Left(Start) + *Replacement + Source.Mid(End);
+                        Applied.Add(TEXT("material-code:") + CodeKey.Left(16));
+                    }
+                    else Reason = TEXT("no replacement for this Material code");
+                }
+                FScopeLock Guard(&CaptureMutex);
+                FRuleStats& Stats = RuleStats.FindOrAdd(Format + TEXT("/material-code"));
+                if (Reason.IsEmpty()) ++Stats.Applied; else ++Stats.Skipped.FindOrAdd(Reason);
+            }
+            for (const FString& Rule : FormatRules ? *FormatRules : TArray<FString>())
+            {
+                FString Reason;
+                const bool bApplied = Rules::Apply(Rule, ShaderType, Source, Reason);
+                {
+                    FScopeLock Guard(&CaptureMutex);
+                    FRuleStats& Stats = RuleStats.FindOrAdd(Format + TEXT("/") + Rule);
+                    if (bApplied) ++Stats.Applied; else ++Stats.Skipped.FindOrAdd(Reason);
+                }
+                if (bApplied) Applied.Add(Rule);
+            }
+            if (Applied.IsEmpty()) return;
+            const auto Text = StringCast<FShaderSource::CharType>(*Source, Source.Len());
+            Job.PreprocessOutput.EditSource().Set(FShaderSource::FViewType(Text.Get(), Text.Length()));
+            Job.bInputHashSet=false;
+            Job.Input.Hash=FShaderCompilerInputHash::Zero;
+            if (!AuditRoot.IsEmpty())
+            {
+                FScopeLock Guard(&CaptureMutex);
+                auto Event=MakeShared<FJsonObject>(); Event->SetNumberField(TEXT("schemaVersion"),1);
+                TArray<TSharedPtr<FJsonValue>> Names;
+                for (const FString& Rule : Applied) Names.Add(MakeShared<FJsonValueString>(Rule));
+                Event->SetStringField(TEXT("context_id"),Context); Event->SetStringField(TEXT("shader_format"),Format);
+                Event->SetArrayField(TEXT("rules"),Names); Event->SetStringField(TEXT("result_sha256"),HashText(Source));
+                Event->SetBoolField(TEXT("cook"),CookInvocation()); Event->SetStringField(TEXT("shader_type"),ShaderType);
+                Event->SetStringField(TEXT("debug_group"),Job.Input.DebugGroupName);
+                if (!WriteJson(AuditRoot/(TEXT("rule-")+Context+TEXT(".json")),Event)) UE_LOG(LogTemp, Error, TEXT("CyShaderForge could not write the rule audit of %s"), *Context);
+            }
         });
 #else
-        if (!Overrides.IsEmpty() || !CaptureRoot.IsEmpty())
+        if (!Overrides.IsEmpty() || !CaptureRoot.IsEmpty() || !PlatformRules.IsEmpty() || !MaterialCode.IsEmpty())
         {
             // Nothing can be substituted without the RenderCore extension: say so loudly, keep the editor usable.
-            UE_LOG(LogTemp, Error, TEXT("CyShaderForge: %d override(s)/capture request ignored; automatic captures and cook overrides require the compiled RenderCore source extension"), Overrides.Num());
-            Overrides.Empty(); CaptureRoot.Empty();
+            UE_LOG(LogTemp, Error, TEXT("CyShaderForge: %d override(s), %d rule file(s)/capture request ignored; automatic captures, cook overrides and platform rules require the compiled RenderCore source extension"), Overrides.Num(), PlatformRules.Num());
+            Overrides.Empty(); CaptureRoot.Empty(); PlatformRules.Empty(); MaterialCode.Empty(); RulesHash.Empty();
         }
 #endif
     }
@@ -229,6 +396,19 @@ namespace CyShaderForge
     {
 #if CYSF_ENGINE_HOOKS
         CysfEngine::Preprocessed().Remove(PreprocessedHandle); CysfEngine::ShaderMapKey().Remove(KeyHandle);
+        {
+            FScopeLock Guard(&CaptureMutex);
+            auto Status = MakeShared<FJsonObject>(); Status->SetNumberField(TEXT("schemaVersion"), 1);
+            for (const auto& Pair : RuleStats)
+            {
+                int32 Skipped = 0; auto Reasons = MakeShared<FJsonObject>();
+                for (const auto& Reason : Pair.Value.Skipped) { Skipped += Reason.Value; Reasons->SetNumberField(Reason.Key, Reason.Value); }
+                UE_LOG(LogTemp, Display, TEXT("CyShaderForge rule %s: applied to %d job(s), %d left unchanged"), *Pair.Key, Pair.Value.Applied, Skipped);
+                auto Item = MakeShared<FJsonObject>(); Item->SetNumberField(TEXT("applied"), Pair.Value.Applied); Item->SetObjectField(TEXT("skipped"), Reasons);
+                Status->SetObjectField(Pair.Key, Item);
+            }
+            if (!AuditRoot.IsEmpty() && (!PlatformRules.IsEmpty() || !MaterialCode.IsEmpty())) WriteJson(AuditRoot / TEXT("rules-status.json"), Status);
+        }
         if (!AuditRoot.IsEmpty())
         {
             // Overrides that no compile job reached: Material/engine edits change the
@@ -251,5 +431,6 @@ namespace CyShaderForge
         }
 #endif
         Overrides.Empty(); Rejected.Empty(); AppliedContexts.Empty(); ManifestHash.Empty(); AuditRoot.Empty(); AuditKey.Empty(); CaptureRoot.Empty(); Filter.Empty(); CaptureFormat.Empty();
+        PlatformRules.Empty(); MaterialCode.Empty(); RuleStats.Empty(); RulesHash.Empty();
     }
 }

@@ -124,6 +124,15 @@ namespace CyShaderForge
         for (const auto& Module:Status) if (Module.bIsLoaded && Module.Name.Contains(TEXT("ShaderFormat"))) Modules->SetStringField(Module.Name,HashFile(Module.FilePath));
         Result->SetObjectField(TEXT("compiler_modules"),Modules); return Result;
     }
+    // Unreal caches a wide copy of the source on the first GetSourceViewWide() and never
+    // refreshes it; the in-process Vulkan compile reads that copy. Reading through it before a
+    // substitution leaves a stale original behind (a rule after an override saw the original),
+    // so the plugin always reads the native view.
+    FString SourceText(const FShaderPreprocessOutput& Output)
+    {
+        const FShaderSource::FViewType View = Output.GetSourceView();
+        return FString(View.Len(), View.GetData());
+    }
     FString ContextIdentity(FShaderCompileJob& Job)
     {
         FShaderCompilerInput Input = Job.Input;
@@ -136,7 +145,7 @@ namespace CyShaderForge
         TArray<uint8> Bytes;
         FMemoryWriter Writer(Bytes);
         FString Version = FEngineVersion::Current().ToString();
-        FString Source(Job.PreprocessOutput.GetSourceViewWide());
+        FString Source = SourceText(Job.PreprocessOutput);
         FString Type = Job.Key.ShaderType ? Job.Key.ShaderType->GetName() : *Job.Input.ShaderName;
         FString VF = Job.Key.VFType ? Job.Key.VFType->GetName() : TEXT("");
         uint32 FormatVersion = GetTargetPlatformManagerRef().FindShaderFormat(Input.ShaderFormat)->GetVersion(Input.ShaderFormat);
@@ -213,7 +222,7 @@ namespace CyShaderForge
         if (!Job.PreprocessOutput.GetSucceeded()) { Error = TEXT("Cannot capture a failed preprocess job"); return false; }
         IFileManager::Get().MakeDirectory(*Destination, true);
         Job.PreprocessOutput.EditSource().Decompress();
-        FString Source(Job.PreprocessOutput.GetSourceViewWide());
+        FString Source = SourceText(Job.PreprocessOutput);
         if (!FFileHelper::SaveStringToFile(Source, *(Destination / TEXT("source.hlsl")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)) return false;
         auto Files = MakeShared<FJsonObject>();
         Files->SetStringField(TEXT("source.hlsl"), HashFile(Destination / TEXT("source.hlsl")));
@@ -229,7 +238,7 @@ namespace CyShaderForge
         if (Job.SecondaryPreprocessOutput.IsValid())
         {
             Job.SecondaryPreprocessOutput->EditSource().Decompress();
-            FString Secondary(Job.SecondaryPreprocessOutput->GetSourceViewWide());
+            FString Secondary = SourceText(*Job.SecondaryPreprocessOutput);
             FFileHelper::SaveStringToFile(Secondary, *(Destination / TEXT("secondary.hlsl")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
             Files->SetStringField(TEXT("secondary.hlsl"), HashFile(Destination / TEXT("secondary.hlsl")));
         }

@@ -60,7 +60,35 @@ Dans `cook.json`, `cook_completed` et `required_contexts_exercised` sont distinc
 
 Au démarrage, chaque ligne de `Config/CyShaderForge/overrides.json` est vérifiée : chemin confiné, build moteur et RenderCore identiques, empreinte du source candidat, preuves de validation retenues. Une ligne invalide n'est plus un `checkf` qui ferme l'éditeur : elle est **refusée** avec sa raison (`Error` dans le log, ce qui fait échouer un cook), et le shader original reste utilisé. Sans l'extension RenderCore, les overrides et captures configurés sont ignorés avec une erreur explicite au lieu de planter.
 
+`-CysfAuditDir=<dossier>` est facultatif. Le même chemin peut servir à chaque cook : si le dossier existe déjà, le hook crée dedans un sous-dossier daté pour cette session, et écrit son chemin dans le log (`CyShaderForge audit folder:`). Une écriture d'audit qui échoue est signalée par une `Error`, sans arrêter le cook. Sans audit, le log donne quand même, à la fermeture, le bilan de chaque règle (`CyShaderForge rule …: applied to N job(s)`).
+
 Avec `-CysfAuditDir`, `session.json` liste `loaded_overrides` et `rejected_overrides` (identifiant de contexte et raison), et `overrides-status.json` est écrit à la fermeture avec `applied` et `unapplied`. Un override `unapplied` n'a été atteint par aucun job : le Material ou le moteur a changé son identité de contexte, ou la shader map venait du cache (d'où `-CysfFreshShaderKey`). `cook.json` reprend `rejected_overrides` et `unapplied_overrides` ; ils valent `null` avec un plugin plus ancien.
+
+## Règles par plateforme
+
+Un override remplace un shader précis, identifié par son contexte exact. Une règle, elle, réécrit **tous** les jobs d'un format de shader, quel que soit le Material. Chaque format a son propre fichier : `Config/CyShaderForge/Rules/<ShaderFormat>.json`, par exemple `SF_VULKAN_ES31_ANDROID.json` pour Quest. Une règle Quest ne peut donc jamais toucher un job PC, et un jeu de règles PC se met dans un fichier séparé :
+
+```json
+{ "schemaVersion": 1, "rules": ["strip-directional-light"] }
+```
+
+Le hook applique d'abord l'override exact s'il existe, puis les règles du format au source obtenu. Si une règle ne trouve pas son repère exactement une fois, ou si le code qui suit dépend de ce qu'elle retire, le source reste intact, et la raison est comptée. La référence Python (`cyshaderforge/unreal_rules.py`) prend les mêmes décisions sur le même texte : elle sert aux validations natives hors ligne.
+
+| Règle | Shaders | Effet | Condition |
+|---|---|---|---|
+| `strip-directional-light` | `TMobileBasePassPS*` | Retire l'appel `AccumulateDirectionalLighting` de `Main`, avec la CSM et les ombres statiques qu'il évalue | Aucune directionnelle Stationary ou Movable sur la cible. Le buffer `MobileDirectionalLight` est alors nul, et la contribution retirée vaut exactement 0. |
+
+Avec `-CysfAuditDir`, `session.json` liste `platform_rules`, chaque job réécrit laisse un `rule-<contexte>.json`, et `rules-status.json` donne, par format et par règle, le nombre de jobs réécrits et les raisons des autres. Le moteur ne passe pas la plateforme au hook de clé : un fichier de règles change la clé des shader maps de **toutes** les plateformes. Les autres formats sont donc recompilés une fois, avec un résultat identique. Pour retirer une règle, supprimez son fichier.
+
+## Remplacement du code Material par empreinte
+
+Une optimisation propre à un Material doit couvrir toutes ses permutations : politiques de lightmap, lumières locales, vertex factories, qualités. Le hook identifie la fonction générée `CalcPixelMaterialInputs` de chaque pixel shader de base pass par l'empreinte SHA-256 de son texte normalisé, c'est-à-dire sans espaces de fin, ni lignes vides, ni `#line`, ni `_Pragma`. Quand cette empreinte figure dans `Config/CyShaderForge/Materials/<ShaderFormat>.json`, il remplace la fonction par la version validée, `Materials/<ShaderFormat>/<empreinte>.hlsl`. Le hash de chaque fichier est vérifié au chargement.
+
+- Il y a un manifeste par format de shader, comme pour les règles : un remplacement Quest ne touche jamais un shader PC.
+- Ordre d'application : override exact, puis code Material, puis règles de plateforme.
+- `cyshaderforge/unreal_material_code.py` calcule les mêmes empreintes, écrit les manifestes (`install`) et reproduit le remplacement (`apply`), pour les validations hors ligne.
+- Une seule validation sur une permutation couvre toutes celles qui partagent le même code Material. Un Material dont le code change, après une modification dans l'éditeur, n'a plus la même empreinte et revient à l'original.
+- L'audit compte les remplacements sous `<format>/material-code` dans `rules-status.json`, avec la raison des autres jobs.
 
 ## Module de contrôle dans le jeu cuit
 
