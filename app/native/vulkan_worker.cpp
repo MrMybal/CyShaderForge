@@ -62,7 +62,8 @@ struct Physical {
     VkPhysicalDeviceScalarBlockLayoutFeatures scalar_layout{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SCALAR_BLOCK_LAYOUT_FEATURES};
     VkPhysicalDeviceMeshShaderFeaturesEXT mesh{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT};
     VkPhysicalDeviceMeshShaderPropertiesEXT mesh_props{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_PROPERTIES_EXT};
-    bool mesh_extension=false;
+    bool mesh_extension=false,executable_extension=false;
+    VkPhysicalDevicePipelineExecutablePropertiesFeaturesKHR executable{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_EXECUTABLE_PROPERTIES_FEATURES_KHR};
     bool acceleration_extension=false,ray_query_extension=false,ray_pipeline_extension=false,deferred_extension=false;
     VkPhysicalDeviceBufferDeviceAddressFeatures bda{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BUFFER_DEVICE_ADDRESS_FEATURES};
     VkPhysicalDeviceAccelerationStructureFeaturesKHR acceleration{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR};
@@ -160,6 +161,7 @@ struct Session {
                 if(!strcmp(extension.extensionName,VK_KHR_RAY_QUERY_EXTENSION_NAME)) p.ray_query_extension=true;
                 if(!strcmp(extension.extensionName,VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME)) p.ray_pipeline_extension=true;
                 if(!strcmp(extension.extensionName,VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME)) p.deferred_extension=true;
+                if(!strcmp(extension.extensionName,VK_KHR_PIPELINE_EXECUTABLE_PROPERTIES_EXTENSION_NAME)) p.executable_extension=true;
             }
             VkPhysicalDeviceDriverProperties driver{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
             VkPhysicalDeviceIDProperties id{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES};
@@ -187,6 +189,7 @@ struct Session {
             if(p.ray_query_extension) { p.ray_query.pNext=f.pNext; f.pNext=&p.ray_query; }
             if(p.ray_pipeline_extension) { p.ray_pipeline.pNext=f.pNext; f.pNext=&p.ray_pipeline; }
             p.memory_model.pNext=f.pNext; f.pNext=&p.memory_model;
+            if(p.executable_extension) { p.executable.pNext=f.pNext; f.pNext=&p.executable; }
             vkGetPhysicalDeviceFeatures2(handle,&f); p.features=f.features; vkGetPhysicalDeviceMemoryProperties(handle,&p.memory);
             VkDeviceSize local_bytes=0;
             for(uint32_t i=0;i<p.memory.memoryHeapCount;++i) if(p.memory.memoryHeaps[i].flags&VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) local_bytes+=p.memory.memoryHeaps[i].size;
@@ -220,6 +223,8 @@ struct Session {
                 {"handle_bytes",p.ray_props.shaderGroupHandleSize},{"handle_alignment",p.ray_props.shaderGroupHandleAlignment},{"table_alignment",p.ray_props.shaderGroupBaseAlignment},{"max_record_stride",p.ray_props.maxShaderGroupStride},{"max_attribute_bytes",p.ray_props.maxRayHitAttributeSize}};
             p.info["numeric_features"]={{"float16",bool(p.arithmetic16.shaderFloat16)},{"int8",bool(p.arithmetic16.shaderInt8)},{"storage16",bool(p.storage16.storageBuffer16BitAccess)},{"uniform_storage16",bool(p.storage16.uniformAndStorageBuffer16BitAccess)},
                 {"storage8",bool(p.storage8.storageBuffer8BitAccess)},{"uniform_storage8",bool(p.storage8.uniformAndStorageBuffer8BitAccess)},{"scalar_block_layout",bool(p.scalar_layout.scalarBlockLayout)},{"vulkan_memory_model",bool(p.memory_model.vulkanMemoryModel)},{"vulkan_memory_model_device_scope",bool(p.memory_model.vulkanMemoryModelDeviceScope)}};
+            // Driver statistics of compiled pipelines (registers, instructions) when the driver exposes them.
+            p.info["pipeline_statistics"]=p.executable_extension&&p.executable.pipelineExecutableInfo;
             p.info["graphics_features"]["mesh"]=bool(p.mesh.meshShader); p.info["graphics_features"]["amplification"]=bool(p.mesh.taskShader);
             auto& m=p.mesh_props;
             p.info["mesh_limits"]={{"extension",p.mesh_extension},{"max_task_group_count",{m.maxTaskWorkGroupCount[0],m.maxTaskWorkGroupCount[1],m.maxTaskWorkGroupCount[2]}},{"max_task_group_total_count",m.maxTaskWorkGroupTotalCount},
@@ -230,7 +235,7 @@ struct Session {
                 {"max_mesh_output_vertices",m.maxMeshOutputVertices},{"max_mesh_output_primitives",m.maxMeshOutputPrimitives},{"max_mesh_output_bytes",m.maxMeshOutputMemorySize},{"max_mesh_payload_output_bytes",m.maxMeshPayloadAndOutputMemorySize},
                 {"max_mesh_output_components",m.maxMeshOutputComponents},{"output_vertex_granularity",m.meshOutputPerVertexGranularity},{"output_primitive_granularity",m.meshOutputPerPrimitiveGranularity}};
             // Do not retain a pNext pointing into a temporary stack frame.
-            p.subgroup.pNext=nullptr; p.floats.pNext=nullptr; p.storage16.pNext=nullptr; p.arithmetic16.pNext=nullptr; p.storage8.pNext=nullptr; p.scalar_layout.pNext=nullptr; result.push_back(p);
+            p.subgroup.pNext=nullptr; p.floats.pNext=nullptr; p.storage16.pNext=nullptr; p.arithmetic16.pNext=nullptr; p.storage8.pNext=nullptr; p.scalar_layout.pNext=nullptr; p.executable.pNext=nullptr; result.push_back(p);
         }
         return result;
     }
