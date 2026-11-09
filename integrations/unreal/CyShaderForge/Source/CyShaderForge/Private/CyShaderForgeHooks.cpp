@@ -26,6 +26,7 @@ namespace CyShaderForge
 {
     bool HasEngineHooks() { return CYSF_ENGINE_HOOKS != 0; }
     TSharedPtr<FJsonObject> ReadJson(const FString&);
+    FString HashBytes(const TArray<uint8>&);
     FString HashFile(const FString&);
     FString HashText(const FString&);
     FString ContextIdentity(FShaderCompileJob&);
@@ -56,6 +57,48 @@ namespace CyShaderForge
     // Config/CyShaderForge/Materials/<ShaderFormat>.json -> {key: CalcPixelMaterialInputs text}.
     static TMap<FString, TMap<FString, FString>> MaterialCode;
 
+    // Git on Windows (core.autocrlf) may write the project's text files with CRLF line endings, while their hashes
+    // were taken from the LF bytes CyShaderForge wrote. A file matches when its bytes, or the same bytes with CRLF
+    // turned into LF, have the expected hash; bOutLF says which one did. Other bytes are never changed, so a binary
+    // file only matches as it is.
+    static TArray<uint8> ToLF(const TArray<uint8>& Bytes)
+    {
+        TArray<uint8> Result;
+        Result.Reserve(Bytes.Num());
+        for (int32 Index = 0; Index < Bytes.Num(); ++Index)
+        {
+            if (Bytes[Index] != '\r' || Index + 1 >= Bytes.Num() || Bytes[Index + 1] != '\n') Result.Add(Bytes[Index]);
+        }
+        return Result;
+    }
+    static bool MatchesHash(const FString& File, const FString& Expected, bool* bOutLF = nullptr)
+    {
+        TArray<uint8> Bytes;
+        if (Expected.IsEmpty() || !FFileHelper::LoadFileToArray(Bytes, *File)) return false;
+        bool bLF = false;
+        if (HashBytes(Bytes) != Expected)
+        {
+            const TArray<uint8> LF = ToLF(Bytes);
+            if (LF.Num() == Bytes.Num() || HashBytes(LF) != Expected) return false;
+            bLF = true;
+        }
+        if (bOutLF) *bOutLF = bLF;
+        return true;
+    }
+    // The text of a file accepted by MatchesHash, in the form that was hashed and validated.
+    static bool LoadText(const FString& File, bool bLF, FString& OutText)
+    {
+        if (!FFileHelper::LoadFileToString(OutText, *File)) return false;
+        if (bLF) OutText.ReplaceInline(TEXT("\r\n"), TEXT("\n"), ESearchCase::CaseSensitive);
+        return true;
+    }
+    // Hash of a text file in its LF form: the same whatever line endings git wrote.
+    static FString HashTextFile(const FString& File)
+    {
+        TArray<uint8> Bytes;
+        return FFileHelper::LoadFileToArray(Bytes, *File) ? HashBytes(ToLF(Bytes)) : FString();
+    }
+
     static void LoadMaterialCode(const FString& Folder, FString& Key)
     {
         TArray<FString> Files;
@@ -83,7 +126,8 @@ namespace CyShaderForge
                     continue;
                 }
                 FString File = FPaths::ConvertRelativePathToFull(Folder / TEXT("Materials") / Relative); FPaths::NormalizeFilename(File);
-                if (Relative.Contains(TEXT("..")) || !File.StartsWith(Folder + TEXT("/")) || HashFile(File) != Sha || !FFileHelper::LoadFileToString(Text, *File))
+                bool bLF = false;
+                if (Relative.Contains(TEXT("..")) || !File.StartsWith(Folder + TEXT("/")) || !MatchesHash(File, Sha, &bLF) || !LoadText(File, bLF, Text))
                 {
                     UE_LOG(LogTemp, Error, TEXT("CyShaderForge Material code %s refused: missing file or hash mismatch"), *RowKey);
                     continue;
@@ -150,13 +194,13 @@ namespace CyShaderForge
         const FString RelativeRoot = Validation->GetStringField(TEXT("root"));
         FString Root = FPaths::ConvertRelativePathToFull(Folder / RelativeRoot); FPaths::NormalizeFilename(Root);
         if (RelativeRoot.Contains(TEXT("..")) || !Root.StartsWith(Folder + TEXT("/"))) { Error = TEXT("evidence escapes project config"); return false; }
-        if (HashFile(Root / TEXT("checksums.json")) != Validation->GetStringField(TEXT("checksums_sha256"))) { Error = TEXT("scene evidence index changed"); return false; }
+        if (!MatchesHash(Root / TEXT("checksums.json"), Validation->GetStringField(TEXT("checksums_sha256")))) { Error = TEXT("scene evidence index changed"); return false; }
         const auto Checks = ReadJson(Root / TEXT("checksums.json"));
         if (!Checks.IsValid()) { Error = TEXT("missing scene evidence index"); return false; }
         for (const auto& Pair : Checks->Values)
         {
             FString File = FPaths::ConvertRelativePathToFull(Root / FString(*Pair.Key)); FPaths::NormalizeFilename(File);
-            if (FString(*Pair.Key).Contains(TEXT("..")) || !File.StartsWith(Root + TEXT("/")) || HashFile(File) != Pair.Value->AsString()) { Error = TEXT("scene evidence changed: ") + Pair.Key; return false; }
+            if (FString(*Pair.Key).Contains(TEXT("..")) || !File.StartsWith(Root + TEXT("/")) || !MatchesHash(File, Pair.Value->AsString())) { Error = TEXT("scene evidence changed: ") + Pair.Key; return false; }
         }
         const FString Workload = Validation->GetStringField(TEXT("workload_id"));
         const bool bControlled = Workload == TEXT("controlled_global_v1") || Workload == TEXT("controlled_runtime_global_v1");
@@ -173,7 +217,7 @@ namespace CyShaderForge
             (*Candidate)->GetStringField(TEXT("source_sha256")) == Row->GetStringField(TEXT("candidate_sha256")) &&
             (*Baseline)->GetStringField(TEXT("source_sha256")) == Override.Original && Receipt->GetStringField(TEXT("engine_version")) == Override.Engine &&
             (bControlled ? Receipt->GetStringField(TEXT("context_id")) == Override.Context && Receipt->GetStringField(TEXT("candidate_sha256")) == Row->GetStringField(TEXT("candidate_sha256"))
-                         : Receipt->GetStringField(TEXT("request_sha256")) == HashFile(Root / TEXT("request.json")));
+                         : MatchesHash(Root / TEXT("request.json"), Receipt->GetStringField(TEXT("request_sha256"))));
         if (!bSame) { Error = TEXT("differs from the validated shader/context/build"); return false; }
         return true;
     }
@@ -199,8 +243,9 @@ namespace CyShaderForge
             ((*Build)->GetStringField(TEXT("engine_build_sha256")) != HashFile(FPaths::EngineDir() / TEXT("Build/Build.version")) ||
              (*Build)->GetStringField(TEXT("rendercore_sha256")) != HashFile(FModuleManager::Get().GetModuleFilename(TEXT("RenderCore")))))
             UE_LOG(LogTemp, Warning, TEXT("CyShaderForge override %s was captured with another engine/RenderCore build; it applies only if the compiled job is identical"), *Override.Context);
-        if (HashFile(Path) != Row->GetStringField(TEXT("candidate_sha256"))) { Error = TEXT("override source hash mismatch"); return false; }
-        if (!FFileHelper::LoadFileToString(Override.Candidate, *Path)) { Error = TEXT("cannot read override source"); return false; }
+        bool bLF = false;
+        if (!MatchesHash(Path, Row->GetStringField(TEXT("candidate_sha256")), &bLF)) { Error = TEXT("override source hash mismatch"); return false; }
+        if (!LoadText(Path, bLF, Override.Candidate)) { Error = TEXT("cannot read override source"); return false; }
         const TSharedPtr<FJsonObject>* Validation = nullptr;
         const bool bEvidence = Row->TryGetObjectField(TEXT("validation"), Validation) && Validation->IsValid();
         if (Override.State == TEXT("host_validated") && !bEvidence) { Error = TEXT("host_validated override without its evidence"); return false; }
@@ -220,7 +265,7 @@ namespace CyShaderForge
                 Reject(FString(), TEXT("invalid override manifest ") + ManifestPath);
             else
             {
-                ManifestHash = HashFile(ManifestPath);
+                ManifestHash = HashTextFile(ManifestPath);
                 for (const auto& Value : *Rows)
                 {
                     FOverride Override; FString Error;
