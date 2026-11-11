@@ -1,5 +1,6 @@
 #include "CyShaderForgeBridge.h"
 #include "CyShaderForgeCompat.h"
+#include "CyShaderForgeContextIdentity.h"
 #include "Dom/JsonObject.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformMisc.h"
@@ -133,24 +134,19 @@ namespace CyShaderForge
         const FShaderSource::FViewType View = Output.GetSourceView();
         return FString(View.Len(), View.GetData());
     }
-    FString ContextIdentity(FShaderCompileJob& Job)
+    bool ContextIdentity(FShaderCompileJob& Job, FString& Identity, FString& Error)
     {
-        FShaderCompilerInput Input = Job.Input;
-        if (Input.SharedEnvironment.IsValid()) Input.Environment.Merge(*Input.SharedEnvironment);
-        Input.SharedEnvironment.SafeRelease(); Input.Hash = FShaderCompilerInputHash::Zero;
-        Input.DumpDebugInfoRootPath.Empty(); Input.DumpDebugInfoPath.Empty(); Input.DebugDescription.Empty();
-        Input.DebugInfoFlags = EShaderDebugInfoFlags::Default;
-        Input.ExtraSettings.bExtractShaderSource = false;
-        Input.Environment.CompilerFlags.Remove(CFLAG_DisableSourceStripping);
-        TArray<uint8> Bytes;
-        FMemoryWriter Writer(Bytes);
-        FString Version = FEngineVersion::Current().ToString();
-        FString Source = SourceText(Job.PreprocessOutput);
-        FString Type = Job.Key.ShaderType ? Job.Key.ShaderType->GetName() : *Job.Input.ShaderName;
-        FString VF = Job.Key.VFType ? Job.Key.VFType->GetName() : TEXT("");
-        uint32 FormatVersion = GetTargetPlatformManagerRef().FindShaderFormat(Input.ShaderFormat)->GetVersion(Input.ShaderFormat);
-        Writer << Version << FormatVersion << Type << VF << Job.Key.PermutationId << Input << Source;
-        return HashBytes(Bytes);
+        const IShaderFormat* Format = GetTargetPlatformManagerRef().FindShaderFormat(Job.Input.ShaderFormat);
+        if (!Format)
+        {
+            Identity.Empty();
+            Error = TEXT("Shader format is unavailable: ") + Job.Input.ShaderFormat.ToString();
+            return false;
+        }
+        Identity = BuildContextIdentity(Job.Input, Job.Key.ShaderType ? Job.Key.ShaderType->GetName() : TEXT(""),
+            Job.Key.VFType ? Job.Key.VFType->GetName() : TEXT(""), Job.Key.PermutationId,
+            Format->GetVersion(Job.Input.ShaderFormat), SourceText(Job.PreprocessOutput));
+        return true;
     }
     FString Family(const FShaderType* Type)
     {
@@ -220,6 +216,8 @@ namespace CyShaderForge
     {
         if (IFileManager::Get().DirectoryExists(*Destination)) { Error = TEXT("Choose a new capture directory"); return false; }
         if (!Job.PreprocessOutput.GetSucceeded()) { Error = TEXT("Cannot capture a failed preprocess job"); return false; }
+        FString Identity;
+        if (!ContextIdentity(Job, Identity, Error)) return false;
         IFileManager::Get().MakeDirectory(*Destination, true);
         Job.PreprocessOutput.EditSource().Decompress();
         FString Source = SourceText(Job.PreprocessOutput);
@@ -262,8 +260,8 @@ namespace CyShaderForge
         Result->SetStringField(TEXT("codec"), TEXT("FShaderCompileJob.SerializeWorkerInput"));
         Result->SetObjectField(TEXT("selection"), Selection); Result->SetObjectField(TEXT("files"), Files);
         Result->SetStringField(TEXT("source"), TEXT("source.hlsl")); Result->SetStringField(TEXT("context"), TEXT("job.bin"));
-        Result->SetStringField(TEXT("context_id"), ContextIdentity(Job));
-        Result->SetStringField(TEXT("identity_codec"), TEXT("cysf-ue-input-v1"));
+        Result->SetStringField(TEXT("context_id"), Identity);
+        Result->SetStringField(TEXT("identity_codec"), ContextIdentityCodec);
         Result->SetObjectField(TEXT("compiler_context"),CompilerContext(Job));
         Result->SetStringField(TEXT("preprocess_phase"),bBeforeStrip ? TEXT("before_strip") : TEXT("ready_for_compiler"));
         Result->SetBoolField(TEXT("secondary"), Job.SecondaryPreprocessOutput.IsValid());

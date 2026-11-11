@@ -32,6 +32,8 @@ git -C $engine apply "$PWD/data/patches/runtime-library.patch"
 
 Generation leaves the engine unchanged and refuses changed anchors or an already applied patch. The generator recognizes UE 5.5–5.8; only **5.5.4** has been built and executed with this runtime hook. Other versions require their own native build and device tests.
 
+The runtime-library source is selected by engine version: `RenderCore/Private/ShaderCodeLibrary.cpp` for 5.5–5.7 and `RenderCore/Private/ShaderLibrary/ShaderMapResourceSharedCode.cpp` for 5.8. A missing source file produces an explicit layout error. Both generators have been checked against the local 5.5–5.8 source trees; this checks patch applicability, not runtime execution on those versions.
+
 Prepare the private Android host, create its controlled surface scene, then build/cook the APK. Keep the fixture command's normal Windows Editor prerequisites:
 
 ```powershell

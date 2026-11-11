@@ -12,9 +12,14 @@ def generate(engine, destination):
     version = json.loads((engine / 'Engine/Build/Build.version').read_text(encoding='utf-8-sig'))
     if version['MajorVersion'] != 5 or version['MinorVersion'] not in range(5, 9):
         raise ValueError('Expected Unreal 5.5 through 5.8')
-    source = 'Engine/Source/Runtime/RenderCore/Private/ShaderCodeLibrary.cpp'
+    source = 'Engine/Source/Runtime/RenderCore/Private/' + (
+        'ShaderLibrary/ShaderMapResourceSharedCode.cpp' if version['MinorVersion'] >= 8 else 'ShaderCodeLibrary.cpp'
+    )
     header = 'Engine/Source/Runtime/RenderCore/Public/CysfRuntimeShaderHooks.h'
-    before = (engine / source).read_text(encoding='utf-8-sig')
+    source_path = engine / source
+    if not source_path.is_file():
+        raise ValueError(f'Runtime shader library source is missing: {source_path}')
+    before = source_path.read_text(encoding='utf-8-sig')
     include = '#include "ShaderCodeLibrary.h"\n'
     anchor = (
         '\tTRefCountPtr<FRHIShader> CreatedShader = LibraryInstance->GetOrCreateShader(LibraryShaderIndex, bRequired);'
@@ -48,6 +53,7 @@ def generate(engine, destination):
     return {
         'engine': version,
         'patch': str(destination),
+        'source': source,
         'installed_engine_modified': False,
         'scope': 'optional cooked-library RHI creation; no cook authorization changes',
     }

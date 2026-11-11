@@ -121,10 +121,11 @@ def test_unreal_branch_rejections_and_export_survive_original_cleanup(tmp_path):
         unreal.report(saved)
 
 
-def test_unreal_staging_is_bound_to_source_and_never_enables_cooking(tmp_path):
+@pytest.mark.parametrize('identity_codec', ['cysf-ue-input-v1', 'cysf-ue-input-v2'])
+def test_unreal_staging_is_bound_to_source_and_never_enables_cooking(tmp_path, identity_codec):
     root = capture(tmp_path)
     value = json.loads((root / 'capture.json').read_text(encoding='utf8'))
-    value['identity_codec'] = 'cysf-ue-input-v1'
+    value['identity_codec'] = identity_codec
     write_json(root / 'capture.json', value)
     ctx = Context(tmp_path / 'job')
     experiment = Path(unreal.create(ctx, root)['experiment'])
@@ -134,6 +135,7 @@ def test_unreal_staging_is_bound_to_source_and_never_enables_cooking(tmp_path):
     manifest = json.loads((destination / 'overrides.json').read_text(encoding='utf8'))
     row = manifest['overrides'][0]
     assert row['state'] == 'validation_only' and not staged['cook_enabled']
+    assert row['identity_codec'] == identity_codec
     assert row['candidate_sha256'] == digest(destination / row['source'])
     assert row['original_sha256'] == value['files']['source.hlsl']
     with pytest.raises(ValueError, match='passing scene'):

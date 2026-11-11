@@ -674,6 +674,8 @@ def create_runtime(data_dir, *, memory_dir=None, function_index_dir=None, **opti
                 'capture_filter': p.get('capture_filter', ''),
                 'required_contexts': p.get('required_contexts', []),
                 'target_platform': p.get('target_platform', 'Windows'),
+                # Leave the outer CyToolsCore worker time to release the cooker and its children.
+                'timeout_seconds': max(1, p.get('worker_timeout', 300) - 10),
             },
         )
         if not response.get('ok'):

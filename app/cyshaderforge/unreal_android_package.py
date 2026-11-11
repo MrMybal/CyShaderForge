@@ -1,11 +1,13 @@
 """Build the private Android qualification APK in the existing isolated UE worker."""
 
 import json
-from pathlib import Path
 import re
 import shutil
 import subprocess
-from .project import ROOT, write_json
+import sys
+from pathlib import Path
+
+from .project import ROOT, confined, digest, write_json
 from .unreal_android import inspect_apk
 
 
@@ -44,6 +46,8 @@ def execute(request):
         + ps_literal(host)
         + ' -Destination '
         + ps_literal(destination)
+        + ' -Python '
+        + ps_literal(sys.executable)
     )
     command += ' -Maps @(' + ','.join(ps_literal(m) for m in maps) + ')'
     if request.get('skip_build', False):
@@ -63,6 +67,9 @@ def execute(request):
     if result.returncode:
         raise ValueError('Android packaging failed; inspect ' + str(log))
     receipt = json.loads((destination / 'package.json').read_text(encoding='utf-8-sig'))
+    audit_file = confined(destination, receipt['cook_audit'])
+    if digest(audit_file) != receipt['cook_audit_sha256']:
+        raise ValueError('Packaged cook audit hash changed')
     identity = inspect_apk(receipt['apk'])
     if identity['apk_sha256'] != receipt['apk_sha256']:
         raise ValueError('Packaged APK hash changed')
