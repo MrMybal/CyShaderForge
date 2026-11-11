@@ -9,7 +9,7 @@
     "producer": {"const": "CyShaderForge.Unreal"},
     "engine_version": {"type": "string", "pattern": "^5\\.[5-8]\\.[0-9]+-"},
     "codec": {"const": "FShaderCompileJob.SerializeWorkerInput"},
-    "identity_codec": {"const": "cysf-ue-input-v1"},
+    "identity_codec": {"enum": ["cysf-ue-input-v1", "cysf-ue-input-v2"]},
     "preprocess_phase": {"enum": ["before_strip", "ready_for_compiler"]},
     "context_id": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
     "source": {"const": "source.hlsl"},

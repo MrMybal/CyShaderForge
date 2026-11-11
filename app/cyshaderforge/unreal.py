@@ -56,7 +56,10 @@ def load_capture(root):
         total += file.stat().st_size
     if total > 512 * 1024**2:
         raise ValueError('Unreal capture exceeds 512 MiB')
-    if value['context_id'] != files[value['context']] and value.get('identity_codec') != 'cysf-ue-input-v1':
+    if value['context_id'] != files[value['context']] and value.get('identity_codec') not in (
+        'cysf-ue-input-v1',
+        'cysf-ue-input-v2',
+    ):
         raise ValueError('Unknown context identity')
     if not all(isinstance(value['selection'].get(k), str) for k in ('family', 'stage', 'entry', 'shader_format')):
         raise ValueError('Incomplete Unreal shader selection')
@@ -562,7 +565,7 @@ def stage(root, variant, destination, *, validation_id=None):
             raise ValueError(
                 'Debug-dump reconstruction cannot identify an automatic cook job; capture through the engine hook'
             )
-        if capture.get('identity_codec') != 'cysf-ue-input-v1':
+        if capture.get('identity_codec') not in ('cysf-ue-input-v1', 'cysf-ue-input-v2'):
             raise ValueError('An exact engine job identity is required')
         proof = None
         if validation_id:
@@ -582,6 +585,7 @@ def stage(root, variant, destination, *, validation_id=None):
         shutil.copyfile(h.source_dir(variant) / 'source.hlsl', target)
         override = {
             'context_id': capture['context_id'],
+            'identity_codec': capture['identity_codec'],
             'engine_version': capture['engine_version'],
             'original_sha256': capture['files'][capture['source']],
             'candidate_sha256': digest(target),

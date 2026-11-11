@@ -1,7 +1,10 @@
 #include "CyShaderForgeBridge.h"
+#include "CyShaderForgeContextIdentity.h"
 #include "Dom/JsonObject.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformProcess.h"
+#include "HAL/PlatformMisc.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/DateTime.h"
 #include "Misc/FileHelper.h"
 #include "Misc/CommandLine.h"
@@ -12,6 +15,7 @@
 #include "Modules/ModuleManager.h"
 #include "ShaderCompilerJobTypes.h"
 #include "ShaderPreprocessTypes.h"
+#include "Runtime/Launch/Resources/Version.h"
 
 // The stock engine supports explicit exports and debug-dump compilation. Automatic compile/cook
 // interception is connected by the optional, version-checked RenderCore extension.
@@ -29,7 +33,7 @@ namespace CyShaderForge
     FString HashBytes(const TArray<uint8>&);
     FString HashFile(const FString&);
     FString HashText(const FString&);
-    FString ContextIdentity(FShaderCompileJob&);
+    bool ContextIdentity(FShaderCompileJob&, FString&, FString&);
     FString SourceText(const FShaderPreprocessOutput&);
     bool WriteJson(const FString&,const TSharedRef<FJsonObject>&);
     static FDelegateHandle PreprocessedHandle, KeyHandle;
@@ -252,6 +256,16 @@ namespace CyShaderForge
         return !bEvidence || CheckEvidence(Row, Folder, Override, Error);
     }
 
+    FString PreprocessAvailabilityError()
+    {
+#if ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION == 5
+        const IConsoleVariable* JobCache = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ShaderCompiler.JobCache"));
+        if (!JobCache || JobCache->GetInt() == 0)
+            return TEXT("UE 5.5 requires r.ShaderCompiler.JobCache=1 for CyShaderForge preprocessing hooks");
+#endif
+        return FString();
+    }
+
     void InstallHooks()
     {
         FString Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectConfigDir() / TEXT("CyShaderForge"));
@@ -286,6 +300,20 @@ namespace CyShaderForge
         FParse::Value(FCommandLine::Get(), TEXT("CysfShaderFormat="), CaptureFormat);
         FParse::Value(FCommandLine::Get(), TEXT("CysfAuditDir="), AuditRoot);
 #if CYSF_ENGINE_HOOKS
+        const FString PreprocessError = PreprocessAvailabilityError();
+        // In UE 5.5, disabling this cache moves preprocessing into ShaderCompileWorker,
+        // outside this process and its hook. UE 5.6+ always preprocesses before submission.
+        if (!PreprocessError.IsEmpty())
+        {
+            if (!Overrides.IsEmpty() || !CaptureRoot.IsEmpty() || !PlatformRules.IsEmpty() || !MaterialCode.IsEmpty())
+            {
+                UE_LOG(LogTemp, Error, TEXT("CyShaderForge: %s; overrides, rules, Material replacements and captures are refused"), *PreprocessError);
+                for (const FOverride& Override : Overrides) Reject(Override.Context, PreprocessError);
+                Overrides.Empty(); CaptureRoot.Empty(); PlatformRules.Empty(); MaterialCode.Empty();
+                ManifestHash.Empty(); RulesHash.Empty();
+                if (CookInvocation()) FPlatformMisc::RequestExitWithStatus(false, 1);
+            }
+        }
         if (!AuditRoot.IsEmpty())
         {
             AuditRoot=FPaths::ConvertRelativePathToFull(AuditRoot);
@@ -298,6 +326,9 @@ namespace CyShaderForge
             auto Session=MakeShared<FJsonObject>(); Session->SetNumberField(TEXT("schemaVersion"),1);
             Session->SetStringField(TEXT("engine_version"),FEngineVersion::Current().ToString());
             Session->SetBoolField(TEXT("cook"),CookInvocation()); Session->SetBoolField(TEXT("engine_hooks_compiled"),true);
+            Session->SetBoolField(TEXT("preprocess_available"),PreprocessError.IsEmpty());
+            Session->SetStringField(TEXT("preprocess_error"),PreprocessError);
+            Session->SetStringField(TEXT("identity_codec"),ContextIdentityCodec);
             Session->SetStringField(TEXT("override_manifest_sha256"),ManifestHash);
             auto RuleSets = MakeShared<FJsonObject>();
             for (const auto& Pair : PlatformRules)
@@ -307,6 +338,9 @@ namespace CyShaderForge
                 RuleSets->SetArrayField(Pair.Key, Names);
             }
             Session->SetObjectField(TEXT("platform_rules"),RuleSets); Session->SetStringField(TEXT("rules_key"),RulesHash);
+            auto MaterialSets = MakeShared<FJsonObject>();
+            for (const auto& Pair : MaterialCode) MaterialSets->SetNumberField(Pair.Key, Pair.Value.Num());
+            Session->SetObjectField(TEXT("material_code"),MaterialSets);
             Session->SetStringField(TEXT("plugin_sha256"),HashFile(FModuleManager::Get().GetModuleFilename(TEXT("CyShaderForge"))));
             Session->SetBoolField(TEXT("fresh_shader_key"),FParse::Param(FCommandLine::Get(),TEXT("CysfFreshShaderKey")));
             TArray<TSharedPtr<FJsonValue>> Loaded, Refused;
@@ -338,7 +372,12 @@ namespace CyShaderForge
             const TArray<FString>* FormatRules = PlatformRules.Find(Format);
             const TMap<FString, FString>* FormatCode = MaterialCode.Find(Format);
             if (!bCapture && Overrides.IsEmpty() && !FormatRules && !FormatCode) return;
-            const FString Context = (bCapture || !Overrides.IsEmpty() || !AuditRoot.IsEmpty()) ? ContextIdentity(Job) : FString();
+            FString Context, IdentityError;
+            if ((bCapture || !Overrides.IsEmpty() || !AuditRoot.IsEmpty()) && !ContextIdentity(Job, Context, IdentityError))
+            {
+                UE_LOG(LogTemp, Error, TEXT("CyShaderForge compiler context refused: %s"), *IdentityError);
+                return;
+            }
             if (bCapture)
             {
                 FScopeLock Guard(&CaptureMutex); FString Error;

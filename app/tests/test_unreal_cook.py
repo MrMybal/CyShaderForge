@@ -2,11 +2,11 @@
 
 import json
 import re
-from types import SimpleNamespace
 from pathlib import Path
+
 import pytest
-from cyshaderforge.unreal_cook import validate_request, summarize
 from cyshaderforge.project import write_json
+from cyshaderforge.unreal_cook import _CookProcess, read_audit, summarize, validate_request
 
 
 @pytest.mark.parametrize(
@@ -34,6 +34,10 @@ def test_cook_map_names_are_bounded_packages(maps):
         ('capture_filter', 'a' * 257),
         ('required_contexts', ['invalid']),
         ('required_contexts', ['a' * 64] * 2),
+        ('timeout_seconds', 0),
+        ('timeout_seconds', False),
+        ('timeout_seconds', 1.5),
+        ('timeout_seconds', 86401),
     ],
 )
 def test_cook_filter_and_contexts_are_bounded(field, value):
@@ -103,7 +107,8 @@ def test_native_cook_command_routes_outputs_to_the_requested_isolated_directory(
     write_json(engine / 'Engine/Build/Build.version', {'MajorVersion': 5, 'MinorVersion': 5, 'PatchVersion': 4})
     destination = tmp_path / 'proof'
 
-    def native_cook(command, **kwargs):
+    def native_cook(self, command, timeout):
+        assert timeout == 1800
         # The official CookCommandlet consumes OutputDir, while AutomationTool
         # exposes CookOutputDir. Catch routing regressions between those layers.
         match = re.search(r'-OutputDir="([^"]+)"', command)
@@ -117,9 +122,9 @@ def test_native_cook_command_routes_outputs_to_the_requested_isolated_directory(
             destination / 'audit/session.json',
             {'engine_version': '5.5.4-0+UE5', 'cook': True, 'engine_hooks_compiled': True},
         )
-        return SimpleNamespace(returncode=0)
+        return 0
 
-    monkeypatch.setattr('cyshaderforge.unreal_cook.subprocess.run', native_cook)
+    monkeypatch.setattr(_CookProcess, 'execute', native_cook)
     result = execute(
         {'engine': str(engine), 'host_project': str(host), 'destination': str(destination), 'maps': ['/Game/Map']}
     )
@@ -151,3 +156,139 @@ def test_cook_reports_rejected_and_unapplied_overrides(tmp_path):
         result['unapplied_overrides'] == ['a' * 64]
         and result['rejected_overrides'][0]['reason'] == 'compiler build changed'
     )
+
+
+def test_rules_and_material_replacement_counts_are_retained(tmp_path):
+    audit(tmp_path)
+    rules = {'schemaVersion': 1, 'SF_VULKAN_ES31_ANDROID/material-code': {'applied': 3, 'skipped': {'no match': 7}}}
+    write_json(tmp_path / 'audit/rules-status.json', rules)
+    result = summarize(tmp_path, '5.5.4-0+UE5', ['/Game/Map'], [])
+    assert result['rules_status'] == rules and result['rules_applied_total'] == 3
+    assert result['rules_status_complete'] and not result['runtime_validated']
+
+
+@pytest.mark.parametrize('applied,skipped', [(-1, {}), (True, {}), (1, {'reason': -1}), (1, {'reason': '2'})])
+def test_malformed_rule_counts_cannot_be_reported_as_audited(tmp_path, applied, skipped):
+    audit(tmp_path)
+    write_json(
+        tmp_path / 'audit/rules-status.json',
+        {'schemaVersion': 1, 'format/rule': {'applied': applied, 'skipped': skipped}},
+    )
+    with pytest.raises(ValueError, match='rules-status'):
+        summarize(tmp_path, '5.5.4-0+UE5', ['/Game/Map'], [])
+
+
+def test_missing_rules_are_unknown_and_strict_package_audit_refuses_them(tmp_path):
+    audit(tmp_path)
+    session = {
+        'engine_version': '5.5.4-0+UE5',
+        'cook': True,
+        'engine_hooks_compiled': True,
+        'platform_rules': {'SF_VULKAN_ES31_ANDROID': ['strip-directional-light']},
+    }
+    write_json(tmp_path / 'audit/session.json', session)
+    write_json(
+        tmp_path / 'audit/overrides-status.json', {'schemaVersion': 1, 'applied': [], 'unapplied': [], 'rejected': 0}
+    )
+    result = summarize(tmp_path, '5.5.4-0+UE5', ['/Game/Map'], [])
+    assert result['rules_status'] is None and result['rules_applied_total'] is None
+    assert result['rules_status_complete'] is False
+    with pytest.raises(ValueError, match='missing rules-status'):
+        read_audit(tmp_path / 'audit', require_status=True)
+
+
+def test_older_audit_configuration_is_unknown_until_rebuilt(tmp_path):
+    audit(tmp_path)
+    write_json(
+        tmp_path / 'audit/overrides-status.json', {'schemaVersion': 1, 'applied': [], 'unapplied': [], 'rejected': 0}
+    )
+    assert read_audit(tmp_path / 'audit')['rules_status_complete'] is False
+    with pytest.raises(ValueError, match='rebuild the Editor plugin'):
+        read_audit(tmp_path / 'audit', require_status=True)
+    write_json(
+        tmp_path / 'audit/session.json',
+        {
+            'engine_version': '5.5.4-0+UE5',
+            'cook': True,
+            'engine_hooks_compiled': True,
+            'platform_rules': {},
+            'material_code': {},
+        },
+    )
+    result = read_audit(tmp_path / 'audit', require_status=True)
+    assert result['rules_status_complete'] is True and result['rules_applied_total'] is None
+
+
+def test_disabled_preprocessing_cannot_be_mistaken_for_an_audited_cook(tmp_path):
+    audit(tmp_path)
+    write_json(
+        tmp_path / 'audit/session.json',
+        {
+            'engine_version': '5.5.4-0+UE5',
+            'cook': True,
+            'engine_hooks_compiled': True,
+            'preprocess_available': False,
+            'preprocess_error': 'JobCache=0',
+        },
+    )
+    with pytest.raises(ValueError, match='preprocessing hook was unavailable.*JobCache=0'):
+        summarize(tmp_path, '5.5.4-0+UE5', ['/Game/Map'], [])
+
+
+def test_timeout_keeps_a_failure_receipt_and_never_summarizes_an_incomplete_cook(tmp_path, monkeypatch):
+    import subprocess
+
+    from cyshaderforge.unreal_cook import execute
+
+    engine = tmp_path / 'engine'
+    executable = engine / 'Engine/Binaries/Win64/UnrealEditor-Cmd.exe'
+    executable.parent.mkdir(parents=True)
+    executable.write_bytes(b'fake')
+    write_json(engine / 'Engine/Build/Build.version', {'MajorVersion': 5, 'MinorVersion': 5, 'PatchVersion': 4})
+    host = tmp_path / 'host/Game.uproject'
+    host.parent.mkdir()
+    host.write_text('{}')
+    output = tmp_path / 'cook'
+
+    def timeout(self, command, seconds):
+        assert seconds == 7
+        raise subprocess.TimeoutExpired(command, seconds)
+
+    monkeypatch.setattr(_CookProcess, 'execute', timeout)
+    with pytest.raises(ValueError, match='timed out after 7 seconds'):
+        execute(
+            {
+                'engine': str(engine),
+                'host_project': str(host),
+                'destination': str(output),
+                'maps': ['/Game/Map'],
+                'timeout_seconds': 7,
+            }
+        )
+    receipt = json.loads((output / 'cook-timeout.json').read_text())
+    assert receipt['timeout_seconds'] == 7 and receipt['cook_completed'] is False
+    assert not (output / 'cook.json').exists() and not (output / 'index.json').exists()
+
+
+def test_cook_deadline_stops_its_owned_child_processes(tmp_path):
+    import subprocess
+    import sys
+
+    import psutil
+
+    child_pid = tmp_path / 'child.pid'
+    code = (
+        'import subprocess,sys,time;from pathlib import Path;'
+        'p=subprocess.Popen([sys.executable,"-c","import time;time.sleep(60)"]);'
+        f'Path({str(child_pid)!r}).write_text(str(p.pid));time.sleep(60)'
+    )
+    process = _CookProcess([sys.executable], cwd=tmp_path)
+    with pytest.raises(subprocess.TimeoutExpired):
+        process.execute([sys.executable, '-c', code], 2)
+    assert process.process is None and process.state == 'Stopped'
+    assert child_pid.is_file()
+    try:
+        child = psutil.Process(int(child_pid.read_text()))
+        assert not child.is_running() or child.status() == psutil.STATUS_ZOMBIE
+    except psutil.NoSuchProcess:
+        pass

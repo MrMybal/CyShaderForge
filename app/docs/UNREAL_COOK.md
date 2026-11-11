@@ -12,7 +12,7 @@ Le parcours Material/Mesh Material est également qualifié sur un vrai job Base
 
 Les Installed Builds permettent les captures explicites, la compilation et les validations en scène. L’interception automatique des jobs et du cook exige l’extension RenderCore. Le plugin vérifie sa présence compilée ; l’installation d’overrides est refusée si l’extension est absente.
 
-Editor-only smoke, raster and Material fixtures require `HasEditorOnlyData` and are excluded from game cooks. They remain available for explicit Editor captures. The override guard treats both `Cook` and `CookGlobalShaders` as cooking: `validation_only` overrides cannot be used by either command.
+Editor-only smoke, raster and Material fixtures require `HasEditorOnlyData` and are excluded from game cooks. They remain available for explicit Editor captures. Both `Cook` and `CookGlobalShaders` can apply `validation_only` overrides for testing; that state does not claim runtime validation.
 
 Read-only compiler and capture operations use Unreal's `-nowrite` option to prevent Editor settings migrations from rewriting project INI files. Cook operations still write their normal generated output; retain and check the project's source configuration separately.
 
@@ -25,6 +25,12 @@ git -C D:/UE-Source apply C:/Projects/CyShaderForge/data/rendercore-hooks.patch
 ```
 
 Le générateur vérifie la version 5.5–5.8 et les ancres du code source. Il échoue si elles ont changé. L’ordre des includes primaires est conservé. Il ne modifie aucune installation. Recompiler l’éditeur, ShaderCompileWorker et le projet hôte avec cette même révision. Ne pas mélanger des DLL/worker provenant de builds différents.
+
+Sous UE 5.5, `r.ShaderCompiler.JobCache=1` est nécessaire : sa désactivation déplace le prétraitement dans ShaderCompileWorker, hors du hook du plugin. Le plugin refuse alors captures, overrides, règles et remplacements Material, enregistre `preprocess_available=false` dans l’audit et demande une sortie en erreur si un cook exige ces transformations. L’éditeur reste utilisable. UE 5.6, 5.7 et 5.8 prétraitent les jobs avant leur soumission au worker et ne nécessitent pas cette protection du cache.
+
+Le cooker dispose aussi d’un délai propre, même lorsqu’il est appelé directement par `unreal_cook.execute` (`timeout_seconds`, 1 à 86400, 1800 par défaut). Le parcours SDK réserve dix secondes du budget `worker_timeout` à sa terminaison. L’arrêt du processus et de ses descendants utilise le propriétaire de processus CyToolsCore. Un dépassement conserve `cook.engine.log` et écrit `cook-timeout.json`, sans créer de reçu de cook réussi.
+
+Le bilan inclut `rules_status`, `rules_status_complete` et `rules_applied_total`, lus depuis `rules-status.json`. Une absence de compteurs reste inconnue (`null`), distincte de zéro application. Les compteurs négatifs, non entiers ou mal formés sont refusés. L’audit de paquet Android est également vérifié et lié au hash de l’APK ; il ne qualifie pas l’équivalence runtime.
 
 L’extension fournit aussi `FinalizeCaptured` : les variantes issues du hook avant stripping repassent par le traitement natif des sources et des hashes. Le plugin restaure les métadonnées de paramètres racines depuis le type de shader enregistré. Sans cette étape, une compilation isolée peut produire des octets différents de ceux du cook. Les nouvelles captures et les overrides sont liés aux empreintes de `Build.version` et RenderCore ; un changement de build exige une nouvelle capture/validation.
 

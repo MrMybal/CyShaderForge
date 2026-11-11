@@ -1,14 +1,20 @@
 """Isolated project cook and compile-hook audit, independent of any shader family."""
 
 import json
-from pathlib import Path
 import re
 import subprocess
-from .project import confined, digest, write_json
+from pathlib import Path
+
+from cytools_core.workers import ProcessWorker
+
+from .project import digest, write_json
 from .unreal_worker import engine_command
 
 
 def validate_request(request):
+    timeout = request.get('timeout_seconds', 1800)
+    if type(timeout) is not int or not 1 <= timeout <= 86400:
+        raise ValueError('Cook timeout must be an integer between 1 and 86400 seconds')
     if request.get('target_platform', 'Windows') not in ('Windows', 'Android_ASTC'):
         raise ValueError('Unsupported audited cook target')
     maps = request.get('maps', [])
@@ -33,17 +39,26 @@ def validate_request(request):
     return maps, filter, contexts
 
 
-def summarize(destination, version, maps, required, *, target_platform='Windows'):
-    destination = Path(destination)
-    audit = destination / 'audit'
+def read_audit(audit, version=None, *, require_status=False):
+    """Read compile evidence independently of a staged package or a particular cook layout."""
+    audit = Path(audit)
     session = json.loads((audit / 'session.json').read_text(encoding='utf-8-sig'))
-    if session['engine_version'] != version or not session['cook'] or not session['engine_hooks_compiled']:
+    if (
+        not isinstance(session.get('engine_version'), str)
+        or (version is not None and session['engine_version'] != version)
+        or session.get('cook') is not True
+        or session.get('engine_hooks_compiled') is not True
+    ):
         raise ValueError('Cook audit requires the actual source-engine hook and exact engine build')
+    if session.get('preprocess_available') is False:
+        raise ValueError(
+            'Cook preprocessing hook was unavailable: ' + session.get('preprocess_error', 'unknown reason')
+        )
     applied = []
     for file in sorted(audit.glob('applied-*.json')):
         row = json.loads(file.read_text(encoding='utf-8-sig'))
         if (
-            row['engine_version'] != version
+            row['engine_version'] != session['engine_version']
             or not row['cook']
             or row['state'] not in ('validation_only', 'host_validated')
             or any(
@@ -53,12 +68,66 @@ def summarize(destination, version, maps, required, *, target_platform='Windows'
         ):
             raise ValueError('Invalid cook substitution audit')
         applied.append(row)
-    missing = sorted(set(required) - {r['context_id'] for r in applied})
     # Plugins built before override reporting leave these fields absent (None = unknown).
     status_file = audit / 'overrides-status.json'
     status = json.loads(status_file.read_text(encoding='utf-8-sig')) if status_file.is_file() else None
+    if status is not None and (
+        not isinstance(status, dict)
+        or type(status.get('schemaVersion')) is not int
+        or status['schemaVersion'] != 1
+        or any(
+            not isinstance(status.get(key), list)
+            or any(not isinstance(value, str) or not re.fullmatch('[a-f0-9]{64}', value) for value in status[key])
+            for key in ('applied', 'unapplied')
+        )
+        or type(status.get('rejected')) is not int
+        or status['rejected'] < 0
+    ):
+        raise ValueError('Invalid overrides-status audit')
     rejected = session.get('rejected_overrides')
     unapplied = status['unapplied'] if status else None
+    rules_file = audit / 'rules-status.json'
+    rules = json.loads(rules_file.read_text(encoding='utf-8-sig')) if rules_file.is_file() else None
+    if rules is not None:
+        if not isinstance(rules, dict) or type(rules.get('schemaVersion')) is not int or rules['schemaVersion'] != 1:
+            raise ValueError('Invalid rules-status audit schema')
+        for name, item in rules.items():
+            if name == 'schemaVersion':
+                continue
+            if (
+                not isinstance(item, dict)
+                or type(item.get('applied')) is not int
+                or item['applied'] < 0
+                or not isinstance(item.get('skipped'), dict)
+                or any(type(n) is not int or n < 0 for n in item['skipped'].values())
+            ):
+                raise ValueError('Invalid rules-status counts: ' + name)
+    if require_status and status is None:
+        raise ValueError('Cook audit is missing overrides-status.json')
+    configured = bool(session.get('platform_rules') or session.get('material_code'))
+    configuration_known = 'platform_rules' in session and 'material_code' in session
+    if require_status and configured and rules is None:
+        raise ValueError('Cook audit is missing rules-status.json for configured transformations')
+    if require_status and rules is None and not configuration_known:
+        raise ValueError('Cook audit lacks rule/Material configuration; rebuild the Editor plugin')
+    return {
+        'audit': session,
+        'applied_overrides': applied,
+        'rejected_overrides': rejected,
+        'unapplied_overrides': unapplied,
+        'rules_status': rules,
+        'rules_status_complete': rules is not None or (configuration_known and not configured),
+        'rules_applied_total': sum(item['applied'] for key, item in (rules or {}).items() if key != 'schemaVersion')
+        if rules is not None
+        else None,
+    }
+
+
+def summarize(destination, version, maps, required, *, target_platform='Windows'):
+    destination = Path(destination)
+    audit = read_audit(destination / 'audit', version)
+    applied = audit['applied_overrides']
+    missing = sorted(set(required) - {r['context_id'] for r in applied})
     # The cook itself may succeed while a selected job was not compiled (DDC or unused permutation).
     # Preserve that distinction; a cached or absent substitution is never counted as exercised.
     captures = []
@@ -106,13 +175,10 @@ def summarize(destination, version, maps, required, *, target_platform='Windows'
         'cook_completed': True,
         'required_contexts_exercised': not missing,
         'missing_contexts': missing,
-        'applied_overrides': applied,
-        'rejected_overrides': rejected,
-        'unapplied_overrides': unapplied,
+        **audit,
         'captures': captures,
         'capture_index': 'index.json',
         'cooked_files': cooked,
-        'audit': session,
         'benchmarked': False,
         'runtime_validated': False,
         'gain_claim': None,
@@ -128,6 +194,26 @@ def summarize(destination, version, maps, required, *, target_platform='Windows'
         },
     )
     return result
+
+
+class _CookProcess(ProcessWorker):
+    """Use CyToolsCore's owned descendant cleanup for a native command without its JSON protocol."""
+
+    def execute(self, command, timeout):
+        try:
+            self.process = subprocess.Popen(
+                command,
+                executable=self.command[0],
+                shell=False,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                close_fds=True,
+                cwd=self.cwd,
+                creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
+            )
+            return self.process.wait(timeout=timeout)
+        finally:
+            self.stop()
 
 
 def execute(request):
@@ -162,20 +248,28 @@ def execute(request):
     ]
     if filter:
         arguments += ['-CysfCaptureDir=' + str(destination / 'captures'), '-CysfShaderFilter=' + filter]
-    result = subprocess.run(
-        engine_command(executable, host, arguments),
-        executable=str(executable),
-        shell=False,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        close_fds=True,
-        cwd=host.parent,
-        creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
-    )
-    if result.returncode:
+    timeout = request.get('timeout_seconds', 1800)
+    process = _CookProcess([str(executable)], cwd=host.parent)
+    try:
+        returncode = process.execute(engine_command(executable, host, arguments), timeout)
+    except subprocess.TimeoutExpired as error:
+        log = destination / 'cook.engine.log'
+        write_json(
+            destination / 'cook-timeout.json',
+            {
+                'schemaVersion': 1,
+                'timeout_seconds': timeout,
+                'engine_log': str(log),
+                'cook_completed': False,
+                'runtime_validated': False,
+                'benchmarked': False,
+            },
+        )
+        raise ValueError(f'Unreal cook timed out after {timeout} seconds; inspect {log}') from error
+    if returncode:
         file = destination / 'cook.engine.log'
         tail = file.read_text(encoding='utf-8-sig', errors='replace')[-5000:] if file.is_file() else 'No engine log'
-        raise ValueError(f'Unreal cook failed ({result.returncode}); {file}\n{tail}')
+        raise ValueError(f'Unreal cook failed ({returncode}); {file}\n{tail}')
     # FEngineVersion::ToString includes the actual branch and compatibility suffix; the
     # native audit is authoritative rather than reconstructing that string from Build.version.
     session = json.loads((destination / 'audit/session.json').read_text(encoding='utf-8-sig'))
