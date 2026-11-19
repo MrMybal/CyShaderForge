@@ -4,9 +4,9 @@ import sys
 from pathlib import Path
 import psutil
 import pytest
-from cytools_core import CyToolError
-from cytools_core.runtime import CancellationToken
-from cytools_core.workers import ProcessWorker
+from cyshaderforge.jobs import CyToolError
+from cyshaderforge.jobs import CancellationToken
+from cyshaderforge.process_worker import ProcessWorker
 from cyshaderforge.tool import create_runtime
 from cyshaderforge.project import ROOT
 from cyshaderforge.history import History

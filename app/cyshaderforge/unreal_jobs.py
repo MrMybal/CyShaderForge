@@ -8,7 +8,7 @@ import re
 import shutil
 import sqlite3
 import uuid
-from cytools_core.storage import RuntimeLock
+from .jobs import RuntimeLock
 from .history import History, utc
 from .project import confined, digest, write_json
 from . import unreal

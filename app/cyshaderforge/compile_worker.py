@@ -1,4 +1,4 @@
-"""DXC subprocess owned by CyToolsCore's process worker (including descendants)."""
+"""DXC subprocess owned by the application's process worker (including descendants)."""
 
 import json
 import subprocess

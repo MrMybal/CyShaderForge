@@ -72,7 +72,7 @@ def test_owned_android_cancel_and_device_deadline(tmp_path):
 
 def test_android_processworker_cancellation_cleans_device(tmp_path):
     import threading
-    from cytools_core.runtime import CancellationToken
+    from cyshaderforge.jobs import CancellationToken
     from cyshaderforge.android_backend import AndroidProcessWorker
 
     adb = Adb(os.getenv('CYSF_ANDROID_DEVICE', ''))

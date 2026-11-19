@@ -7,8 +7,8 @@ import sys
 import tempfile
 import threading
 import uuid
-from cytools_core import CyToolError
-from cytools_core.workers import ProcessWorker
+from .jobs import CyToolError
+from .process_worker import ProcessWorker
 from .android_transport import Adb, runner_path
 from .project import digest
 from .vulkan_backend import VulkanBackend

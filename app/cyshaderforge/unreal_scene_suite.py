@@ -10,7 +10,7 @@ import shutil
 import sqlite3
 import uuid
 
-from cytools_core.storage import RuntimeLock
+from .jobs import RuntimeLock
 from . import unreal, unreal_scene
 from .project import confined, digest, write_json
 from .history import utc, History

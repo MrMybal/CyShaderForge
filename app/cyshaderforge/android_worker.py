@@ -1,4 +1,4 @@
-"""One-shot CyToolsCore bridge. Stdout is exclusively the worker JSON response."""
+"""One-shot CyShaderForge bridge. Stdout is exclusively the worker JSON response."""
 
 import json
 from pathlib import Path

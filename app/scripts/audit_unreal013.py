@@ -8,6 +8,7 @@ import shutil
 import xml.etree.ElementTree as ET
 import psutil
 from cyshaderforge import unreal, unreal_jobs
+from cyshaderforge.cymcp import sdk_version
 from cyshaderforge.project import ROOT, digest, write_json
 
 
@@ -120,7 +121,7 @@ def main():
             'python': platform.python_version(),
             'os': platform.platform(),
             'cyshaderforge': importlib.metadata.version('cyshaderforge'),
-            'cytools_core': importlib.metadata.version('cytools-core'),
+            'cymcpsdk': sdk_version(),
             'configurations': configurations,
         },
     )

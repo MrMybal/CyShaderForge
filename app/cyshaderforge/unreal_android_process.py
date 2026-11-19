@@ -1,10 +1,10 @@
-"""Cancellable CyToolsCore application worker with an exclusive device/package lease."""
+"""Cancellable CyShaderForge application worker with an exclusive device/package lease."""
 
 import hashlib
 from pathlib import Path
 import sys
-from cytools_core import CyToolError
-from cytools_core.storage import RuntimeLock
+from .jobs import CyToolError
+from .jobs import RuntimeLock
 from .android_backend import AndroidProcessWorker
 from .android_transport import Adb
 from .project import ROOT

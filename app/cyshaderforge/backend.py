@@ -10,8 +10,8 @@ import platform
 import shutil
 import subprocess
 import sys
-from cytools_core import CyToolError
-from cytools_core.workers import ProcessWorker
+from .jobs import CyToolError
+from .process_worker import ProcessWorker
 from .project import ROOT, check_source, digest, write_json
 from . import __version__
 from .pipeline import compile_pipeline, execution_pipeline, graphics, compile_only

@@ -152,7 +152,7 @@ lines = [
     '',
     '## Transport, historique et interface',
     '',
-    'Client MCP stdio réel CyToolsCore : import d’un shader Material, contexte agent, proposition compilée, export et cy_finish_task. Le reçu confirme le nettoyage complet. Une branche est ensuite reprise depuis l’export, avec des chemins contenant des espaces. Les fichiers exportés et leurs checksums restent intacts. Les tests CPU contrôlent aussi immutabilité, chemins, versions, erreurs de compilation/ABI et refus de préparer un cook depuis un dump reconstruit.',
+    'Client MCP stdio réel : import d’un shader Material, contexte agent, proposition compilée, export et cy_finish_task. Le reçu confirme le nettoyage complet. Une branche est ensuite reprise depuis l’export, avec des chemins contenant des espaces. Les fichiers exportés et leurs checksums restent intacts. Les tests CPU contrôlent aussi immutabilité, chemins, versions, erreurs de compilation/ABI et refus de préparer un cook depuis un dump reconstruit.',
     '',
     'L’onglet Unreal utilise CyUI : capture/catalogue, choix du type/permutation/VF, historique, diagnostics, diff, proposition et export. La capture ui-unreal.png a été inspectée visuellement.',
     '',

@@ -10,6 +10,7 @@ import shutil
 import xml.etree.ElementTree as ET
 import psutil
 from cyshaderforge import unreal, unreal_jobs, unreal_material_texture as textures, unreal_material_mips as mips
+from cyshaderforge.cymcp import sdk_version
 from cyshaderforge.project import ROOT, confined, digest, write_json
 
 
@@ -178,7 +179,7 @@ def main():
             'python': platform.python_version(),
             'os': platform.platform(),
             'cyshaderforge': importlib.metadata.version('cyshaderforge'),
-            'cytools_core': importlib.metadata.version('cytools-core'),
+            'cymcpsdk': sdk_version(),
             'configurations': configurations,
         },
     )

@@ -9,6 +9,7 @@ import shutil
 import xml.etree.ElementTree as ET
 import psutil
 from cyshaderforge import unreal_jobs, unreal
+from cyshaderforge.cymcp import sdk_version
 from cyshaderforge.project import ROOT, digest, write_json
 
 
@@ -85,7 +86,7 @@ def main():
             'plugin_binary_sha256': digest(plugin),
             'os': platform.platform(),
             'python': platform.python_version(),
-            'cytools_core': importlib.metadata.version('cytools-core'),
+            'cymcpsdk': sdk_version(),
             'cyshaderforge': importlib.metadata.version('cyshaderforge'),
             'gpu_workload_hardware': receipt['hardware'],
             'scope': 'Cross-compilation uses NullRHI. Only the retained D3D12 workload executes on the GPU; no GPU timings.',

@@ -1,7 +1,7 @@
 # Sources et composants
 
 - CyShaderForge autonome : GPL-3.0-only, copyright 2026 Cyberalien ; texte intégral dans `LICENSE` et `LICENCES/CyShaderForge.txt`. Les composants tiers conservent leurs licences propres.
-- [CyToolsCore](https://github.com/MrMybal/CyToolsCore), MIT, commit `05352e1d2f58f423fa2ad57b8eec48d2609f2626`.
+- [CyMCPSDK](https://github.com/MrMybal/CyMCPSDK), MIT, version 0.7.0, commit `791d4d7d7680213b282ec8529d248a10f8494d77`. Notices du SDK et de ses dépendances dans `CyMCPSDK/`.
 - [CyUI](https://github.com/MrMybal/CyUI), MIT, commit `a228501d9418550ce68d2d67b70cebbb8fa3ee2a`.
 - [nlohmann/json](https://github.com/nlohmann/json/tree/v3.11.3), MIT, version 3.11.3.
 - [imgui-bundle](https://github.com/pthom/imgui_bundle) et ses composants : notices du paquet installé dans `python/`.

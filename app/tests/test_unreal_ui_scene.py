@@ -87,7 +87,7 @@ def test_font_and_package_names_with_hyphens_are_valid(tmp_path):
 
 
 def test_sdk_capture_can_target_a_vulkan_sm5_only_worker(tmp_path, monkeypatch):
-    from cytools_core.workers import ProcessWorker
+    from cyshaderforge.process_worker import ProcessWorker
     from cyshaderforge.tool import create_runtime
     from test_runtime import wait
 

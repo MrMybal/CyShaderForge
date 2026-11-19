@@ -6,8 +6,8 @@ import shutil
 
 import pytest
 from jsonschema import ValidationError
-from cytools_core import CyToolError
-from cytools_core.storage import RuntimeLock
+from cyshaderforge.jobs import CyToolError
+from cyshaderforge.jobs import RuntimeLock
 from cyshaderforge import unreal, unreal_android, unreal_android_campaign as campaign
 from cyshaderforge.project import digest, write_json
 from cyshaderforge.unreal_android_scene import verify

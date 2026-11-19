@@ -277,8 +277,8 @@ def test_automatic_discovery_failure_preserves_compiler_workflow(tmp_path):
 
 
 def test_cancellation_does_not_publish_half_a_source_batch(tmp_path):
-    from cytools_core import CyToolError
-    from cytools_core.runtime import CancellationToken
+    from cyshaderforge.jobs import CyToolError
+    from cyshaderforge.jobs import CancellationToken
 
     p = source(tmp_path, 'a.hlsl', 'float F(){return 1;}')
     token = CancellationToken()

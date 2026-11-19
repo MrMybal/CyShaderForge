@@ -89,7 +89,7 @@ def main():
         lines.append(f"- {name} : {item['tests'] - item['skipped']} passés, {item['skipped']} ignorés, aucun échec.")
     lines += [
         '',
-        'Les tests comprennent les protocoles MCP/SDK, la reprise/export SPIR-V, float32/int32, changement de numthreads et groupes incomplets, bindings et dtype, contrat de constants, push constants/textures refusés, mémoire partagée, somme wave, resets et limites de dispatch. Les délais/annulations appartiennent au ProcessWorker CyToolsCore réel.',
+        'Les tests comprennent les protocoles MCP/SDK, la reprise/export SPIR-V, float32/int32, changement de numthreads et groupes incomplets, bindings et dtype, contrat de constants, push constants/textures refusés, mémoire partagée, somme wave, resets et limites de dispatch. Les délais/annulations appartiennent au ProcessWorker de CyShaderForge.',
         '',
         'La validation Khronos de l’API et des synchronisations est enregistrée séparément dans api-validation.json ; ses timings ne servent pas au tableau de gains. Les captures CyUI sont dans ../ui/vulkan-*.png.',
         '',

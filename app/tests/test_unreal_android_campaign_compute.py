@@ -7,7 +7,7 @@ import shutil
 
 import pytest
 from jsonschema import ValidationError
-from cytools_core import CyToolError
+from cyshaderforge.jobs import CyToolError
 from cyshaderforge import unreal, unreal_android_validation as compute, unreal_android_campaign as campaign
 from cyshaderforge.history import History
 from cyshaderforge.project import write_json, digest
@@ -262,7 +262,7 @@ def test_compute_preflight_rejects_unsupported_shader_before_worker(tmp_path, mo
 
 
 def test_cytoolscore_defaults_do_not_add_scene_settings_to_compute(tmp_path, monkeypatch):
-    from cytools_core.schema import validate_parameters
+    from cyshaderforge.jobs import validate_parameters
 
     _, rows, _ = setup(tmp_path / 'inputs', monkeypatch)
     checked = validate_parameters(rows, campaign.items_schema())

@@ -9,7 +9,7 @@ description = "Measured HLSL compute and raster shader experiments on real D3D12
 license = "GPL-3.0-only"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
-dependencies = ["cytools-core==0.10.1", "jsonschema>=4.23,<5", "numpy>=1.26"]
+dependencies = ["jsonschema>=4.23,<5", "numpy>=1.26", "psutil>=7,<8"]
 
 [project.scripts]
 cysf = "cyshaderforge.cli:main"
@@ -22,7 +22,7 @@ where = ["app"]
 include = ["cyshaderforge*"]
 
 [tool.setuptools.package-data]
-cyshaderforge = ["schemas/*.json", "CyTool.json"]
+cyshaderforge = ["schemas/*.json", "operations.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["app/tests"]

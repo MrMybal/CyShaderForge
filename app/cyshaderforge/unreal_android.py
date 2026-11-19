@@ -10,7 +10,7 @@ import subprocess
 import time
 import zipfile
 import tempfile
-from cytools_core import CyToolError
+from .jobs import CyToolError
 from .android_transport import Adb, RUN
 from .project import ROOT, confined, digest, write_json
 

@@ -2,8 +2,8 @@ import json
 from pathlib import Path
 import sys
 import pytest
-from cytools_core import CyToolError
-from cytools_core.workers import ProcessWorker
+from cyshaderforge.jobs import CyToolError
+from cyshaderforge.process_worker import ProcessWorker
 from cyshaderforge.unreal_native_worker import UnrealNativeWorker, timeout_diagnostic
 from test_runtime import Context
 

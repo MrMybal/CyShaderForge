@@ -7,8 +7,8 @@ import os
 import platform
 import subprocess
 import sys
-from cytools_core import CyToolError
-from cytools_core.workers import ProcessWorker
+from .jobs import CyToolError
+from .process_worker import ProcessWorker
 from . import __version__
 from .backend import find_spirv_dxc, dxc_path
 from .project import ROOT, check_source, digest, write_json

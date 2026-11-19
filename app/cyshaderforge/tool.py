@@ -1,8 +1,9 @@
-"""CyToolsCore manifest, jobs, cancellation and transports; no UI imports."""
+"""Connect the operation catalogue to CyShaderForge business handlers."""
 
+import json
 from pathlib import Path
 import shutil
-from cytools_core import Runtime, load_manifest, CyToolError
+from .jobs import Runtime, CyToolError, Principal
 from .project import ROOT, write_json
 from .backend import create_backend
 from .experiment import create_experiment, add_candidate, report, export_variant
@@ -10,6 +11,7 @@ from .history import History, VALID
 
 
 def create_runtime(data_dir, *, memory_dir=None, function_index_dir=None, **options):
+    from .desktop_actions import descriptors
     from .memory import TransformationMemory, experiment_context
     from .function_index import FunctionIndex, automatic
 
@@ -18,7 +20,10 @@ def create_runtime(data_dir, *, memory_dir=None, function_index_dir=None, **opti
     from .function_library import FunctionLibrary
 
     function_library = FunctionLibrary(functions.directory / 'library')
-    runtime = Runtime(load_manifest(Path(__file__).with_name("CyTool.json")), data_dir, **options)
+    descriptor = json.loads(Path(__file__).with_name("operations.json").read_text(encoding="utf-8"))
+    desktop_operations = list(descriptors())
+    descriptor['operations'].extend(desktop_operations)
+    runtime = Runtime(descriptor, data_dir, **options)
     runtime.configure_inputs(ROOT / "data/inputs", fields={"candidate": ["source"]})
     backends = {}
     unreal_workers = {}
@@ -674,7 +679,7 @@ def create_runtime(data_dir, *, memory_dir=None, function_index_dir=None, **opti
                 'capture_filter': p.get('capture_filter', ''),
                 'required_contexts': p.get('required_contexts', []),
                 'target_platform': p.get('target_platform', 'Windows'),
-                # Leave the outer CyToolsCore worker time to release the cooker and its children.
+                # Leave the outer application worker time to release the cooker and its children.
                 'timeout_seconds': max(1, p.get('worker_timeout', 300) - 10),
             },
         )
@@ -1016,7 +1021,20 @@ def create_runtime(data_dir, *, memory_dir=None, function_index_dir=None, **opti
             remember(context, p, result['variant'], node['metadata'].get('transformation'))
         return result
 
+    def workspace_context(context, _):
+        with runtime.condition:
+            if runtime.desktop_context is None:
+                return {'mode': 'headless'}
+            actor = Principal(context.job['clientId'])
+            selected = {}
+            for key, value in runtime.desktop_context.items():
+                if value:
+                    runtime.check_path(actor, Path(value).resolve())
+                    selected[key] = value
+            return {'mode': 'desktop', **selected}
+
     handlers = {
+        'workspace_context': workspace_context,
         "devices": devices,
         "capabilities": capabilities,
         "functions_scan": functions_scan,
@@ -1122,4 +1140,9 @@ def create_runtime(data_dir, *, memory_dir=None, function_index_dir=None, **opti
 
             estimator = native_batch_estimate
         runtime.register(op, safe, estimate=estimator)
+    for operation in desktop_operations:
+        def invoke_desktop(context, args, name=operation['id']):
+            return runtime.invoke_desktop(name, args, Principal(context.job['clientId']), context.cancellation.check)
+
+        runtime.register(operation['id'], invoke_desktop)
     return runtime

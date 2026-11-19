@@ -5,7 +5,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import threading
 from pathlib import Path
 import sys
-from cytools_core.workers import ProcessWorker
+from cyshaderforge.process_worker import ProcessWorker
 from cyshaderforge.project import ROOT
 from test_runtime import Context
 

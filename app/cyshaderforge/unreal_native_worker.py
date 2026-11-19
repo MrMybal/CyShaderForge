@@ -1,10 +1,10 @@
-"""Bounded Unreal timeout diagnostics; preserve CyToolsCore cancellation and process ownership."""
+"""Bounded Unreal timeout diagnostics; preserve job cancellation and process ownership."""
 
 from pathlib import Path
 import hashlib
 import re
-from cytools_core import CyToolError
-from cytools_core.workers import ProcessWorker
+from .jobs import CyToolError
+from .process_worker import ProcessWorker
 
 
 def timeout_diagnostic(parameters):

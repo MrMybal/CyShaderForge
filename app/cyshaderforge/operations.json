@@ -4,7 +4,7 @@
   "id": "cy.shaderforge",
   "name": "CyShaderForge",
   "version": "0.19.0",
-  "description": "HLSL experiments on D3D12/Vulkan plus Unreal shader capture and native compilation, controlled through CyToolsCore MCP/SDK",
+  "description": "HLSL experiments on D3D12/Vulkan plus Unreal shader capture and native compilation, controlled through CyMCPSDK",
   "vendor": "Cyberalien",
   "author": "Cyberalien",
   "executable": "runtime/python/Scripts/python.exe app/tool.py",
@@ -6990,6 +6990,48 @@
         "ramBytes": 268435456,
         "diskBytes": 134217728
       },
+      "supportedBackends": [],
+      "permissions": [],
+      "canRunAsync": true,
+      "canCancel": true,
+      "supportsProgress": true,
+      "exclusiveGroups": []
+    },
+    {
+      "id": "workspace_context",
+      "name": "workspace_context",
+      "description": "Read the current project and experiment paths from the connected CyShaderForge window.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "enum": [
+              "headless",
+              "desktop"
+            ]
+          },
+          "project": {
+            "type": "string"
+          },
+          "experiment": {
+            "type": "string"
+          },
+          "unreal_experiment": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "additionalProperties": false
+      },
+      "resourceRequirements": {},
       "supportedBackends": [],
       "permissions": [],
       "canRunAsync": true,

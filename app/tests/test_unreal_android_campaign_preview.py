@@ -4,8 +4,8 @@ import json
 from pathlib import Path
 
 import pytest
-from cytools_core import CyToolError
-from cytools_core.storage import RuntimeLock
+from cyshaderforge.jobs import CyToolError
+from cyshaderforge.jobs import RuntimeLock
 from cyshaderforge import unreal_android_campaign as campaign
 from cyshaderforge.project import digest, write_json
 from test_unreal_android_campaign import setup as material_setup

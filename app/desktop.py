@@ -1,24 +1,30 @@
-"""Thin CyUI frontend over the same CyToolsCore jobs used by MCP and the CLI."""
+"""CyUI frontend over the same CyShaderForge jobs used by MCP and the CLI."""
 
 from __future__ import annotations
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
 import shutil
 import sys
 import traceback
+from copy import deepcopy
+from uuid import uuid4
 from imgui_bundle import imgui as i, hello_imgui as h
 import cyui as c
 from cyui_modules.diff import DiffDocument, DiffState, diff_viewer
-from cyshaderforge.project import ROOT, load_project, write_json
+from cyshaderforge.project import ROOT, confined, digest, load_project, write_json
 from cyshaderforge.tool import create_runtime
 from cyshaderforge.identity import local_actor
+from cyshaderforge.chat import ChatPanel
+from cyshaderforge.desktop_actions import CHOICE_FIELDS, CONTENTS, DOCUMENTS, FIELDS, FILE_FIELDS, THEMES, VIEWS, DesktopActions
+from cyshaderforge.jobs import TERMINAL, CyToolError
+from cyshaderforge.tool_cli import credentials
 from cyshaderforge.history import History, VALID
 from cyshaderforge.experiment import report
 from cyshaderforge.strategies import STRATEGIES
-from cyshaderforge.pipeline import graphics, compile_only, validate_pipeline
-from cyshaderforge.resources import validate_resource
+from cyshaderforge.pipeline import graphics, compile_only
 
 TRANSLATIONS = {
     "Project": "Projet",
@@ -69,7 +75,7 @@ TRANSLATIONS = {
     "Licenses": "Licences",
     "Ready": "Prêt",
     "Job": "Tâche",
-    "Use CyToolsCore MCP/SDK to request context, propose a transformation and inspect the result. No model is required in this application.": "Utilisez le MCP/SDK CyToolsCore pour demander le contexte, proposer une transformation et consulter son résultat. Aucun modèle n’est requis dans l’application.",
+    "Use CyMCPSDK to request context, propose a transformation and inspect the result. No model is required in this application.": "Utilisez le MCP CyMCPSDK pour demander le contexte, proposer une transformation et consulter son résultat. Aucun modèle n’est requis dans l’application.",
     "The selected variant is correct only on the listed test cases. Performance belongs to this hardware configuration.": "La variante est correcte sur les seuls tests indiqués. Les performances concernent cette configuration matérielle.",
     "Save the project before measuring edited source or tests.": "Enregistrez le projet avant de mesurer le code ou les tests modifiés.",
     "Include dependencies and resources": "Dépendances et ressources",
@@ -180,6 +186,9 @@ def main(argv=None):
     parser.add_argument('--quest-show-campaign-prepare', action='store_true')
     parser.add_argument('--quest-show-campaign-preview', action='store_true')
     parser.add_argument('--data-dir', type=Path, default=ROOT / 'data/jobs')
+    parser.add_argument('--mcp-port', type=int, help='Enable authenticated loopback MCP (0 selects a free port)')
+    parser.add_argument('--mcp-clients', help='JSON allowlist of external MCP tools available in the chat')
+    parser.add_argument('--unreal-mcp-config', help='Use a running Unreal editor from a CyUEMCPSDK WriteMCPConfig export')
     parser.add_argument("--project", default=str(ROOT / "app/demo/project.cysf.json"))
     parser.add_argument('--execution-target', choices=['desktop', 'android'], default='desktop')
     parser.add_argument('--android-device', default='')
@@ -220,6 +229,8 @@ def main(argv=None):
         "config_file": str(ROOT / "data/settings/generation.json"),
         "autosave": False,
         "frame": 0,
+        "view": list(VIEWS)[args.tab] if 0 <= args.tab < len(VIEWS) else 'project',
+        "focus": list(VIEWS)[args.tab] if 0 <= args.tab < len(VIEWS) else 'project',
         "constants_text": "",
         "adapters": [],
         "example": 0,
@@ -341,7 +352,12 @@ def main(argv=None):
         runner.fps_idling.fps_idle = 4
 
     def load():
-        state["project"] = load_project(Path(state["project_file"]))
+        file = Path(state["project_file"]).resolve()
+        project = load_project(file)
+        source = confined(file.parent, project["source"]["file"])
+        code = source.read_text(encoding="utf-8-sig")
+        state.update(project=project, code=code, loaded_file=file, loaded_stamp=digest(file),
+                     source_file=source, source_stamp=digest(source))
         state["saved_backend"] = state["project"]["backend"]
         state["adapters"] = []
         state["case_index"] = 0
@@ -357,10 +373,74 @@ def main(argv=None):
             json.dumps(state["project"]["tests"][0]["constants"]) if state['project']['tests'] else '[]'
         )
         state['project_json'] = json.dumps(state['project'], indent=2, ensure_ascii=False)
-        state["code"] = (Path(state["project_file"]).parent / state["project"]["source"]["file"]).read_text(
-            encoding="utf-8-sig"
-        )
         state.update(functions_pending=True, functions_report=None, functions_query_result=None)
+
+    def validated_draft(project, root):
+        temp = root / ('.cysf-check-' + uuid4().hex + '.json')
+        try:
+            write_json(temp, project)
+            return load_project(temp)
+        finally:
+            temp.unlink(missing_ok=True)
+
+    def apply_draft(project, source=None):
+        root = Path(state['project_file']).resolve().parent
+        if Path(state['project_file']).resolve() != state['loaded_file']:
+            raise ValueError('Open the project before replacing its draft')
+        project = validated_draft(project, root)
+        file = confined(root, project['source']['file'])
+        if source is None:
+            source = file.read_text(encoding='utf-8-sig')
+        if len(source.encode('utf-8')) > 2 * 1024**2:
+            raise ValueError('Shader draft exceeds 2 MiB')
+        stamp = state['source_stamp'] if file == state['source_file'] else digest(file)
+        state.update(project=project, code=source, source_file=file, source_stamp=stamp, case_index=0,
+                     constants_text=json.dumps(project['tests'][0]['constants']) if project['tests'] else '[]',
+                     project_json=json.dumps(project, indent=2, ensure_ascii=False))
+
+    def save_project():
+        file = Path(state['project_file']).resolve()
+        if file != state['loaded_file'] or digest(file) != state['loaded_stamp']:
+            raise CyToolError('Conflict', 'The project file has changed on disk; reopen it before saving')
+        project = validated_draft(state['project'], file.parent)
+        source = confined(file.parent, project['source']['file'])
+        code = state['code'].encode('utf-8')
+        if len(code) > 2 * 1024**2:
+            raise ValueError('Shader draft exceeds 2 MiB')
+        if source != state['source_file'] or digest(source) != state['source_stamp']:
+            raise CyToolError('Conflict', 'The shader file has changed on disk; review it before saving')
+        original = source.read_bytes()
+        temp = source.with_name('.cysf-save-' + uuid4().hex + '.tmp')
+        try:
+            temp.write_bytes(code)
+            temp.replace(source)
+            try:
+                write_json(file, project)
+            except BaseException:
+                temp.write_bytes(original)
+                temp.replace(source)
+                raise
+        finally:
+            temp.unlink(missing_ok=True)
+        load()
+
+    def new_demo(destination):
+        target = Path(destination).resolve()
+        shutil.copytree(ROOT / 'app/demo', target)
+        state['project_file'] = str(target / 'project.cysf.json')
+        load()
+
+    def load_config():
+        cfg = json.loads(Path(state['config_file']).read_text(encoding='utf-8-sig'))
+        if cfg['schemaVersion'] != 1:
+            raise ValueError('Unknown configuration version')
+        fields = dict(
+            project_file=cfg['project'], adapter=cfg['adapter'], conditions=cfg['conditions'],
+            execution_target=int(cfg.get('execution_target', 'desktop') == 'android'),
+            android_device=cfg.get('android_device', ''), strategy=list(STRATEGIES).index(cfg['strategy']),
+        )
+        state.update(fields)
+        load()
 
     def refresh():
         state["report"] = report(Path(state["experiment"]))
@@ -447,52 +527,278 @@ def main(argv=None):
         safe(open_quest_proof)
     if state["experiment"]:
         safe(refresh)
-    if args.unreal_experiment:
+    def load_unreal():
         from cyshaderforge import unreal
+        value = unreal.report(state['unreal_experiment'])
+        state['unreal_report'] = value
+        adopt_material_context(value)
+        selected = value['capture']['selection']['shader_format']
+        state['unreal_backend'] = int('VULKAN' in selected)
+        state['unreal_feature_level'] = int('SM5' not in selected)
+        state['unreal_variant'] = min(state['unreal_variant'], len(value['variants']) - 1)
+        records = value['variants'][state['unreal_variant']]['result'].get('host_validations', [])
+        if records:
+            state['unreal_adapter'] = records[-1].get('requested_adapter', 0)
 
-        def load_unreal():
-            value = unreal.report(args.unreal_experiment)
-            state['unreal_report'] = value
-            adopt_material_context(value)
-            state['unreal_backend'] = int('VULKAN' in value['capture']['selection']['shader_format'])
-            state['unreal_feature_level'] = int('SM5' not in value['capture']['selection']['shader_format'])
-            records = value['variants'][min(state['unreal_variant'], len(value['variants']) - 1)]['result'].get(
-                'host_validations', []
-            )
-            if records:
-                state['unreal_adapter'] = records[-1].get('requested_adapter', 0)
-
-        safe(load_unreal)
-    if args.unreal_batch:
+    def load_batch():
         from cyshaderforge.unreal_jobs import inspect as inspect_batch
+        state['unreal_batch_result'] = inspect_batch(state['unreal_batch'])
 
-        safe(lambda: state.update(unreal_batch_result=inspect_batch(args.unreal_batch)))
-    if args.unreal_scene_suite:
+    def load_scene_suite():
         from cyshaderforge.unreal_scene_suite import inspect as inspect_suite
+        result = inspect_suite(state['unreal_suite'])
+        state.update(
+            unreal_suite_result=result,
+            unreal_backend=int(result['plan']['backend'] == 'vulkan'),
+            unreal_adapter=result['plan']['adapter'],
+        )
+        levels = {row['selection']['shader_format'].endswith('SM6') for row in result['plan']['items']}
+        if len(levels) == 1:
+            state['unreal_feature_level'] = int(levels.pop())
 
-        def load_scene_suite():
-            result = inspect_suite(args.unreal_scene_suite)
-            state.update(
-                unreal_suite_result=result,
-                unreal_backend=int(result['plan']['backend'] == 'vulkan'),
-                unreal_adapter=result['plan']['adapter'],
-            )
-            levels = {row['selection']['shader_format'].endswith('SM6') for row in result['plan']['items']}
-            if len(levels) == 1:
-                state['unreal_feature_level'] = int(levels.pop())
-
-        safe(load_scene_suite)
-    if args.quest_campaign:
+    def load_campaign():
         from cyshaderforge.unreal_android_campaign import inspect as inspect_campaign
+        state['quest_campaign_result'] = inspect_campaign(state['quest_campaign'])
 
-        safe(lambda: state.update(quest_campaign_result=inspect_campaign(args.quest_campaign)))
-        if args.quest_show_campaign_preview:
-            from cyshaderforge.unreal_android_campaign import preview
-
-            safe(lambda: state.update(quest_campaign_preview=preview(args.quest_campaign)))
+    loaders = {
+        'project': load, 'experiment': refresh, 'unreal_experiment': load_unreal,
+        'unreal_batch': load_batch, 'scene_suite': load_scene_suite,
+        'quest_proof': open_quest_proof, 'quest_campaign': load_campaign,
+    }
+    for document in ('unreal_experiment', 'unreal_batch', 'scene_suite', 'quest_campaign'):
+        if state[DOCUMENTS[document][0]]:
+            safe(loaders[document])
+    if args.quest_campaign and args.quest_show_campaign_preview:
+        from cyshaderforge.unreal_android_campaign import preview
+        safe(lambda: state.update(quest_campaign_preview=preview(state['quest_campaign'])))
     with create_runtime(args.data_dir, memory_dir=memory.root, function_index_dir=args.function_index_dir) as runtime:
         actor = local_actor(runtime)
         session = runtime.create_session(actor, temporary=False)["sessionId"]
+        assistant = ChatPanel(runtime, actor, args.mcp_clients, args.unreal_mcp_config)
+        endpoint = ''
+
+        def owned_path(path):
+            path = Path(path).expanduser().resolve()
+            with runtime.condition:
+                runtime.check_path(actor, path)
+            return str(path)
+
+        def revision():
+            draft = [state['project_file'], state['project'], state['code']]
+            return hashlib.sha256(json.dumps(draft, sort_keys=True).encode('utf-8')).hexdigest()
+
+        def check_revision(expected):
+            if revision() != expected:
+                raise CyToolError('Conflict', 'The draft changed; read desktop_state and review the current draft')
+
+        def desktop_state(_):
+            fields = {key: CHOICE_FIELDS[key][state[key]] if key in CHOICE_FIELDS else state[key] for key in FIELDS}
+            fields.update(strategy=list(STRATEGIES)[state['strategy']], unreal_job_ids=sorted(state['unreal_job_ids']))
+            try:
+                fields['quest_campaign_rows'] = json.loads(state['quest_campaign_rows'])
+            except ValueError:
+                fields['quest_campaign_rows'] = None
+            return {
+                'view': state['view'],
+                'requested_view': state['focus'],
+                'documents': {name: state[key] for name, (key, _) in DOCUMENTS.items()},
+                'revision': revision(),
+                'fields': deepcopy(fields),
+                'preferences': {key: state[key] for key in ('lang', 'theme', 'font')},
+                'job': state['job']['jobId'] if state['job'] else None,
+                'sections': list(CONTENTS),
+            }
+
+        def focus(view):
+            state['focus'] = view
+            return {'view': view}
+
+        def open_document(data):
+            kind = data['document']
+            field_name, view = DOCUMENTS[kind]
+            previous = state.copy()
+            state[field_name] = owned_path(data['path'])
+            try:
+                loaders[kind]()
+            except Exception:
+                state.clear()
+                state.update(previous)
+                raise
+            if data.get('focus', True):
+                focus(view)
+            return {'document': kind, 'path': state[field_name]}
+
+        def create_demo(data):
+            new_demo(owned_path(data['destination']))
+            return {'project': state['project_file'], **focus('project')}
+
+        def update_fields(data):
+            values = data['fields'].copy()
+            for key in values.keys() & FILE_FIELDS:
+                if values[key]:
+                    values[key] = owned_path(values[key])
+            for key in values.keys() & CHOICE_FIELDS.keys():
+                values[key] = CHOICE_FIELDS[key].index(values[key])
+            if 'strategy' in values:
+                values['strategy'] = list(STRATEGIES).index(values['strategy'])
+            if 'quest_campaign_rows' in values:
+                values['quest_campaign_rows'] = json.dumps(values['quest_campaign_rows'], ensure_ascii=False, indent=2)
+            if 'unreal_job_ids' in values:
+                values['unreal_job_ids'] = set(values['unreal_job_ids'])
+            if any(key in values for key in ('execution_target', 'android_device', 'adapter')):
+                state.update(adapters=[], capabilities=None)
+            state.update(values)
+            return {'updated': list(values)}
+
+        def select_desktop(data):
+            updates = {}
+            choices = (
+                ('experiment', 'variant_index', (state['report'] or {}).get('variants', [])),
+                ('unreal_experiment', 'unreal_variant', (state['unreal_report'] or {}).get('variants', [])),
+                ('test_case', 'case_index', state['project']['tests']),
+            )
+            for key, index, rows in choices:
+                if key in data:
+                    match = next((n for n, row in enumerate(rows) if row['id'] == data[key]), None)
+                    if match is None:
+                        raise CyToolError('NotFound', f'Selection unavailable in {key}')
+                    updates[index] = match
+            if 'memory' in data:
+                if data['memory'] >= len(state['memory_result']['matches']):
+                    raise CyToolError('NotFound', 'Transformation memory selection unavailable')
+                updates['memory_selected'] = data['memory']
+            state.update(updates)
+            if 'case_index' in updates:
+                state['constants_text'] = json.dumps(state['project']['tests'][state['case_index']]['constants'])
+            return deepcopy(data)
+
+        def edit_project(data):
+            check_revision(data['revision'])
+            apply_draft(data.get('project', state['project']), data.get('source', state['code'] if 'project' not in data else None))
+            return {'project': state['project_file'], 'revision': revision()}
+
+        def commit_project(data):
+            check_revision(data['revision'])
+            save_project()
+            return {'project': state['project_file'], 'revision': revision()}
+
+        def preferences(data):
+            if 'language' in data:
+                state['lang'] = data['language']
+                c.set_locale(state['lang'])
+            if 'theme' in data:
+                state['theme'] = data['theme']
+                c.set_theme(state['theme'])
+            if 'font' in data:
+                state['font'] = data['font']
+                i.get_style().font_scale_main = state['font'] / 17.0
+            result = {key: state[key] for key in ('lang', 'theme', 'font')}
+            if data.get('save'):
+                write_json(settings, result)
+            return result
+
+        def configuration(data):
+            previous = state.copy()
+            state['config_file'] = owned_path(data['path'])
+            try:
+                if data['action'] == 'load':
+                    load_config()
+                    owned_path(state['project_file'])
+                else:
+                    save_config()
+            except Exception:
+                state.clear()
+                state.update(previous)
+                raise
+            return {'path': state['config_file'], 'configuration': config()}
+
+        def refresh_panel(data):
+            panel = data['panel']
+            if panel == 'memory':
+                state['memory_result'] = memory.search(state['memory_query'], limit=50)
+                state['memory_selected'] = 0
+            else:
+                loaders[panel]()
+            return {'panel': panel}
+
+        def present_job(data):
+            if state['job'] and state['job']['state'] not in TERMINAL:
+                raise CyToolError('Busy', 'The window is displaying an active job')
+            row = runtime.get_job(actor, data['job_id'])
+            if row.get('artifactsDeleted') or row['operationId'].startswith('desktop_'):
+                raise CyToolError('NotFound', 'This job has no displayable business result')
+            state['job'], state['completed'] = row, ''
+            return {'job_id': row['jobId'], 'state': row['state']}
+
+        def list_desktop_jobs(_):
+            return {'jobs': [{key: row[key] for key in ('jobId', 'operationId', 'state')}
+                             for row in sorted(runtime.list_jobs(actor), key=lambda row: row.get('createdAt', ''), reverse=True)[:50]]}
+
+        def run_desktop(data):
+            if state['job'] and runtime.get_job(actor, state['job']['jobId'])['state'] not in TERMINAL:
+                raise CyToolError('Busy', 'The window is displaying an active job')
+            name = data['operation']
+            operation = runtime.operation(name)
+            if operation.get('execution') == 'desktop':
+                raise CyToolError('InvalidParameters', 'Call desktop actions directly')
+            unreal = name.startswith('unreal_')
+            current_report = state['unreal_report'] if unreal else state['report']
+            variant = state['unreal_variant'] if unreal else state['variant_index']
+            defaults = {
+                'project': state['project_file'], 'experiment': state['unreal_experiment'] if unreal else state['experiment'],
+                'adapter': state['unreal_adapter'] if unreal else state['adapter'],
+                'backend': CHOICE_FIELDS['unreal_backend'][state['unreal_backend']] if unreal else state['saved_backend'],
+                'execution_target': CHOICE_FIELDS['execution_target'][state['execution_target']],
+                'android_device': state['android_device'], 'conditions': state['conditions'],
+                'engine_root': state['unreal_engine'], 'host_project': state['unreal_host'],
+                'capture': state['unreal_capture'], 'scene': state['unreal_scene'], 'batch': state['unreal_batch'],
+                'suite': state['unreal_suite'], 'campaign': state['quest_campaign'],
+                'feature_level': CHOICE_FIELDS['unreal_feature_level'][state['unreal_feature_level']],
+            }
+            if current_report and current_report['variants']:
+                defaults['variant'] = current_report['variants'][min(variant, len(current_report['variants']) - 1)]['id']
+            explicit = data.get('arguments', {})
+            params = {key: value for key, value in defaults.items() if key in operation['inputSchema']['properties']
+                      and value != ''}
+            params.update(explicit)
+            if name in ('compile', 'run') and 'project' not in explicit and state['saved_backend'] != state['project']['backend']:
+                raise CyToolError('Conflict', 'Save the backend selection before starting the operation')
+            if name == 'optimize' and params.get('url') and params['url'] != os.getenv('CYSF_LLM_URL', 'http://127.0.0.1:11434/v1'):
+                raise CyToolError('AccessDenied', 'Use the optimization endpoint configured by the user')
+            submit(name, params)
+            return {key: state['job'][key] for key in ('jobId', 'operationId', 'state')}
+
+        def cancel_desktop_job(data):
+            job_id = data.get('job_id') or (state['job'] and state['job']['jobId'])
+            if not job_id:
+                raise CyToolError('NotFound', 'There is no selected job to cancel')
+            row = runtime.cancel(actor, job_id)
+            return {'job_id': job_id, 'state': row['state']}
+
+        desktop = DesktopActions(actor, {
+            'desktop_state': desktop_state,
+            'desktop_read': lambda data: {'section': data['section'], 'value': deepcopy(state[CONTENTS[data['section']]])},
+            'desktop_focus': lambda data: focus(data['view']),
+            'desktop_open': open_document,
+            'desktop_new_demo': create_demo,
+            'desktop_update': update_fields,
+            'desktop_select': select_desktop,
+            'desktop_project_draft': edit_project,
+            'desktop_save_project': commit_project,
+            'desktop_preferences': preferences,
+            'desktop_configuration': configuration,
+            'desktop_refresh': refresh_panel,
+            'desktop_present_job': present_job,
+            'desktop_list_jobs': list_desktop_jobs,
+            'desktop_run': run_desktop,
+            'desktop_cancel_job': cancel_desktop_job,
+        })
+        runtime.desktop_actions = desktop
+        if args.mcp_port is not None:
+            remote_token = os.getenv('CYSF_MCP_CLIENT_TOKEN')
+            remote_actor = runtime.authenticate(remote_token) if remote_token else actor
+            port = runtime.native().listen(remote_actor, credentials(), args.mcp_port)
+            endpoint = f'http://127.0.0.1:{port}/mcp'
 
         def submit(op, params):
             if op in ('candidate', 'propose', 'unreal_propose') and state['transformation_file']:
@@ -644,12 +950,7 @@ def main(argv=None):
             i.same_line()
             if c.button(label("New demo project")):
 
-                def create():
-                    shutil.copytree(ROOT / "app/demo", Path(state["new_dir"]))
-                    state["project_file"] = str(Path(state["new_dir"]) / "project.cysf.json")
-                    load()
-
-                safe(create)
+                safe(lambda: new_demo(state["new_dir"]))
             if c.begin_properties("execution"):
                 c.property(c.tr('Execution target'))
                 changed, state['execution_target'] = i.combo(
@@ -720,24 +1021,12 @@ def main(argv=None):
             i.same_line()
             if c.button(label("Save source and tests")):
 
-                def save():
-                    root = Path(state["project_file"]).parent
-                    import uuid
-
-                    check_file = root / (".cysf-check-" + uuid.uuid4().hex + ".json")
-                    try:
-                        write_json(check_file, state['project'])
-                        load_project(check_file)
-                    finally:
-                        check_file.unlink(missing_ok=True)
-                    (root / state["project"]["source"]["file"]).write_text(state["code"], encoding="utf-8")
-                    write_json(Path(state["project_file"]), state["project"])
-                    load()
-
-                safe(save)
+                safe(save_project)
             c.text_faint(c.tr("Save the project before measuring edited source or tests."))
             c.section_title(c.tr("Shader source"))
-            _, state["code"] = i.input_text_multiline("##source", state["code"], c.dp2(-1, 230))
+            changed, code = i.input_text_multiline("##source", state["code"], c.dp2(-1, 230))
+            if changed:
+                state["code"] = code
             if state['functions_report']:
                 r = state['functions_report']
                 c.text_dim(
@@ -776,17 +1065,27 @@ def main(argv=None):
                 i.text_unformatted(f"{case['id']}   count={case['count']}   constants={case['constants']}")
                 if c.begin_properties("tests"):
                     c.property(c.tr("Count"))
-                    _, case["count"] = i.input_int("##count", case["count"])
+                    changed, count = i.input_int("##count", case["count"])
+                    if changed:
+                        case["count"] = count
                     c.property(c.tr("Constants (JSON)"))
                     _, state["constants_text"] = i.input_text("##constants", state["constants_text"])
                     c.property(c.tr("Absolute tolerance"))
-                    _, project["comparison"]["absolute"] = i.input_double("##abs", project["comparison"]["absolute"])
+                    changed, tolerance = i.input_double("##abs", project["comparison"]["absolute"])
+                    if changed:
+                        project["comparison"]["absolute"] = tolerance
                     c.property(c.tr("Relative tolerance"))
-                    _, project["comparison"]["relative"] = i.input_double("##rel", project["comparison"]["relative"])
+                    changed, tolerance = i.input_double("##rel", project["comparison"]["relative"])
+                    if changed:
+                        project["comparison"]["relative"] = tolerance
                     c.property("Warmup")
-                    _, project["benchmark"]["warmup"] = i.input_int("##warmup", project["benchmark"]["warmup"])
+                    changed, warmup = i.input_int("##warmup", project["benchmark"]["warmup"])
+                    if changed:
+                        project["benchmark"]["warmup"] = warmup
                     c.property("Repetitions")
-                    _, project["benchmark"]["repetitions"] = i.input_int("##reps", project["benchmark"]["repetitions"])
+                    changed, repetitions = i.input_int("##reps", project["benchmark"]["repetitions"])
+                    if changed:
+                        project["benchmark"]["repetitions"] = repetitions
                     c.end_properties()
                 if c.button(label("Apply constants")):
 
@@ -829,30 +1128,7 @@ def main(argv=None):
                 )
                 if c.button(label('Apply project JSON')):
 
-                    def apply_json():
-                        from jsonschema import Draft202012Validator
-
-                        p = json.loads(state['project_json'])
-                        version = p.get('schemaVersion')
-                        schema = (
-                            ROOT
-                            / 'app/cyshaderforge/schemas'
-                            / ('project-v2.schema.json' if version == 2 else 'project.schema.json')
-                        )
-                        Draft202012Validator(json.loads(schema.read_text())).validate(p)
-                        validate_pipeline(p)
-                        if version == 2:
-                            for r in p['resources']:
-                                validate_resource(r)
-                        code = (Path(state['project_file']).parent / p['source']['file']).read_text(
-                            encoding='utf-8-sig'
-                        )
-                        state['project'] = p
-                        state['code'] = code
-                        state['case_index'] = 0
-                        state['constants_text'] = json.dumps(p['tests'][0]['constants']) if p['tests'] else '[]'
-
-                    safe(apply_json)
+                    safe(lambda: apply_draft(json.loads(state['project_json'])))
                 c.end_section()
             if state['compilation'] and c.begin_section(label('Compilation result'), False):
                 i.text_wrapped(state['compilation'])
@@ -954,10 +1230,12 @@ def main(argv=None):
                 c.end_section()
 
         def draw_agent(active):
+            if endpoint:
+                c.text_dim(endpoint)
             c.callout(
                 "info",
                 c.tr(
-                    "Use CyToolsCore MCP/SDK to request context, propose a transformation and inspect the result. No model is required in this application."
+                    "Use CyMCPSDK to request context, propose a transformation and inspect the result. No model is required in this application."
                 ),
             )
             field("experiment", "Experiment directory")
@@ -2349,45 +2627,31 @@ def main(argv=None):
                 c.property(c.tr("Language"))
                 changed, index = i.combo("##lang", 0 if state["lang"] == "en" else 1, ["English", "Français"])
                 if changed:
-                    state["lang"] = ("en", "fr")[index]
-                    c.set_locale(state["lang"])
-                themes = ["mid-grey", "light-grey", "amber-night", "violet", "navy"]
+                    preferences({'language': ('en', 'fr')[index]})
+                themes = THEMES
                 c.property(c.tr("Theme"))
-                changed, index = i.combo("##theme", themes.index(state["theme"]), themes)
+                changed, index = i.combo("##theme", themes.index(state["theme"]), list(themes))
                 if changed:
-                    state["theme"] = themes[index]
-                    c.set_theme(state["theme"])
+                    preferences({'theme': themes[index]})
                 c.property(c.tr("Text size"))
-                changed, state["font"] = i.slider_float("##font", state["font"], 13.0, 24.0)
+                changed, font = i.slider_float("##font", state["font"], 13.0, 24.0)
                 if changed:
-                    i.get_style().font_scale_main = state["font"] / 17.0
+                    preferences({'font': font})
                 c.end_properties()
             if c.button(label("Save preferences")):
-                safe(lambda: write_json(settings, {k: state[k] for k in ("lang", "theme", "font")}))
+                safe(lambda: preferences({'save': True}))
             field("config_file", "Configuration file")
             if c.button(label("Save configuration")):
                 safe(save_config)
             i.same_line()
             if c.button(label("Load configuration")):
 
-                def restore():
-                    cfg = json.loads(Path(state["config_file"]).read_text())
-                    if cfg["schemaVersion"] != 1:
-                        raise ValueError("Unknown configuration version")
-                    state["project_file"] = cfg["project"]
-                    state["adapter"] = cfg["adapter"]
-                    state["conditions"] = cfg["conditions"]
-                    state['execution_target'] = int(cfg.get('execution_target', 'desktop') == 'android')
-                    state['android_device'] = cfg.get('android_device', '')
-                    state["strategy"] = list(STRATEGIES).index(cfg["strategy"])
-                    load()
-
-                safe(restore)
+                safe(load_config)
             _, state["autosave"] = i.checkbox(label("Autosave configuration"), state["autosave"])
             c.section_title(c.tr("Licenses"))
             for text in (
                 "CyShaderForge: GPL-3.0-only — LICENCES/",
-                "CyToolsCore 0.10.1: MIT — github.com/MrMybal/CyToolsCore",
+                "CyMCPSDK: MIT — github.com/MrMybal/CyMCPSDK",
                 "CyUI 1.2.0: MIT — github.com/MrMybal/CyUI",
                 "Dear ImGui / imgui-bundle: MIT",
                 "DXC: Microsoft / LLVM; Vulkan-Headers / SPIRV-Reflect: LICENCES/",
@@ -2767,6 +3031,7 @@ def main(argv=None):
 
         def gui():
             state["frame"] += 1
+            desktop.poll()
             if state["job"]:
                 state["job"] = runtime.get_job(actor, state["job"]["jobId"])
                 job = state["job"]
@@ -2890,7 +3155,7 @@ def main(argv=None):
                 safe(lambda: submit('functions_scan', {'sources': [str(Path(state['project_file']).resolve())]}))
                 active = bool(state['job'] and state['job']['state'] not in ('Completed', 'Failed', 'Cancelled'))
             c.heading("CyShaderForge", 1)
-            c.text_dim("HLSL / DirectX 12 & Vulkan / CyToolsCore MCP & SDK")
+            c.text_dim("HLSL / DirectX 12 & Vulkan / CyMCPSDK")
             if active:
                 job = state["job"]
                 c.progress_bar(
@@ -2901,25 +3166,14 @@ def main(argv=None):
             if state["error"]:
                 c.callout("error", state["error"])
             if i.begin_tab_bar("main"):
-                for tab, title in enumerate(
-                    (
-                        "Project",
-                        "Variants",
-                        "Agent / MCP",
-                        "Options",
-                        "Coverage",
-                        "Unreal",
-                        "Mémoire",
-                        "Lots Unreal",
-                        "Scènes en lot",
-                        "Quest / XR",
-                        "Campagnes Quest",
-                        "Fonctions HLSL",
-                    )
-                ):
-                    flags = i.TabItemFlags_.set_selected if state["frame"] == 1 and tab == args.tab else 0
+                selected = state['focus']
+                for tab, (view, title) in enumerate(VIEWS.items()):
+                    flags = i.TabItemFlags_.set_selected if view == selected else 0
                     opened, _ = i.begin_tab_item(label(title), flags=flags)
                     if opened:
+                        state['view'] = view
+                        if view == selected:
+                            state['focus'] = None
                         if tab == 0:
                             draw_project(active)
                         elif tab == 1:
@@ -2942,6 +3196,8 @@ def main(argv=None):
                             draw_quest_campaign(active)
                         elif tab == 11:
                             draw_functions(active)
+                        elif tab == 12:
+                            assistant.draw(i, c)
                         else:
                             i.begin_disabled(active)
                             if c.button(label('Refresh capabilities')):
@@ -3003,13 +3259,21 @@ def main(argv=None):
                 i.input_text_multiline("##logs", state["log"], c.dp2(-1, 140), i.InputTextFlags_.read_only)
                 c.end_section()
             c.render_notifications()
+            runtime.publish_desktop_context(
+                project=state["project_file"], experiment=state.get("experiment", ""),
+                unreal_experiment=state.get("unreal_experiment", ""),
+            )
             if args.smoke_test and state["frame"] >= 12 and (args.tab != 11 or not active):
                 runner.app_shall_exit = True
 
         runner.callbacks.show_gui = gui
         if args.tab == 4:
             safe(lambda: submit('capabilities', {**gpu(), 'backend': state['project']['backend']}))
-        h.run(runner)
+        try:
+            h.run(runner)
+        finally:
+            desktop.close()
+            assistant.close()
         if args.capture:
             image = h.final_app_window_screenshot()
             # imgui-bundle returns a CPU RGB image; the screenshot is only a UI QA artifact.

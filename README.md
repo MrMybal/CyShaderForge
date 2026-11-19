@@ -4,7 +4,7 @@
 
 CyShaderForge starts with an existing shader, gives an AI agent its source and constraints, compiles proposed transformations, checks their outputs, and measures eligible variants on the GPU. Every attempt remains in a resumable experiment, including rejected candidates and useful intermediate steps. Exported shaders run without an AI model.
 
-The current version is **0.19.0**. The standalone application targets **Windows x64**, **DirectX 12**, **Vulkan**, and **DXC**. Its core is available through a CLI and **CyToolsCore MCP/SDK**; the desktop interface uses **CyUI**.
+The current version is **0.19.0**. The standalone application targets **Windows x64**, **DirectX 12**, **Vulkan**, and **DXC**. Its core is available through a CLI and **CyMCPSDK**; the desktop interface uses **CyUI**.
 
 An **Android ARM64 Vulkan runner** executes compute, offscreen raster and supported inline RayQuery workloads on an authorized Meta Quest over ADB. A separate **Unreal Android/OpenXR harness** builds cooked qualification APKs and verifies their readbacks on the headset. See [Quest setup and qualification](app/docs/QUEST.md) and [Unreal Android/XR](app/docs/UNREAL_ANDROID.md).
 
@@ -16,7 +16,7 @@ An **Android ARM64 Vulkan runner** executes compute, offscreen raster and suppor
 - Record GPU/driver/compiler identities, execution conditions, raw samples, numerical differences, and reasons for acceptance or rejection.
 - Preserve a branchable transformation history, resume experiments, compare sources, and export selected variants with their reports.
 - Retain structured transformation recipes, evidence, and scores per hardware configuration; export datasets for future training. No trained model is bundled.
-- Detect repeated, renamed and similar HLSL functions, their callers and dependency contexts through an incremental local index, CyUI and CyToolsCore SDK/MCP. See [function discovery](app/docs/HLSL_FUNCTION_INDEX.md).
+- Detect repeated, renamed and similar HLSL functions, their callers and dependency contexts through an incremental local index, CyUI and CyMCPSDK. See [function discovery](app/docs/HLSL_FUNCTION_INDEX.md).
 - Capture Unreal compiler jobs, validate supported shaders in the Unreal renderer, and apply validated source overrides during an audited cook.
 
 Compilation support, GPU execution, correctness validation, and a measured improvement are separate results. See the [support matrix](app/docs/SUPPORT_MATRIX.md) for stage and resource limitations.
@@ -71,7 +71,7 @@ Prerequisites:
 - Windows x64 and Python 3.11 or later.
 - Visual Studio 2022 with Desktop development with C++, CMake, and a Windows SDK providing DXC.
 - A GPU driver supporting the backend and features you intend to test.
-- Access to the upstream CyToolsCore and CyUI repositories. Unreal integration additionally requires your own licensed Unreal installation/source access.
+- A local CyMCPSDK checkout or access to the pinned upstream revision, plus CyUI. Unreal integration additionally requires your own licensed Unreal installation/source access.
 
 ```powershell
 git clone https://github.com/MrMybal/CyShaderForge.git
@@ -79,15 +79,17 @@ cd CyShaderForge
 powershell -ExecutionPolicy Bypass -File .\app\scripts\setup.ps1
 ```
 
-Setup creates `runtime/python`, checks out pinned dependencies, downloads the official SPIR-V-capable DXC archive with a checksum check, builds the native workers and desktop launcher, generates deterministic demonstrations, and runs the tests that do not require a GPU or Unreal. Dependency revisions and Python versions are recorded in [dependencies.lock.json](app/dependencies.lock.json) and [requirements.lock.txt](app/requirements.lock.txt).
+Setup creates `runtime/python`, checks out pinned dependencies, downloads the official SPIR-V-capable DXC archive with a checksum check, builds CyMCPSDK, the native workers and the desktop launcher, generates deterministic demonstrations, and runs the tests that do not require a GPU or Unreal. Dependency revisions and Python versions are recorded in [dependencies.lock.json](app/dependencies.lock.json) and [requirements.lock.txt](app/requirements.lock.txt).
 
 Launch the UI with `CyShaderForge.exe`, or use the CLI below. The virtual environment is local to your checkout; run setup on each machine.
 
-To rebuild only the native workers and launcher:
+To rebuild the native launcher, GPU workers and CyMCPSDK bridge:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\app\scripts\build.ps1
 ```
+
+The build uses a sibling `CyMCPSDK` source checkout when present. Pass `-CyMCPSDKRoot` to select a different checkout. The launcher is copied to the repository root. The Release workers and `cysf-cymcp.dll` are built under `runtime/build/Release/`.
 
 D3D12 compilation uses DXC from PATH or the Windows SDK. `CYSF_DXC` and `CYSF_WORKER` can select explicit executables. Vulkan uses the system Vulkan loader and the separate SPIR-V compiler; `CYSF_DXC_SPIRV` and `CYSF_VULKAN_WORKER` override those paths. Setup does not install a GPU driver or a full Vulkan SDK.
 
@@ -128,15 +130,30 @@ The same workflow is available as individual commands:
 
 `candidate --parent VARIANT_ID` explores from a selected intermediate. Ctrl+C requests cancellation and waits for the isolated worker to stop. CLI stdout contains JSON; a rejected candidate has an explicit result state.
 
-## AI agents through CyToolsCore
+## Integrated assistant and MCP
 
-MCP/SDK is the primary AI workflow. An agent uses its own model and submits transformations through the same operations as the CLI. The core has no dependency on CyUI, and the exported shader has no dependency on a model.
+The **Assistant** tab, CLI and external MCP clients share a catalogue of **79 operations**, including **16 controls for the open desktop**. The assistant can switch tabs, open projects and experiments, edit HLSL and test drafts, save a reviewed revision, and start, display or cancel jobs in the window. In the integrated chat, enable changes for the message when you want it to write.
+
+Choose a tool-capable API or Ollama in the Assistant tab. To operate a running Unreal editor, supply the configuration exported by CyUEMCPSDK in the **Configuration MCP Unreal** field or through `--unreal-mcp-config`. The assistant discovers the selected editor's tools under `editor_`.
+
+Discover or invoke operations from the terminal.
+
+```powershell
+$py = '.\runtime\python\Scripts\python.exe'
+& $py app/cysf.py list-operations
+& $py app/cysf.py describe-operation desktop_run
+& $py app/cysf.py invoke unreal_workloads
+```
+
+To connect a CLI or MCP client to the open window, set `CYSF_MCP_TOKEN` and launch `CyShaderForge.exe --mcp-port 8766`. MCP uses `http://127.0.0.1:8766/mcp` and the CLI uses `--connect http://127.0.0.1:8766/v1`. See the [CyMCPSDK integration guide](app/docs/CYMCP.md) for authentication, provider settings and the desktop and Unreal workflows.
+
+The standalone stdio server can also be started directly.
 
 ```powershell
 & $py app/tool.py --data-dir data/mcp mcp
 ```
 
-Adapt the absolute paths in [mcp.example.json](app/mcp.example.json) to your checkout. CyToolsCore provides jobs, sessions, access controls, progress, cancellation, JSONL, HTTP, and MCP transports.
+Adapt the absolute paths in [mcp.example.json](app/mcp.example.json) to your checkout. CyMCPSDK provides the MCP transports and the assistant. CyShaderForge persists jobs, applies application permissions and owns its worker processes.
 
 A typical MCP session:
 
@@ -182,7 +199,7 @@ Real Unreal tests are explicitly gated and require a built host. See the Unreal 
 
 The subsequent [scene-suite development qualification](app/docs/UNREAL_SCENE_SUITES.md#executed-qualification) passes **361 CPU/transport tests** and a real AMD MCP cycle with partial export, session cleanup, resumed execution, and correct/rejected/inconclusive rows. Its 35 new image readbacks verify the suite workflow; they make no additional shader-family or performance claim.
 
-The [Android runner qualification](app/docs/QUEST.md#reproduce-the-qualification) passes **375 CPU/transport tests**, two Windows Vulkan regression cases and actual Quest 3 compute/MCP cycles for scalar buffers, three-pass buffer/texture sequences and texture descriptor arrays. Remote deadlines, CyToolsCore cancellation, export and resume are checked separately. These results do not qualify Unreal Android/XR scenes.
+The [Android runner qualification](app/docs/QUEST.md#reproduce-the-qualification) passes **375 CPU/transport tests**, two Windows Vulkan regression cases and actual Quest 3 compute/MCP cycles for scalar buffers, three-pass buffer/texture sequences and texture descriptor arrays. Remote deadlines, cancellation, export and resume are checked separately. These results do not qualify Unreal Android/XR scenes.
 
 The preceding Quest graphics and Unreal milestone added **21 actual raster scenarios**, a six-case inline RayQuery cycle, and cooked Android Global Shader original/correct/wrong APKs. The OpenXR scene check retains repeated images and GPU capture/frame samples. That regression passed **387 CPU tests**, **82 final targeted checks**, and a **real Unreal Android MCP cycle** with compilation, validation, memory, export, session cleanup and reopen. See [UNREAL_ANDROID.md](app/docs/UNREAL_ANDROID.md) for commands, hashes, instability and remaining coverage limits.
 
@@ -196,7 +213,7 @@ The subsequent **filmic tonemapper profile** also passes real Quest 3 pixel/vert
 
 The [declared temporal-input extension](app/docs/UNREAL_ANDROID_TEMPORAL.md) passes **462 software tests**, real Quest 3 post-process pixel/vertex correct/wrong/probe checks in **eight cases**, and a **real MCP memory-export-cleanup-reopen cycle**, retaining Unreal's automatic dither amplitude and unchanged BGRA8 tolerances. A full untimed plan pass settles capture allocations/caches before references; per-case frame/output indices 0 and 3 make the declared sequence inputs reproducible. Both correct controls have zero channel error. CyUI shows the indices and warmup policy; earlier exports remain verifiable. This qualifies the listed temporal inputs, not arbitrary animation, all game frames or whole-game performance.
 
-The [prepared Quest campaign manager](app/docs/UNREAL_ANDROID_CAMPAIGNS.md) groups up to sixteen explicitly compiled mobile Material vertex/pixel and controlled Global compute candidates with their required APKs, probes or camera plans. Mixed rows share the same persistent ledger; each adapter preserves its own oracle and evidence contract. CLI, CyToolsCore MCP/SDK and the CyUI **Campagnes Quest** tab prepare portable snapshots, run rows sequentially without compilation, retain failures and resume pending work. Explicitly imported prior results are labelled `retained`; they are never presented as fresh headset trials. This orchestration extension does not establish additional shader coverage or performance gains. An optional verified next-run preview lists queued rows, application launches, raw readbacks and required APKs without connecting to the headset or crediting a new result. A fresh non-XR Quest 3 / UE 5.5.4 qualification now runs six controlled compute/pixel/vertex rows through twenty application processes: three correct candidates accepted, three incorrect candidates rejected, partial export/resume and final independent reopen verified. This adds controlled campaign-execution evidence, with no performance gain claim.
+The [prepared Quest campaign manager](app/docs/UNREAL_ANDROID_CAMPAIGNS.md) groups up to sixteen explicitly compiled mobile Material vertex/pixel and controlled Global compute candidates with their required APKs, probes or camera plans. Mixed rows share the same persistent ledger; each adapter preserves its own oracle and evidence contract. CLI, CyMCPSDK and the CyUI **Campagnes Quest** tab prepare portable snapshots, run rows sequentially without compilation, retain failures and resume pending work. Explicitly imported prior results are labelled `retained`; they are never presented as fresh headset trials. This orchestration extension does not establish additional shader coverage or performance gains. An optional verified next-run preview lists queued rows, application launches, raw readbacks and required APKs without connecting to the headset or crediting a new result. A fresh non-XR Quest 3 / UE 5.5.4 qualification now runs six controlled compute/pixel/vertex rows through twenty application processes: three correct candidates accepted, three incorrect candidates rejected, partial export/resume and final independent reopen verified. This adds controlled campaign-execution evidence, with no performance gain claim.
 
 The [declared Unreal compute-buffer extension](app/docs/UNREAL_ANDROID_BUFFERS.md) adds explicit uint32 input arrays and scalar cases to the one-APK runtime path. Its nine-case Quest 3 qualification retains 81 buffers across original/candidate/restored trials for three distinct controls: one correct candidate passes, one output error and one guard-writing error are rejected. A separate real MCP cycle adds 27 buffers and verifies memory, export, cleanup and reopen. The `buffer_compute` campaign adapter, CLI and CyUI use the same input-plan contract. This fixed ABI does not qualify arbitrary Global resources or performance gains.
 
@@ -228,7 +245,7 @@ Standalone D3D12/Vulkan paths have been exercised on NVIDIA and AMD integrated g
 
 The standalone CyShaderForge application is provided under the [GNU General Public License version 3](LICENSE) (`GPL-3.0-only`), copyright 2026 Cyberalien. Third-party components retain their own licenses; see [LICENCES/SOURCES.md](LICENCES/SOURCES.md).
 
-- [CyToolsCore](https://github.com/MrMybal/CyToolsCore): MCP/SDK, jobs, sessions, and transport.
+- [CyMCPSDK](https://github.com/MrMybal/CyMCPSDK): Native operation registry, MCP transports and the Conversation service.
 - [CyUI](https://github.com/MrMybal/CyUI): desktop interface.
 - [DXC](https://github.com/microsoft/DirectXShaderCompiler), [Vulkan-Headers](https://github.com/KhronosGroup/Vulkan-Headers), [SPIRV-Reflect](https://github.com/KhronosGroup/SPIRV-Reflect), and [nlohmann/json](https://github.com/nlohmann/json): compilation, reflection, native API declarations, and JSON support.
 - [CyGPUInspector](https://github.com/MrMybal/CyGPUInspector) was evaluated separately; none of its code or binaries are incorporated.

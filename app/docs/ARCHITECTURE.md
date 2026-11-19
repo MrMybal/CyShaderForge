@@ -5,7 +5,9 @@
 ```text
 Agent MCP / SDK Python / CLI / CyUI
               |
-CyToolsCore Runtime : identité, sessions, jobs, scheduler, annulation
+CyMCPSDK : registre, MCP, ressources et chat
+              |
+CyShaderForge : identité, sessions et jobs persistants
               |
 Experiments : snapshots, graphe SQLite, contraintes, comparaisons, classement
               |
@@ -18,7 +20,7 @@ DXGI matériel                       VkPhysicalDevice matériel
                 GPU timestamps / readback
 ```
 
-Python 3.11 est choisi pour réutiliser le SDK CyToolsCore, les transports et JSON Schema, et pour garder les futurs connecteurs indépendants du moteur natif. Le C++20 reste concentré sur l’accès GPU. L’interface Python de CyUI évite un second modèle métier et utilise les mêmes jobs que les agents. Le lanceur Win32 démarre le Python privé sans console.
+Python 3.11 exécute les opérations métier et valide leurs entrées et sorties. Le SDK C++20 fournit les transports, le registre MCP et le service Conversation en plus des workers GPU séparés. L’interface Python de CyUI évite un second modèle métier et utilise les mêmes jobs que les agents. Le lanceur Win32 démarre le Python privé sans console.
 
 `cyshaderforge/backend.py` définit le protocole. Une compilation retourne un artefact opaque, son format, son hash, les commandes et sa durée. Une exécution retourne les sorties, dimensions réellement utilisées, identité matérielle et échantillons GPU. L’orchestrateur manipule des fichiers et du JSON ; il ne manipule aucun objet DirectX ou Vulkan. La fabrique sélectionne le backend du projet ou de l’expérience ; l’historique, la validation, les stratégies et les agents sont communs. Le contrat Vulkan et ses limites sont décrits dans [VULKAN.md](VULKAN.md).
 
@@ -28,7 +30,7 @@ Depuis 0.3, `resources.py` décrit les layouts et fixtures sans objets API ; `pi
 
 ## Isolation et cycle de vie
 
-`ProcessWorker` est réellement importé de CyToolsCore. Deux workers possédés exécutent la compilation et le dispatch ; un troisième est créé seulement pour le connecteur HTTP optionnel. Les sous-processus du compilateur sont arrêtés avec leur propriétaire. Les limites de réponse sont contrôlées côté parent ; le worker natif attend sa fence au plus 15 secondes. Un délai ou une annulation attend l’arrêt réel des processus avant de libérer les réservations.
+`ProcessWorker` appartient à CyShaderForge et gère les processus enfants des jobs. Deux workers possédés exécutent la compilation et le dispatch ; un troisième est créé seulement pour le connecteur HTTP optionnel. Les sous-processus du compilateur sont arrêtés avec leur propriétaire. Les limites de réponse sont contrôlées côté parent ; le worker natif attend sa fence au plus 15 secondes. Un délai ou une annulation attend l’arrêt réel des processus avant de libérer les réservations.
 
 Le Runtime sérialise les opérations, et déclare en plus le groupe d’exclusivité `gpu`. Les estimations RAM/disque prennent en compte les cas et les répétitions ; elles ne constituent pas une limite physique ou une mesure de VRAM. La coordination concerne un Runtime. Plusieurs services et les applications externes peuvent charger le même GPU : les conditions et la dispersion doivent être consultées.
 
@@ -38,7 +40,7 @@ L’exécution n’est pas un bac à sable de code GPU. Le contrat porte sur des
 
 Depuis 0.11, `unreal_validation.py` décrit des workloads explicites et recalcule leurs verdicts depuis les readbacks natifs ; `unreal_jobs.py` gère les inventaires et lots reprenables. Ils échangent uniquement des fichiers et JSON avec le plugin. Les validations s’ajoutent au journal de chaque variante et gardent le matériel/contexte de leur propre essai. Elles n’autorisent aucun cook ni gain implicite. Le format est documenté dans [UNREAL_WORKLOADS.md](UNREAL_WORKLOADS.md).
 
-Depuis 0.10, `memory.py` conserve séparément les recettes de transformation et leurs preuves dans un catalogue JSON et des fichiers adressés par leur contenu d’identification. Les jobs CyToolsCore enregistrent les propositions terminées, récupèrent les recettes adaptées dans `prepare` et offrent recherche/import/export JSONL. La mémoire ne dépend d’aucun type Unreal ou objet GPU. Les scores distinguent tentative, observation distincte, compilation, validation et gain mesuré ; voir [le contrat de mémoire](TRANSFORMATION_MEMORY.md).
+Depuis 0.10, `memory.py` conserve séparément les recettes de transformation et leurs preuves dans un catalogue JSON et des fichiers adressés par leur contenu d’identification. Les jobs CyMCPSDK enregistrent les propositions terminées, récupèrent les recettes adaptées dans `prepare` et offrent recherche/import/export JSONL. La mémoire ne dépend d’aucun type Unreal ou objet GPU. Les scores distinguent tentative, observation distincte, compilation, validation et gain mesuré ; voir [le contrat de mémoire](TRANSFORMATION_MEMORY.md).
 
 Chaque expérience possède son propre `history.sqlite3`, un verrou d’écriture et des dossiers immuables par variante. Les chemins de bundle sont confinés ; les fichiers déclarés sont copiés dans le workspace privé du job. Les hashes de la source, des includes, des entrées, de DXC, de sa DLL, du worker et du cœur sont conservés.
 
@@ -77,4 +79,4 @@ Le [contrat des scènes ray tracing](RAY_SCENES.md) ajoute les indices uint16/ui
 
 ## Passerelle Unreal 0.9
 
-Le [plugin Unreal](UNREAL.md) ajoute le catalogue des familles et des compilations natives à la CLI, à CyToolsCore MCP/SDK et à CyUI. Une capture de compilateur ne constitue pas automatiquement un replay autonome. UE 5.5 est la première cible réelle ; le cook patché et les versions 5.6–5.8 restent à qualifier. Les preuves historiques 0.8 conservent leurs identités et ne sont pas réécrites.
+Le [plugin Unreal](UNREAL.md) ajoute le catalogue des familles et des compilations natives à la CLI, à CyMCPSDK et à CyUI. Une capture de compilateur ne constitue pas automatiquement un replay autonome. UE 5.5 est la première cible réelle ; le cook patché et les versions 5.6–5.8 restent à qualifier. Les preuves historiques 0.8 conservent leurs identités et ne sont pas réécrites.

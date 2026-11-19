@@ -11,7 +11,7 @@ configurations = []
 lines = [
     '# Qualification des trois jalons ray tracing 0.7',
     '',
-    'Pipelines dédiés triangles (raygeneration/miss/closesthit), anyhit/callable et AABB procédurales avec intersection. Les six étapes sont sélectionnées à tour de rôle dans des cycles complets SDK CyToolsCore : référence, oracle CPU, candidat équivalent, erreur volontaire, benchmark et export.',
+    'Pipelines dédiés triangles (raygeneration/miss/closesthit), anyhit/callable et AABB procédurales avec intersection. Les six étapes sont sélectionnées à tour de rôle dans des cycles complets SDK CyShaderForge : référence, oracle CPU, candidat équivalent, erreur volontaire, benchmark et export.',
     '',
     '| Backend | GPU | Type | Pilote | Cycles complets | Cas par variante | Erreurs numériques rejetées |',
     '|---|---|---|---|---:|---:|---:|',

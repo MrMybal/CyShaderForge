@@ -9,7 +9,7 @@ import uuid
 import difflib
 import sqlite3
 from contextlib import closing
-from cytools_core.storage import RuntimeLock
+from .jobs import RuntimeLock
 from .history import History
 from .project import confined, digest, write_json
 from jsonschema import Draft202012Validator, ValidationError

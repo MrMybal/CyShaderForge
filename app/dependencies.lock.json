@@ -1,7 +1,8 @@
 {
-  "CyToolsCore": {
-    "url": "https://github.com/MrMybal/CyToolsCore",
-    "commit": "05352e1d2f58f423fa2ad57b8eec48d2609f2626"
+  "CyMCPSDK": {
+    "url": "https://github.com/MrMybal/CyMCPSDK",
+    "version": "0.7.0",
+    "commit": "791d4d7d7680213b282ec8529d248a10f8494d77"
   },
   "CyUI": {
     "url": "https://github.com/MrMybal/CyUI",

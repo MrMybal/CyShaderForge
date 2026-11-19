@@ -1,5 +1,4 @@
-from cyshaderforge.tool import create_runtime
-from cytools_core.transports.cli import run_cli
+from cyshaderforge.tool_cli import main
 
 if __name__ == "__main__":
-    raise SystemExit(run_cli(create_runtime))
+    raise SystemExit(main())

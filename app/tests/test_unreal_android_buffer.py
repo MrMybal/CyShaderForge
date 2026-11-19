@@ -369,7 +369,7 @@ def test_relative_file_loader_freezes_compute_plan(tmp_path, monkeypatch):
 
 
 def test_core_defaults_preserve_buffer_row_and_reject_invalid_inputs_before_worker(tmp_path, monkeypatch):
-    from cytools_core.schema import validate_parameters
+    from cyshaderforge.jobs import validate_parameters
 
     context, rows, _ = setup(tmp_path / 'inputs', monkeypatch)
     assert validate_parameters(rows, campaign.items_schema()) == rows
@@ -399,7 +399,7 @@ def test_campaign_plan_budget_rejects_before_snapshot(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize('code', ['Cancelled', 'Timeout'])
 def test_buffer_error_attempt_and_resume_preserve_provenance(tmp_path, monkeypatch, code):
-    from cytools_core import CyToolError
+    from cyshaderforge.jobs import CyToolError
 
     context, rows, engine = setup(tmp_path / 'inputs', monkeypatch)
     root = tmp_path / 'campaign'

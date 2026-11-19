@@ -61,7 +61,7 @@ def main():
             'native_launcher_exit_code': 0,
         },
         'llm': {
-            'primary': 'CyToolsCore MCP/SDK external agent',
+            'primary': 'CyShaderForge MCP external agent',
             'live_inference_tested': False,
             'compatible_http_transport': 'deterministic local stub',
         },

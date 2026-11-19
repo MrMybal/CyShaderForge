@@ -11,11 +11,13 @@ out = ROOT / 'LICENCES'
 out.mkdir(exist_ok=True)
 for source, name in [
     (ROOT / 'LICENSE', 'CyShaderForge.txt'),
-    (ROOT / 'external/CyToolsCore/LICENSE', 'CyToolsCore.txt'),
     (ROOT / 'external/CyUI/LICENSE', 'CyUI.txt'),
     (ROOT / 'external/json/LICENSE.MIT', 'nlohmann-json.txt'),
 ]:
     shutil.copyfile(source, out / name)
+sdk_notices = ROOT / 'runtime/build/cymcp-notices'
+if sdk_notices.is_dir():
+    shutil.copytree(sdk_notices, out / 'CyMCPSDK', dirs_exist_ok=True)
 python_license = Path(sys.base_prefix) / 'LICENSE.txt'
 for directory, target in [
     ('external/Vulkan-Headers', 'Vulkan-Headers'),
@@ -38,7 +40,7 @@ if python_license.exists():
 inventory = []
 for dist in sorted(metadata.distributions(), key=lambda d: d.metadata['Name'].lower()):
     name = dist.metadata['Name']
-    if name.lower() in ('cyshaderforge', 'cyui', 'cytools-core'):
+    if name.lower() in ('cyshaderforge', 'cyui'):
         continue
     item = {
         'name': name,

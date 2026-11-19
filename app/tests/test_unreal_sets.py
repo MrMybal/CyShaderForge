@@ -2,7 +2,7 @@ from pathlib import Path
 import json
 import shutil
 import pytest
-from cytools_core import CyToolError
+from cyshaderforge.jobs import CyToolError
 from cyshaderforge import unreal, unreal_sets, unreal_jobs as jobs
 from cyshaderforge.project import digest, write_json
 from test_unreal import capture, Compiler

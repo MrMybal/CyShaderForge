@@ -3,7 +3,7 @@
 import hashlib
 import json
 from pathlib import Path
-from cytools_core.storage import RuntimeLock
+from .jobs import RuntimeLock
 from .hlsl_functions import analyze, fingerprint, lex
 from .history import History, VALID, utc
 from .project import confined, write_json

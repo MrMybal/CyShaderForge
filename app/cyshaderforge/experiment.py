@@ -1,4 +1,4 @@
-"""Experiment orchestration shared by CLI, UI and CyToolsCore transports."""
+"""Experiment orchestration shared by CLI, desktop and MCP."""
 
 from __future__ import annotations
 import difflib
@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 import shutil
 import platform
-from cytools_core import CyToolError
+from .jobs import CyToolError
 from .backend import Backend
 from .history import History, VALID, utc
 from .project import snapshot, load_project, materialize, digest, write_json, confined

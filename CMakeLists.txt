@@ -44,3 +44,53 @@ target_compile_features(CyShaderForge PRIVATE cxx_std_17)
 target_compile_options(CyShaderForge PRIVATE /EHsc /utf-8)
 target_compile_definitions(CyShaderForge PRIVATE UNICODE _UNICODE)
 set_property(TARGET CyShaderForge PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
+set(CYSF_CYMCP_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../CyMCPSDK" CACHE PATH "Local CyMCPSDK source checkout")
+get_filename_component(CYSF_CYMCP_SOURCE_DIR "${CYSF_CYMCP_SOURCE_DIR}" ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+set(CYSF_CYMCP_PIN "791d4d7d7680213b282ec8529d248a10f8494d77")
+if(NOT EXISTS "${CYSF_CYMCP_SOURCE_DIR}/CMakeLists.txt")
+  include(FetchContent)
+  FetchContent_Declare(cysf_sdk
+    GIT_REPOSITORY https://github.com/MrMybal/CyMCPSDK.git
+    GIT_TAG ${CYSF_CYMCP_PIN})
+  FetchContent_GetProperties(cysf_sdk)
+  if(NOT cysf_sdk_POPULATED)
+    FetchContent_Populate(cysf_sdk)
+  endif()
+  set(CYSF_CYMCP_SOURCE_DIR "${cysf_sdk_SOURCE_DIR}")
+endif()
+find_package(Git REQUIRED)
+execute_process(COMMAND "${GIT_EXECUTABLE}" -c "safe.directory=${CYSF_CYMCP_SOURCE_DIR}"
+  -C "${CYSF_CYMCP_SOURCE_DIR}" rev-parse HEAD
+  OUTPUT_VARIABLE CYSF_CYMCP_REVISION OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND "${GIT_EXECUTABLE}" -c "safe.directory=${CYSF_CYMCP_SOURCE_DIR}"
+  -C "${CYSF_CYMCP_SOURCE_DIR}" status --porcelain --untracked-files=no
+  OUTPUT_VARIABLE CYSF_CYMCP_CHANGES OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+if(CYSF_CYMCP_CHANGES)
+  string(APPEND CYSF_CYMCP_REVISION "-dirty")
+endif()
+message(STATUS "CyMCPSDK sources: ${CYSF_CYMCP_SOURCE_DIR} (${CYSF_CYMCP_REVISION})")
+set(CYMCP_BUILD_LOCAL OFF)
+set(CYMCP_BUILD_PLATFORM ON)
+set(CYMCP_BUILD_HTTP ON)
+set(CYMCP_BUILD_MCP ON)
+set(CYMCP_BUILD_AI ON)
+set(CYMCP_BUILD_CHAT_UI OFF)
+set(CYMCP_BUILD_CHAT_APP OFF)
+set(CYMCP_BUILD_EXAMPLES OFF)
+set(CYMCP_BUILD_TESTS OFF CACHE BOOL "Build CyMCPSDK tests")
+add_subdirectory("${CYSF_CYMCP_SOURCE_DIR}" cymcp-sdk EXCLUDE_FROM_ALL)
+foreach(module cymcp_core cymcp_platform cymcp_http cymcp_mcp cymcp_ai)
+  target_compile_options(${module} PRIVATE /EHsc)
+endforeach()
+add_library(cysf-cymcp SHARED app/native/cymcp_bridge.cpp)
+target_compile_options(cysf-cymcp PRIVATE /W4 /EHsc /utf-8)
+target_compile_definitions(cysf-cymcp PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN
+  CYSF_CYMCP_REVISION="${CYSF_CYMCP_REVISION}")
+target_link_libraries(cysf-cymcp PRIVATE CyMCP::AI CyMCP::MCP)
+file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/cymcp-notices")
+foreach(notice LICENSE THIRD_PARTY_NOTICES.md third_party/nlohmann/LICENSE.MIT
+               third_party/httplib/LICENSE third_party/picosha2/LICENSE)
+  configure_file("${CYSF_CYMCP_SOURCE_DIR}/${notice}"
+    "${CMAKE_CURRENT_BINARY_DIR}/cymcp-notices/${notice}" COPYONLY)
+endforeach()

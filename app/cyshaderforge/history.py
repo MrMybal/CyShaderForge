@@ -6,7 +6,7 @@ from pathlib import Path
 import json
 import sqlite3
 import uuid
-from cytools_core.storage import RuntimeLock
+from .jobs import RuntimeLock
 from .project import write_json
 
 

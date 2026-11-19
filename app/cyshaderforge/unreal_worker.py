@@ -1,4 +1,4 @@
-"""CyToolsCore one-shot worker; executes only the CyShaderForge Unreal commandlet."""
+"""CyShaderForge one-shot worker; executes only the CyShaderForge Unreal commandlet."""
 
 from pathlib import Path
 import json

@@ -1,8 +1,8 @@
 from pathlib import Path
 import os
 import sys
-from cytools_core import CyToolError
-from cytools_core.workers import ProcessWorker
+from .jobs import CyToolError
+from .process_worker import ProcessWorker
 from .history import History
 from .experiment import evaluate, verify_experiment
 from .project import write_json

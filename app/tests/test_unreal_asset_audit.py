@@ -67,6 +67,6 @@ def test_capture_refuses_unbounded_filters_and_command_fragments(tmp_path, field
 
 
 def test_sdk_manifest_exposes_both_actions():
-    manifest = json.loads((Path(__file__).parents[1] / 'cyshaderforge/CyTool.json').read_text())
+    manifest = json.loads((Path(__file__).parents[1] / 'cyshaderforge/operations.json').read_text())
     operation = next(row for row in manifest['operations'] if row['id'] == 'unreal_capture')
     assert {'assets', 'material_target'} <= set(operation['inputSchema']['properties']['kind']['enum'])

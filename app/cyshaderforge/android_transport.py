@@ -12,7 +12,7 @@ import tempfile
 import time
 import uuid
 
-from cytools_core import CyToolError
+from .jobs import CyToolError
 from .project import ROOT, digest, write_json
 
 RUN = re.compile(r'/data/local/tmp/cysf-run-[a-f0-9]{32}')

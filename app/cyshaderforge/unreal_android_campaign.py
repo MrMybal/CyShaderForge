@@ -9,7 +9,7 @@ import shutil
 import sqlite3
 import uuid
 
-from cytools_core.storage import RuntimeLock
+from .jobs import RuntimeLock
 from jsonschema import Draft202012Validator
 from . import unreal, unreal_android
 from .unreal_android_campaign_workloads import workload, kind

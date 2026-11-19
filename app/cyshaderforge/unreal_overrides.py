@@ -7,7 +7,7 @@ import json
 import os
 import re
 import uuid
-from cytools_core.storage import RuntimeLock
+from .jobs import RuntimeLock
 from .history import utc
 from .project import confined, digest, write_json
 

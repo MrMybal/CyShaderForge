@@ -8,8 +8,8 @@ import sqlite3
 import struct
 
 import pytest
-from cytools_core import CyToolError
-from cytools_core.storage import RuntimeLock
+from cyshaderforge.jobs import CyToolError
+from cyshaderforge.jobs import RuntimeLock
 from cyshaderforge import unreal, unreal_scene, unreal_scene_suite as suite
 from cyshaderforge.history import History
 from cyshaderforge.project import digest, write_json
@@ -150,7 +150,7 @@ def test_partial_run_export_and_resume_survive_input_cleanup(tmp_path):
 
 
 def test_sdk_scene_suite_records_memory_without_android_request_fields(tmp_path, monkeypatch):
-    from cytools_core.workers import ProcessWorker
+    from cyshaderforge.process_worker import ProcessWorker
     from cyshaderforge.tool import create_runtime
     from test_runtime import wait
 

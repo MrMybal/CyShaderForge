@@ -7,6 +7,8 @@ from .project import ROOT
 from .tool import create_runtime
 from .strategies import STRATEGIES
 from .identity import local_actor
+from .jobs import CyToolError
+from .tool_cli import add_json_arguments, call_remote, params, print_json, remote_request, run_job
 
 
 def main(argv=None):
@@ -14,6 +16,7 @@ def main(argv=None):
         sys.stdout.reconfigure(encoding='utf-8')
     parser = argparse.ArgumentParser(prog="cysf", description="CyShaderForge — measured HLSL GPU experiments")
     parser.add_argument("--data-dir", type=Path, default=ROOT / "data/jobs")
+    parser.add_argument("--connect", help="Use an open editor or service at its loopback /v1 URL")
     parser.add_argument(
         '--memory-dir',
         type=Path,
@@ -27,6 +30,12 @@ def main(argv=None):
         help='Persistent HLSL function index (default CYSF_FUNCTION_INDEX_DIR or data/function-index)',
     )
     sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser('list-operations', help='List the shared operation catalogue')
+    describe = sub.add_parser('describe-operation', help='Show one operation and its input and output schemas')
+    describe.add_argument('operation')
+    invoke = sub.add_parser('invoke', help='Execute an operation using JSON arguments')
+    invoke.add_argument('operation')
+    add_json_arguments(invoke)
     scan = sub.add_parser('functions-scan', help='Detect repeated and similar functions without a GPU')
     scan.add_argument('sources', nargs='+')
     scan.add_argument('--context-file', default='')
@@ -385,15 +394,24 @@ def main(argv=None):
     me = sub.add_parser('memory-export')
     me.add_argument('destination')
     me.add_argument('--outcomes', nargs='+')
-    args = vars(parser.parse_args(argv))
+    parsed = parser.parse_args(argv)
+    if parsed.command in ('list-operations', 'describe-operation', 'invoke'):
+        try:
+            return run_catalogue_command(parsed)
+        except (CyToolError, OSError, ValueError) as error:
+            failure = error if isinstance(error, CyToolError) else CyToolError('InvalidParameters', str(error))
+            print_json({'error': failure.to_dict()}, stream=sys.stderr)
+            return 1
+    args = vars(parsed)
     command = args.pop("command")
+    connect = args.pop("connect")
     data_dir = args.pop("data_dir")
     memory_dir = args.pop('memory_dir')
     function_index_dir = args.pop('function_index_dir')
     args = {k.replace("-", "_"): v for k, v in args.items() if v is not None}
     if 'sources' in args:
         args['sources'] = [str(Path(f).resolve()) for f in args['sources']]
-    # CLI paths are resolved before CyToolsCore's automatic private imports.
+    # CLI paths are resolved before the application's automatic private imports.
     for key in (
         "project",
         "source",
@@ -453,6 +471,15 @@ def main(argv=None):
             args[target] = json.loads(Path(file).read_text(encoding='utf-8-sig'))
     if command == 'unreal_propose':
         args['code'] = Path(args.pop('source')).read_text(encoding='utf-8-sig')
+    if connect:
+        try:
+            def call(method, **kwargs):
+                return call_remote(connect, method, **kwargs)
+            job = run_job(call, command, args)
+            return print_job(job)
+        except (CyToolError, OSError, ValueError) as error:
+            print(str(error), file=sys.stderr)
+            return 1
     with create_runtime(data_dir, memory_dir=memory_dir, function_index_dir=function_index_dir) as runtime:
         actor = local_actor(runtime)
         session = runtime.create_session(actor, temporary=False)["sessionId"]
@@ -466,16 +493,39 @@ def main(argv=None):
             while job["state"] not in ("Completed", "Failed", "Cancelled"):
                 time.sleep(0.1)
                 job = runtime.get_job(actor, job["jobId"])
-        print(
-            json.dumps(
-                job.get("outputs")
-                if job["state"] == "Completed"
-                else {"state": job["state"], "error": job.get("error"), "workspace": job.get("workspace")},
-                indent=2,
-                ensure_ascii=False,
-            )
-        )
-        return 0 if job["state"] == "Completed" else 1
+        return print_job(job)
+
+
+def print_job(job):
+    if job["state"] == "Completed":
+        print_json(job["outputs"])
+        return 0
+    problem = {"state": job["state"], "error": job.get("error"), "workspace": job.get("workspace")}
+    print_json(problem)
+    print_json(problem, stream=sys.stderr)
+    return 1
+
+
+def run_catalogue_command(args):
+    if args.connect:
+        if args.command == 'list-operations':
+            value = call_remote(args.connect, 'ListOperations')
+        elif args.command == 'describe-operation':
+            value = call_remote(args.connect, 'DescribeOperation', operationId=args.operation)
+        else:
+            value = remote_request(args.connect, {
+                'method': 'invoke', 'name': args.operation, 'arguments': params(args),
+            })
+    else:
+        with create_runtime(args.data_dir, memory_dir=args.memory_dir, function_index_dir=args.function_index_dir) as runtime:
+            if args.command == 'list-operations':
+                value = runtime.descriptor['operations']
+            elif args.command == 'describe-operation':
+                value = runtime.operation(args.operation)
+            else:
+                value = runtime.native().invoke(local_actor(runtime), args.operation, params(args))
+    print_json(value)
+    return 0
 
 
 if __name__ == "__main__":

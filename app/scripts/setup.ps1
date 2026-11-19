@@ -1,10 +1,9 @@
-param([switch]$SkipBuild)
+param([switch]$SkipBuild, [string]$CyMCPSDKRoot = '')
 $ErrorActionPreference = 'Stop'
 $projectRoot = (Resolve-Path "$PSScriptRoot/../..").Path
 Set-Location -LiteralPath $projectRoot
 & "$PSScriptRoot/setup-vulkan.ps1"
 $dependencies = @(
-    @{ Name='CyToolsCore'; Commit='05352e1d2f58f423fa2ad57b8eec48d2609f2626' },
     @{ Name='CyUI'; Commit='a228501d9418550ce68d2d67b70cebbb8fa3ee2a' }
 )
 foreach ($dependency in $dependencies) {
@@ -30,9 +29,9 @@ if (-not (Test-Path -LiteralPath "$projectRoot/runtime/python/Scripts/python.exe
 $pythonPath = "$projectRoot/runtime/python/Scripts/python.exe"
 & $pythonPath -m pip install --keyring-provider disabled -r "$projectRoot/app/requirements.lock.txt"
 if ($LASTEXITCODE) { throw 'Runtime installation failed' }
-& $pythonPath -m pip install --keyring-provider disabled --no-deps -e "$projectRoot/external/CyToolsCore" -e "$projectRoot/external/CyUI" -e $projectRoot
+& $pythonPath -m pip install --keyring-provider disabled --no-deps -e "$projectRoot/external/CyUI" -e $projectRoot
 if ($LASTEXITCODE) { throw 'Package installation failed' }
-if (-not $SkipBuild) { & "$PSScriptRoot/build.ps1" }
+if (-not $SkipBuild) { & "$PSScriptRoot/build.ps1" -CyMCPSDKRoot $CyMCPSDKRoot }
 & $pythonPath "$PSScriptRoot/make_demo.py"
 & $pythonPath "$PSScriptRoot/make_resource_demo.py"
 & $pythonPath "$PSScriptRoot/make_graphics_demo.py"

@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import subprocess
 import pytest
-from cytools_core import CyToolError
+from cyshaderforge.jobs import CyToolError
 from cyshaderforge.android_transport import Adb, RUN, runner_path
 from cyshaderforge.backend import create_backend
 
@@ -108,7 +108,7 @@ def test_windows_long_transfer_paths_use_short_staging(monkeypatch, tmp_path, op
 def test_target_and_device_are_distinct_runtime_cache_entries(monkeypatch, tmp_path):
     import sys
     from types import SimpleNamespace
-    from cytools_core.workers import ProcessWorker
+    from cyshaderforge.process_worker import ProcessWorker
     from cyshaderforge import tool
     from test_runtime import wait
 

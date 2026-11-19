@@ -8,7 +8,7 @@ import struct
 
 import pytest
 from jsonschema import ValidationError
-from cytools_core.schema import validate_parameters
+from cyshaderforge.jobs import validate_parameters
 from cyshaderforge import unreal, unreal_android, unreal_android_texture as texture, unreal_android_campaign as campaign
 from cyshaderforge import unreal_texture_plan as plans, unreal_texture_readbacks as readbacks
 from cyshaderforge.history import History

@@ -1,4 +1,4 @@
-"""Generate the CyToolsCore descriptor from the public operation contract."""
+"""Generate the CyShaderForge operation catalogue from the public operation contract."""
 
 import json
 from pathlib import Path
@@ -782,7 +782,7 @@ manifest = {
     "id": "cy.shaderforge",
     "name": "CyShaderForge",
     "version": "0.19.0",
-    "description": "HLSL experiments on D3D12/Vulkan plus Unreal shader capture and native compilation, controlled through CyToolsCore MCP/SDK",
+    "description": "HLSL experiments on D3D12/Vulkan plus Unreal shader capture and native compilation, controlled through CyMCPSDK",
     "vendor": "Cyberalien",
     "author": "Cyberalien",
     "executable": "runtime/python/Scripts/python.exe app/tool.py",
@@ -1234,6 +1234,13 @@ outputs.update(
         'unreal_export': ({'directory': text, 'report': text}, ['directory', 'report']),
     }
 )
+contracts['workspace_context'] = (
+    {}, [], 'Read the current project and experiment paths from the connected CyShaderForge window.',
+)
+outputs['workspace_context'] = (
+    {'mode': {'enum': ['headless', 'desktop']}, 'project': text, 'experiment': text, 'unreal_experiment': text},
+    ['mode'],
+)
 for id, (properties, required, description) in contracts.items():
     manifest["operations"].append(
         {
@@ -1255,6 +1262,7 @@ for id, (properties, required, description) in contracts.items():
             "resourceRequirements": (
                 {"ramBytes": 1073741824, "diskBytes": 805306368}
                 if id == "unreal_compile_batch"
+                else {} if id == 'workspace_context'
                 else {"ramBytes": 268435456, "diskBytes": 134217728}
             ),
             "supportedBackends": [],
@@ -1291,4 +1299,4 @@ for id, (properties, required, description) in contracts.items():
             else [],
         }
     )
-(ROOT / "app/cyshaderforge/CyTool.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+(ROOT / "app/cyshaderforge/operations.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")

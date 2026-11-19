@@ -5,7 +5,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from cytools_core.workers import ProcessWorker
+from .process_worker import ProcessWorker
 
 from .project import digest, write_json
 from .unreal_worker import engine_command
@@ -197,7 +197,7 @@ def summarize(destination, version, maps, required, *, target_platform='Windows'
 
 
 class _CookProcess(ProcessWorker):
-    """Use CyToolsCore's owned descendant cleanup for a native command without its JSON protocol."""
+    """Use the application's owned descendant cleanup for a native command without its JSON protocol."""
 
     def execute(self, command, timeout):
         try:

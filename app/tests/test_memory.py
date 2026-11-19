@@ -5,8 +5,8 @@ import json
 import shutil
 from pathlib import Path
 import pytest
-from cytools_core import CyToolError
-from cytools_core.storage import RuntimeLock
+from cyshaderforge.jobs import CyToolError
+from cyshaderforge.jobs import RuntimeLock
 from cyshaderforge.history import History
 from cyshaderforge.memory import TransformationMemory, definition, snapshot
 from cyshaderforge.project import digest, write_json
@@ -317,7 +317,7 @@ def test_unreal_compile_only_and_abi_rejection_are_not_performance_wins(tmp_path
 def test_agent_proposal_records_recipe_automatically(tmp_path, monkeypatch, timed_out):
     import sys
     from types import SimpleNamespace
-    from cytools_core.workers import ProcessWorker
+    from cyshaderforge.process_worker import ProcessWorker
     from cyshaderforge import tool
 
     root = tmp_path / 'e'

@@ -11,7 +11,7 @@ import json
 import math
 import os
 import re
-from cytools_core.storage import RuntimeLock
+from .jobs import RuntimeLock
 from .history import History, utc
 from .project import ROOT, confined, digest, write_json
 from .strategies import STRATEGIES
