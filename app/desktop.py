@@ -20,7 +20,8 @@ from cyshaderforge.identity import local_actor
 from cyshaderforge.chat import ChatPanel
 from cyshaderforge.desktop_actions import CHOICE_FIELDS, CONTENTS, DOCUMENTS, FIELDS, FILE_FIELDS, THEMES, VIEWS, DesktopActions
 from cyshaderforge.jobs import TERMINAL, CyToolError
-from cyshaderforge.tool_cli import credentials
+from cyshaderforge.mcp_access import AccessProfile, save_profile, select_profile
+from cyshaderforge.tool_cli import listen_local
 from cyshaderforge.history import History, VALID
 from cyshaderforge.experiment import report
 from cyshaderforge.strategies import STRATEGIES
@@ -186,7 +187,8 @@ def main(argv=None):
     parser.add_argument('--quest-show-campaign-prepare', action='store_true')
     parser.add_argument('--quest-show-campaign-preview', action='store_true')
     parser.add_argument('--data-dir', type=Path, default=ROOT / 'data/jobs')
-    parser.add_argument('--mcp-port', type=int, help='Enable authenticated loopback MCP (0 selects a free port)')
+    parser.add_argument('--mcp-port', type=int, help='Enable loopback MCP (0 selects a free port)')
+    parser.add_argument('--mcp-profile', choices=list(AccessProfile), help='Local access profile (default: free)')
     parser.add_argument('--mcp-clients', help='JSON allowlist of external MCP tools available in the chat')
     parser.add_argument('--unreal-mcp-config', help='Use a running Unreal editor from a CyUEMCPSDK WriteMCPConfig export')
     parser.add_argument("--project", default=str(ROOT / "app/demo/project.cysf.json"))
@@ -694,7 +696,7 @@ def main(argv=None):
                 i.get_style().font_scale_main = state['font'] / 17.0
             result = {key: state[key] for key in ('lang', 'theme', 'font')}
             if data.get('save'):
-                write_json(settings, result)
+                write_json(settings, {**prefs, **result})
             return result
 
         def configuration(data):
@@ -734,7 +736,7 @@ def main(argv=None):
             return {'jobs': [{key: row[key] for key in ('jobId', 'operationId', 'state')}
                              for row in sorted(runtime.list_jobs(actor), key=lambda row: row.get('createdAt', ''), reverse=True)[:50]]}
 
-        def run_desktop(data):
+        def run_desktop(data, caller):
             if state['job'] and runtime.get_job(actor, state['job']['jobId'])['state'] not in TERMINAL:
                 raise CyToolError('Busy', 'The window is displaying an active job')
             name = data['operation']
@@ -765,7 +767,7 @@ def main(argv=None):
                 raise CyToolError('Conflict', 'Save the backend selection before starting the operation')
             if name == 'optimize' and params.get('url') and params['url'] != os.getenv('CYSF_LLM_URL', 'http://127.0.0.1:11434/v1'):
                 raise CyToolError('AccessDenied', 'Use the optimization endpoint configured by the user')
-            submit(name, params)
+            submit(name, params, caller=caller)
             return {key: state['job'][key] for key in ('jobId', 'operationId', 'state')}
 
         def cancel_desktop_job(data):
@@ -775,7 +777,7 @@ def main(argv=None):
             row = runtime.cancel(actor, job_id)
             return {'job_id': job_id, 'state': row['state']}
 
-        desktop = DesktopActions(actor, {
+        desktop_handlers = {
             'desktop_state': desktop_state,
             'desktop_read': lambda data: {'section': data['section'], 'value': deepcopy(state[CONTENTS[data['section']]])},
             'desktop_focus': lambda data: focus(data['view']),
@@ -790,24 +792,28 @@ def main(argv=None):
             'desktop_refresh': refresh_panel,
             'desktop_present_job': present_job,
             'desktop_list_jobs': list_desktop_jobs,
-            'desktop_run': run_desktop,
             'desktop_cancel_job': cancel_desktop_job,
-        })
+        }
+        desktop = DesktopActions(actor, {
+            name: (lambda data, _caller, handler=handler: handler(data))
+            for name, handler in desktop_handlers.items()
+        } | {'desktop_run': run_desktop})
         runtime.desktop_actions = desktop
+        profile = select_profile(runtime, args.mcp_profile, prefs.get('mcp_profile'))
         if args.mcp_port is not None:
-            remote_token = os.getenv('CYSF_MCP_CLIENT_TOKEN')
-            remote_actor = runtime.authenticate(remote_token) if remote_token else actor
-            port = runtime.native().listen(remote_actor, credentials(), args.mcp_port)
+            port = listen_local(runtime, args.mcp_port, profile, actor)
             endpoint = f'http://127.0.0.1:{port}/mcp'
+        if args.mcp_profile:
+            save_profile(runtime, profile)
 
-        def submit(op, params):
+        def submit(op, params, *, caller=actor):
             if op in ('candidate', 'propose', 'unreal_propose') and state['transformation_file']:
                 params['transformation'] = json.loads(
                     Path(state['transformation_file']).read_text(encoding='utf-8-sig')
                 )
             if state["autosave"]:
                 save_config()
-            state["job"] = runtime.submit(actor, session, op, params)
+            state["job"] = runtime.submit(caller, session, op, params)
             state["error"] = ""
             state["log"] += f"{op}: {state['job']['jobId']}\n"
 
@@ -1231,7 +1237,7 @@ def main(argv=None):
 
         def draw_agent(active):
             if endpoint:
-                c.text_dim(endpoint)
+                c.text_dim(f'{endpoint} · {profile}')
             c.callout(
                 "info",
                 c.tr(

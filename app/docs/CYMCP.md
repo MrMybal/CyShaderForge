@@ -1,10 +1,10 @@
 # CyMCPSDK dans CyShaderForge
 
-Le même catalogue de 79 opérations est accessible depuis l’assistant, le terminal et MCP. Il couvre la découverte HLSL, les expériences D3D12/Vulkan, la mémoire de transformations, Unreal et Quest, avec 16 commandes pour la fenêtre ouverte. Les schémas métier sont dans [operations.json](../cyshaderforge/operations.json) et les commandes de fenêtre dans [desktop_actions.py](../cyshaderforge/desktop_actions.py). Le pont projette les schémas sur le profil du SDK 0.7.0. Le runtime vérifie aussi les contraintes complètes, notamment les expressions régulières et les multiples numériques.
+Le même catalogue de 79 opérations est accessible depuis l’assistant, le terminal et MCP. Il couvre la découverte HLSL, les expériences D3D12/Vulkan, la mémoire de transformations, Unreal et Quest, avec 16 commandes pour la fenêtre ouverte. Les schémas métier sont dans [operations.json](../cyshaderforge/operations.json) et les commandes de fenêtre dans [desktop_actions.py](../cyshaderforge/desktop_actions.py). Le pont projette les schémas sur le profil du SDK 0.7.1. Le runtime vérifie aussi les contraintes complètes, notamment les expressions régulières et les multiples numériques.
 
 ## Construire
 
-Dans le dépôt, exécuter `app/scripts/setup.ps1` ou `app/scripts/build.ps1`. CMake privilégie le checkout source voisin `../CyMCPSDK`. Utiliser `-CyMCPSDKRoot` pour indiquer un autre checkout local. En l’absence du checkout, CMake récupère la révision épinglée dans [dependencies.lock.json](../dependencies.lock.json).
+Dans le dépôt, exécuter `app/scripts/setup.ps1` ou `app/scripts/build.ps1`. CMake privilégie le checkout source voisin `../CyMCPSDK`. Utiliser `-CyMCPSDKRoot` pour indiquer un autre checkout local. En l’absence du checkout, CMake récupère CyMCPSDK 0.7.1 au commit `34d4bca`, épinglé dans [dependencies.lock.json](../dependencies.lock.json).
 
 Le pont Windows se trouve dans `runtime/build/Release/cysf-cymcp.dll`. La cible lie **Core**, **Platform**, **Http**, **MCP** et **AI**. La compilation exclut Local, ChatUI, Chat Lab et les exemples. CyUI utilise l’instance ImGui Python de l’application. Le panneau **Assistant** appelle le service Conversation à travers le pont natif. Le plugin Unreal continue à recevoir des tâches du runtime via son commandlet et ses interfaces d’export et d’audit existantes.
 
@@ -32,12 +32,23 @@ Si la fenêtre possède déjà le répertoire des jobs, utiliser `--connect http
 | Mode | Lancement | Transport et identité |
 | --- | --- | --- |
 | Serveur lancé par le client | `python app/tool.py --data-dir data/mcp mcp` | MCP stdio. Le client lance le processus sous le compte Windows. Configurer les chemins absolus de [mcp.example.json](../mcp.example.json). |
-| Service sans interface | `python app/tool.py --data-dir data/mcp serve --port 8766` | MCP Streamable HTTP sur `http://127.0.0.1:8766/mcp`. Le CLI utilise `/v1`. |
+| Service sans interface | `python app/tool.py --data-dir data/mcp serve --port 8766` | MCP Streamable HTTP sur `http://127.0.0.1:8766/mcp`. Le CLI utilise `/v1`. Le profil par défaut est Free. |
 | Fenêtre ouverte | `CyShaderForge.exe --mcp-port 8766` | Mêmes URL et transport. Le port 0 choisit un port libre. **Agent / MCP** affiche l’adresse. |
 
-Configurer `CYSF_MCP_TOKEN` avec un jeton aléatoire d’au moins 32 caractères dans l’environnement du service. Le client HTTP envoie `Authorization: Bearer <jeton>`. Le terminal connecté lit la même variable. Pour donner au listener une identité distincte dans la fenêtre, fournir le jeton de ce client via `CYSF_MCP_CLIENT_TOKEN`. En stdio, dans le service sans interface et dans le CLI local, `CYSF_CLIENT_TOKEN` sélectionne l’identité. Les scripts existants peuvent fournir leur jeton via `CYTOOLS_TOKEN`.
+Le serveur HTTP écoute uniquement sur `127.0.0.1`. Sans choix de profil, il utilise **Free**, même si un ancien jeton est configuré. En Free, tout processus local qui connaît l’adresse peut appeler les opérations sous l’identité locale de l’application, sans jeton ni confirmation supplémentaire. Les schémas d’arguments et les validations métier s’appliquent aux quatre profils.
 
-`app/tool.py --data-dir <dossier> create-client --name Lecteur --permission read-only` crée une identité de lecture limitée. Créer l’identité avant d’ouvrir une instance qui possède ce dossier. Chaque listener HTTP associe son jeton à une identité applicative. Les jobs et leurs espaces de travail restent privés à leur propriétaire, sauf partage explicite du job. Les droits de lecture ou d’écriture s’appliquent aussi aux commandes historiques et aux appels par le catalogue compact.
+| Profil | Option `--mcp-profile` | Connexion HTTP | Autorisations |
+| --- | --- | --- | --- |
+| Free | `free` | Adresse seule | Toutes les opérations |
+| Local contrôlé | `local_controlled` | Adresse seule | Droits de l’identité sélectionnée |
+| Jeton seul | `token_only` | Jeton Bearer | Toutes les opérations |
+| Protégé | `protected_access` | Jeton Bearer | Droits de l’identité sélectionnée |
+
+Un choix explicite par `--mcp-profile` est mémorisé par répertoire de données. Au lancement, cette option prime sur `CYSF_MCP_PROFILE`, puis sur le choix mémorisé et sur une préférence de bureau existante. Pour un profil à jeton, configurer `CYSF_MCP_TOKEN` avec un jeton aléatoire d’au moins 32 caractères dans l’environnement du service. Le client HTTP envoie `Authorization: Bearer <jeton>`. Le terminal connecté lit la même variable si elle est définie.
+
+Dans les profils contrôlés, `CYSF_MCP_CLIENT_TOKEN` peut sélectionner une identité applicative distincte. `CYSF_CLIENT_TOKEN` sélectionne l’identité du service sans interface, des clients stdio et du CLI local. Les scripts existants peuvent fournir leur jeton via `CYTOOLS_TOKEN`. Le profil HTTP s’applique aux clients du listener. Le chat intégré conserve son autorisation d’écriture par message.
+
+`app/tool.py --data-dir <dossier> create-client --name Lecteur --permission read-only` crée une identité de lecture limitée pour les profils contrôlés et le CLI local. Créer l’identité avant d’ouvrir une instance qui possède ce dossier. Les jobs et leurs espaces de travail restent privés à leur propriétaire, sauf partage explicite du job. Les droits de lecture ou d’écriture s’appliquent aussi aux commandes historiques et aux appels par le catalogue compact.
 
 Le client peut utiliser les opérations synchrones avec des arguments directs, par exemple `functions_query`. Les alias `op_*` acceptent `{"parameters": {...}}` et rendent un job asynchrone. `cy_describe_operation` renvoie le schéma source complet. `cy_get_job`, `cy_cancel_job`, `cy_export_job` et `cy_finish_task` conservent les parcours existants. Pour un résultat à garder après la fin d’une tâche temporaire, exporter son bundle explicitement. Les jobs directs et les jobs CLI persistants survivent au redémarrage dans le répertoire choisi. Un job interrompu est enregistré comme tel à la réouverture. Les anciens jetons applicatifs, enregistrements SQLite, expériences et jobs sont relus dans leurs formats existants. Les clients limités à stdio peuvent aussi lancer `app/tool.py --connect http://127.0.0.1:8766/v1 mcp` pour joindre une instance existante.
 
@@ -64,10 +75,10 @@ Avec CyUEMCPSDK actif dans Unreal, générer la configuration locale de l’édi
 
 ```powershell
 $env:CYSF_DESKTOP_TEST = '1'
-& $py -m pytest -q app/tests/test_desktop_actions.py app/tests/test_cymcp_integration.py
+& $py -m pytest -q app/tests/test_desktop_actions.py app/tests/test_cymcp_integration.py app/tests/test_mcp.py app/tests/test_llm_transport.py -m 'not gpu'
 ```
 
-Le test de fenêtre ouvre une copie du projet de démonstration, pilote ses onglets via MCP, modifie le brouillon HLSL, vérifie le refus d’une révision obsolète, enregistre le projet et lance un job. Définir `CYSF_UNREAL_RELAY` sur le chemin de `CyUEMCPRelay.exe` pour vérifier le transport du relais avec un serveur de test local. La validation de la modification d’une scène demande aussi un éditeur Unreal actif connecté.
+Le test de fenêtre ouvre une copie du projet de démonstration. En Free, il lit le projet et modifie un fichier HLSL sans jeton, vérifie le rejet d’un argument invalide et d’une révision obsolète, puis lance un job. En Protégé, il vérifie le refus d’un appel sans jeton et l’accès avec un jeton valide. La suite couvre aussi le CLI local et connecté, MCP stdio et le chat avec un fournisseur local simulé. Définir `CYSF_UNREAL_RELAY` sur le chemin de `CyUEMCPRelay.exe` pour vérifier le transport du relais avec un serveur de test local. La validation de la modification d’une scène demande aussi un éditeur Unreal actif connecté.
 
 `--mcp-clients <fichier.json>` ajoute des outils choisis d’un autre serveur, par exemple d’un inspecteur de shaders. Le fichier de configuration utilisateur est un tableau. Chaque valeur de `tools` vaut `true` pour une lecture ou `false` pour une modification.
 

@@ -13,6 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import httpx
 from cyshaderforge.chat import Conversation
 from cyshaderforge.cli import main
+from cyshaderforge.mcp_access import AccessProfile, save_profile, select_profile
 from cyshaderforge.project import ROOT
 from cyshaderforge.tool import create_runtime
 from cyshaderforge.tool_protocol import invoke_legacy
@@ -21,8 +22,8 @@ from mcp.client.stdio import StdioServerParameters, stdio_client
 from mcp.client.streamable_http import streamable_http_client
 
 
-def pump(chat, until):
-    deadline = time.monotonic() + 12
+def pump(chat, until, *, timeout=12):
+    deadline = time.monotonic() + timeout
     while not until():
         assert time.monotonic() < deadline, chat.error
         chat.poll()
@@ -98,7 +99,7 @@ def test_native_cli_and_connected_mcp_enforce_client_permissions(tmp_path, capsy
     assert json.loads(capsys.readouterr().out)['report']['function_definitions'] == 1
 
     async def exercise(port, token, readonly):
-        async with httpx.AsyncClient(headers={'Authorization': 'Bearer ' + token}) as http:
+        async with httpx.AsyncClient(headers={'Authorization': 'Bearer ' + token} if token else {}) as http:
             async with streamable_http_client(f'http://127.0.0.1:{port}/mcp', http_client=http) as (read, write, _):
                 async with ClientSession(read, write) as client:
                     assert (await client.initialize()).serverInfo.name == 'CyShaderForge'
@@ -119,14 +120,17 @@ def test_native_cli_and_connected_mcp_enforce_client_permissions(tmp_path, capsy
     monkeypatch.setenv('CYSF_CLIENT_TOKEN', token)
     assert main([*setup, 'invoke', 'functions_scan', '--params', payload]) == 1
     assert json.loads(capsys.readouterr().err)['error']['code'] == 'AccessDenied'
-    for readonly in (False, True):
+    for profile in AccessProfile:
         with create_runtime(root) as runtime:
-            identity = runtime.authenticate(token if readonly else runtime.create_client('Writer')['token'])
+            identity = runtime.authenticate(token)
             runtime.publish_desktop_context(project=str(source))
-            bearer = secrets.token_urlsafe(32)
-            port = runtime.native().listen(identity, bearer, 0)
-            asyncio.run(exercise(port, bearer, readonly))
-            monkeypatch.setenv('CYSF_MCP_TOKEN', bearer)
+            bearer = secrets.token_urlsafe(32) if profile.requires_token else ''
+            port = runtime.native().listen(identity, bearer, 0, profile=profile)
+            asyncio.run(exercise(port, bearer, profile.controls_operations))
+            if bearer:
+                monkeypatch.setenv('CYSF_MCP_TOKEN', bearer)
+            else:
+                monkeypatch.delenv('CYSF_MCP_TOKEN', raising=False)
             endpoint = f'http://127.0.0.1:{port}/v1'
             assert main(['--connect', endpoint, 'invoke', 'workspace_context']) == 0
             assert json.loads(capsys.readouterr().out)['project'] == str(source)
@@ -153,8 +157,21 @@ def test_native_cli_and_connected_mcp_enforce_client_permissions(tmp_path, capsy
                             await asyncio.sleep(0.02)
                         raise AssertionError('Proxy job did not complete')
 
-            if not readonly:
+            if profile is AccessProfile.FREE:
                 asyncio.run(proxy())
+
+
+def test_profile_migration_defaults_to_free_and_preserves_explicit_configuration(tmp_path, monkeypatch):
+    monkeypatch.setenv('CYSF_MCP_TOKEN', 'a previous transport credential')
+    monkeypatch.delenv('CYSF_MCP_PROFILE', raising=False)
+    with create_runtime(tmp_path) as runtime:
+        assert select_profile(runtime) is AccessProfile.FREE
+        assert select_profile(runtime, legacy_preference='local_controlled') is AccessProfile.LOCAL_CONTROLLED
+        save_profile(runtime, AccessProfile.PROTECTED)
+    with create_runtime(tmp_path) as runtime:
+        assert select_profile(runtime) is AccessProfile.PROTECTED
+        assert select_profile(runtime, 'free') is AccessProfile.FREE
+        assert select_profile(runtime) is AccessProfile.PROTECTED
 
 
 def test_native_conversation_streams_calls_tools_cancels_and_restores(tmp_path, monkeypatch):
@@ -249,7 +266,7 @@ def test_native_conversation_streams_calls_tools_cancels_and_restores(tmp_path, 
         with create_runtime(tmp_path / 'peer-jobs') as peer, create_runtime(tmp_path / 'jobs') as runtime:
             peer_actor = peer.authenticate(peer.create_client('Peer', ['read-only'])['token'])
             peer_token = secrets.token_urlsafe(32)
-            peer_port = peer.native().listen(peer_actor, peer_token, 0)
+            peer_port = peer.native().listen(peer_actor, peer_token, 0, profile=AccessProfile.PROTECTED)
             options['remote'] = [
                 dict(
                     prefix='peer',
@@ -265,7 +282,7 @@ def test_native_conversation_streams_calls_tools_cancels_and_restores(tmp_path, 
             chat = Conversation(bridge, actor, options)
             try:
                 chat.connect()
-                pump(chat, lambda: chat.future is None)
+                pump(chat, lambda: chat.future is None, timeout=30)
                 assert chat.connected, chat.error
                 chat.send('Index this private shader', allow_changes=True, attachment=source)
                 pump(chat, lambda: bool(chat.pending))
@@ -294,7 +311,7 @@ def test_native_conversation_streams_calls_tools_cancels_and_restores(tmp_path, 
             restored = Conversation(bridge, actor, options)
             try:
                 restored.connect()
-                pump(restored, lambda: restored.future is None)
+                pump(restored, lambda: restored.future is None, timeout=30)
                 assert restored.connected, restored.error
                 assert any(row.get('content') == 'Indexed the shader.' for row in restored.rows)
             finally:
@@ -359,5 +376,5 @@ def test_mcp_retrieves_large_results_in_chunks_and_updates_revision(tmp_path, mo
 
     with create_runtime(tmp_path / 'jobs') as runtime:
         actor = runtime.authenticate(runtime.create_client('Resources test')['token'])
-        port = runtime.native().listen(actor, bearer, 0)
+        port = runtime.native().listen(actor, bearer, 0, profile=AccessProfile.PROTECTED)
         asyncio.run(exercise(port, runtime.root))

@@ -89,7 +89,7 @@ To rebuild the native launcher, GPU workers and CyMCPSDK bridge:
 powershell -ExecutionPolicy Bypass -File .\app\scripts\build.ps1
 ```
 
-The build uses a sibling `CyMCPSDK` source checkout when present. Pass `-CyMCPSDKRoot` to select a different checkout. The launcher is copied to the repository root. The Release workers and `cysf-cymcp.dll` are built under `runtime/build/Release/`.
+The build uses a sibling `CyMCPSDK` source checkout when present. Pass `-CyMCPSDKRoot` to select a different checkout. The fallback revision is **CyMCPSDK 0.7.1** (`34d4bca`), recorded in [dependencies.lock.json](app/dependencies.lock.json). The launcher is copied to the repository root. The Release workers and `cysf-cymcp.dll` are built under `runtime/build/Release/`. Run `runtime/python/Scripts/python.exe app/tool.py sdk-version` to check the SDK revision loaded by the application.
 
 D3D12 compilation uses DXC from PATH or the Windows SDK. `CYSF_DXC` and `CYSF_WORKER` can select explicit executables. Vulkan uses the system Vulkan loader and the separate SPIR-V compiler; `CYSF_DXC_SPIRV` and `CYSF_VULKAN_WORKER` override those paths. Setup does not install a GPU driver or a full Vulkan SDK.
 
@@ -145,7 +145,15 @@ $py = '.\runtime\python\Scripts\python.exe'
 & $py app/cysf.py invoke unreal_workloads
 ```
 
-To connect a CLI or MCP client to the open window, set `CYSF_MCP_TOKEN` and launch `CyShaderForge.exe --mcp-port 8766`. MCP uses `http://127.0.0.1:8766/mcp` and the CLI uses `--connect http://127.0.0.1:8766/v1`. See the [CyMCPSDK integration guide](app/docs/CYMCP.md) for authentication, provider settings and the desktop and Unreal workflows.
+To enable MCP for the open window, launch `CyShaderForge.exe --mcp-port 8766`. With the default **Free** profile, connect an MCP client to `http://127.0.0.1:8766/mcp` using the address alone. Every registered operation is available without a token or an extra confirmation. The listener binds to loopback and validates arguments in every profile.
+
+From another terminal, read the open workspace with the connected CLI.
+
+```powershell
+& .\runtime\python\Scripts\python.exe app/cysf.py --connect http://127.0.0.1:8766/v1 invoke workspace_context
+```
+
+To require a token and enforce the selected identity's permissions, set `CYSF_MCP_TOKEN` and launch with `--mcp-profile protected_access`. Explicit profile choices are saved per data directory. See the [CyMCPSDK integration guide](app/docs/CYMCP.md) for all four profiles, provider settings and the desktop and Unreal workflows.
 
 The standalone stdio server can also be started directly.
 

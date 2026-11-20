@@ -276,7 +276,7 @@ class DesktopActions:
             if self.closed:
                 raise CyToolError('DesktopRequired', 'The CyShaderForge window has closed')
             try:
-                self.requests.put_nowait((self.handlers[operation['id']], data, result))
+                self.requests.put_nowait((self.handlers[operation['id']], data, principal, result))
             except Full as error:
                 raise CyToolError('Busy', 'The desktop has too many queued actions') from error
         while True:
@@ -295,12 +295,12 @@ class DesktopActions:
     def poll(self):
         for _ in range(8):
             try:
-                handler, args, result = self.requests.get_nowait()
+                handler, args, principal, result = self.requests.get_nowait()
             except Empty:
                 return
             if result.set_running_or_notify_cancel():
                 try:
-                    result.set_result(handler(args))
+                    result.set_result(handler(args, principal))
                 except Exception as error:
                     result.set_exception(error)
 
@@ -308,6 +308,6 @@ class DesktopActions:
         with self.lock:
             self.closed = True
             while not self.requests.empty():
-                _, _, result = self.requests.get_nowait()
+                _, _, _, result = self.requests.get_nowait()
                 if result.set_running_or_notify_cancel():
                     result.set_exception(CyToolError('DesktopRequired', 'The CyShaderForge window has closed'))

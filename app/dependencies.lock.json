@@ -1,8 +1,8 @@
 {
   "CyMCPSDK": {
     "url": "https://github.com/MrMybal/CyMCPSDK",
-    "version": "0.7.0",
-    "commit": "791d4d7d7680213b282ec8529d248a10f8494d77"
+    "version": "0.7.1",
+    "commit": "34d4bcae126bc83d1a2925b5047dac36e3d09d92"
   },
   "CyUI": {
     "url": "https://github.com/MrMybal/CyUI",

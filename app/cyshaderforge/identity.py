@@ -3,8 +3,8 @@
 import os
 
 
-def local_actor(runtime):
-    token = os.getenv("CYSF_CLIENT_TOKEN") or os.getenv("CYTOOLS_TOKEN")
+def local_actor(runtime, *, use_environment=True):
+    token = (os.getenv("CYSF_CLIENT_TOKEN") or os.getenv("CYTOOLS_TOKEN")) if use_environment else None
     if token:
         return runtime.authenticate(token)
     token_file = runtime.root / "local-client.token"

@@ -364,14 +364,26 @@ CYSF_EXPORT char* cysf_stdio(Bridge* bridge) {
 CYSF_EXPORT char* cysf_publish_workspace(Bridge* bridge) {
     return reply([&] { bridge->publish_workspace(); return true; });
 }
-CYSF_EXPORT char* cysf_listen(Bridge* bridge, const char* token, int port) {
+CYSF_EXPORT char* cysf_listen_profile(Bridge* bridge, const char* profile, const char* token, int port) {
     return reply([&] {
-        bridge->server = std::make_unique<LocalHttpServer>(token,
-            [bridge](const Json& request, const CallContext& transport) {
-                auto context = transport;
-                context.principal = "remote";
-                return bridge->request(request, context, true);
-            }, 8);
+        const std::string_view name(profile);
+        LocalAccessProfile selected = LocalAccessProfile::free;
+        if (name == "local_controlled") selected = LocalAccessProfile::local_controlled;
+        else if (name == "token_only") selected = LocalAccessProfile::token_only;
+        else if (name == "protected_access") selected = LocalAccessProfile::protected_access;
+        else if (name != "free") throw Error("InvalidParameters", "Unknown local MCP profile");
+
+        const auto access = local_access_settings(selected);
+        auto endpoint = [bridge](const Json& request, const CallContext& transport) {
+            auto context = transport;
+            context.principal = "remote";
+            return bridge->request(request, context, true);
+        };
+        if (access.require_token)
+            bridge->server = std::make_unique<LocalHttpServer>(token, endpoint, 8);
+        else
+            bridge->server = std::make_unique<LocalHttpServer>(
+                LocalHttpServer::UnauthenticatedLoopback{}, endpoint, 8);
         return bridge->server->start(port);
     });
 }

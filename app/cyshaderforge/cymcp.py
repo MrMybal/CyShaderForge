@@ -8,7 +8,8 @@ from functools import lru_cache
 from pathlib import Path
 from uuid import uuid4
 
-from .jobs import READ_ONLY, TERMINAL, CyToolError
+from .jobs import READ_ONLY, TERMINAL, CyToolError, Principal
+from .mcp_access import AccessProfile
 from .project import ROOT
 from .tool_protocol import (
     CONTROLS,
@@ -54,7 +55,7 @@ def sdk_library():
         'invoke': (c_void_p, (c_void_p, c_char_p, c_char_p)),
         'stdio': (c_void_p, (c_void_p,)),
         'publish_workspace': (c_void_p, (c_void_p,)),
-        'listen': (c_void_p, (c_void_p, c_char_p, c_int)),
+        'listen_profile': (c_void_p, (c_void_p, c_char_p, c_char_p, c_int)),
         'stop': (None, (c_void_p,)),
         'chat_new': (c_void_p, (c_void_p, c_char_p, POINTER(c_void_p))),
         'chat_open': (c_void_p, (c_void_p,)),
@@ -65,7 +66,9 @@ def sdk_library():
         'chat_close': (None, (c_void_p,)),
     }
     for name, (result, args) in signatures.items():
-        fn = getattr(lib, 'cysf_' + name)
+        fn = getattr(lib, 'cysf_' + name, None)
+        if fn is None:
+            raise CyToolError('MissingRuntime', 'Rebuild the CyMCPSDK bridge with app/scripts/build.ps1')
         fn.restype, fn.argtypes = result, args
     return lib
 
@@ -317,9 +320,15 @@ class Bridge:
             for task, owner in list(self.ephemeral.items()):
                 self.runtime.finish_task(owner, task, cancel_running=True)
 
-    def listen(self, actor, token, port):
+    def listen(self, actor, token, port, *, profile=AccessProfile.FREE):
+        profile = AccessProfile(profile)
+        if not profile.controls_operations:
+            permissions = {'manageResources'}
+            for operation in self.runtime.operations.values():
+                permissions.update(operation.get('permissions', ()))
+            actor = Principal(actor.client_id, frozenset((actor.permissions | permissions) - {'read-only'}))
         self.attach('remote', actor)
-        return result(self.lib, self.lib.cysf_listen(self.handle, token.encode(), port))
+        return result(self.lib, self.lib.cysf_listen_profile(self.handle, profile.encode(), token.encode(), port))
 
     def publish_workspace(self):
         result(self.lib, self.lib.cysf_publish_workspace(self.handle))

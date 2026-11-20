@@ -14,6 +14,7 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_ope
 from .cymcp import Bridge, encode, sdk_version
 from .identity import local_actor
 from .jobs import TERMINAL, CyToolError
+from .mcp_access import AccessProfile, save_profile, select_profile
 from .tool import create_runtime
 from .tool_protocol import dispatch_legacy, invoke_legacy
 
@@ -32,25 +33,31 @@ def params(options):
     return json.loads(source)
 
 
-def credentials():
-    token = os.getenv('CYSF_MCP_TOKEN') or os.getenv('CYTOOLS_TOKEN')
-    if not token:
+def credentials(*, required=False):
+    token = os.getenv('CYSF_MCP_TOKEN') or os.getenv('CYTOOLS_TOKEN') or ''
+    if required and not token:
         raise CyToolError('AuthenticationRequired', 'Set CYSF_MCP_TOKEN for the selected listener')
     return token
+
+
+def listen_local(runtime, port, profile, actor=None):
+    token = credentials(required=True) if profile.requires_token else ''
+    selected = os.getenv('CYSF_MCP_CLIENT_TOKEN') if profile.controls_operations else None
+    if selected:
+        actor = runtime.authenticate(selected)
+    elif actor is None:
+        actor = local_actor(runtime, use_environment=profile.controls_operations or bool(os.getenv('CYSF_CLIENT_TOKEN')))
+    return runtime.native().listen(actor, token, port, profile=profile)
 
 
 def remote_request(endpoint, data, *, timeout=3600):
     url = urlsplit(endpoint)
     if url.scheme != 'http' or url.hostname not in ('127.0.0.1', 'localhost') or url.username or url.password:
         raise CyToolError('InvalidParameters', 'Choose a loopback HTTP /v1 endpoint')
-    request = Request(
-        endpoint,
-        data=encode(data),
-        headers={
-            'Authorization': 'Bearer ' + credentials(),
-            'Content-Type': 'application/json',
-        },
-    )
+    headers = {'Content-Type': 'application/json'}
+    if token := credentials():
+        headers['Authorization'] = 'Bearer ' + token
+    request = Request(endpoint, data=encode(data), headers=headers)
     try:
         with build_opener(ProxyHandler({}), NoRedirect()).open(request, timeout=timeout) as response:
             payload = json.load(response)
@@ -149,6 +156,7 @@ def main(argv=None):
             command.add_argument('--timeout', type=float, default=300)
     listener = commands.add_parser('serve')
     listener.add_argument('--port', type=int, default=8766)
+    listener.add_argument('--mcp-profile', choices=list(AccessProfile), help='Local access profile (default: free)')
     client = commands.add_parser('create-client')
     client.add_argument('--name', required=True)
     client.add_argument('--permission', action='append', default=[])
@@ -185,19 +193,21 @@ def main(argv=None):
             if args.command == 'create-client':
                 print_json(runtime.create_client(args.name, args.permission))
                 return 0
-            actor = explicit_actor(runtime)
-            if args.command == 'mcp':
-                runtime.native().stdio(actor)
-                return 0
             if args.command == 'serve':
-                token = credentials()
-                port = runtime.native().listen(actor, token, args.port)
+                profile = select_profile(runtime, args.mcp_profile)
+                port = listen_local(runtime, args.port, profile)
+                if args.mcp_profile:
+                    save_profile(runtime, profile)
                 print(f'CyShaderForge listening at http://127.0.0.1:{port}/mcp and /v1', file=sys.stderr, flush=True)
                 try:
                     while True:
                         time.sleep(1)
                 except KeyboardInterrupt:
                     pass
+                return 0
+            actor = explicit_actor(runtime)
+            if args.command == 'mcp':
+                runtime.native().stdio(actor)
                 return 0
             if args.command == 'stdio':
                 for line in sys.stdin:
