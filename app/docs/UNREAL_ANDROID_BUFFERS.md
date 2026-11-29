@@ -1,5 +1,8 @@
 # Declared Unreal compute buffers on Android
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/unreal-android/buffers) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/unreal-android/buffers)
+
 The `FCysfBufferProbeCS` workload adds explicit input data and scalar parameters to the cooked Unreal harness. A single Development APK runs the original, a compiled candidate, and a restored original in separate processes. This is a correctness workload for a fixed resource ABI, qualified on **UE 5.5.4 / Vulkan / Quest 3 / Adreno 740**. It does not establish support for arbitrary Global shaders, textures, floating point resources, Niagara workloads, other engine versions or performance gains.
 
 R32_UINT Texture2D mip inputs now have a [separate declared workload](UNREAL_ANDROID_TEXTURES.md). Its oracle and plan are distinct; existing buffer proofs keep their original scope and remain verifiable through the shared lifecycle.

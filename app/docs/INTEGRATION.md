@@ -1,12 +1,15 @@
 # Contrat d’intégration v1
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/integration/host) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/integration/host)
+
 Le parcours Unreal actuel est décrit dans [UNREAL_SCENES.md](UNREAL_SCENES.md) et [UNREAL_COOK.md](UNREAL_COOK.md) : bundles de scènes, shader maps et pipelines, preuves de contribution, MCP/SDK, application durable dans la configuration du projet, audit du cook et contrôle facultatif du runtime. Le [rapport de qualification](../../data/reports/unreal019/VALIDATION.md) précise les versions et scénarios vérifiés. Les objectifs initiaux et qualifications historiques ci-dessous restent rattachés à leurs versions.
 
 Le profil de scène `ui_material` décrit les matériaux UI Slate par dimensions, teinte RGBA et temps de jeu par cas. Le même historique et les mêmes opérations MCP/SDK conservent la validation et les lectures GPU. Les dépendances optionnelles absentes restent explicites. Voir [le contrat de replay UI et la copie privée d'un projet existant](UNREAL_UI_MATERIALS.md).
 
 ## Frontière du cœur
 
-Un connecteur produit un dossier `project.cysf.json` conforme au schéma v1 ou [v2](PROJECT_FORMAT_V2.md), puis consomme un dossier d’export. Le format du reçu d’intégration reste v1. Aucune bibliothèque Unreal, aucun `FString`, `FShader`, objet UObject ou RHI ne traverse cette frontière. Le protocole Python [HostConnector](../cyshaderforge/integration.py) documente quatre opérations : exporter le contexte, prévisualiser les changements, appliquer une modification revue, valider dans l’hôte. Le [plugin et la passerelle Unreal 0.9](UNREAL.md) sont maintenant livrés pour les captures et compilations natives. Le replay autonome et les captures de compilateur ont des contrats distincts ; le cook via hook moteur reste à qualifier.
+Un connecteur produit un dossier `project.cysf.json` conforme au schéma v1 ou [v2](PROJECT_FORMAT_V2.md), puis consomme un dossier d’export. Le format du reçu d’intégration reste v1. Aucune bibliothèque Unreal, aucun `FString`, `FShader`, objet UObject ou RHI ne traverse cette frontière. Le protocole Python [HostConnector](../cyshaderforge/integration.py) documente quatre opérations : exporter le contexte, prévisualiser les changements, appliquer une modification revue, valider dans l’hôte. Le [plugin et la passerelle Unreal](UNREAL.md) fournissent les captures et compilations natives. Le replay autonome et les captures de compilateur ont des contrats distincts. Le cook via hook moteur dispose désormais de preuves UE 5.5 source nommées pour Global compute et Mesh Material ; leur portée exacte et la distinction jeu packagé/recook figurent dans [UNREAL_COOK.md](UNREAL_COOK.md).
 
 Le catalogue `operations.json` décrit les opérations et leurs schémas. Le terminal, les transports MCP du SDK et le chat intégré utilisent les mêmes handlers et identités applicatives. [Modes de connexion et comportement des jobs](CYMCP.md).
 
@@ -43,7 +46,7 @@ Le connecteur vérifie que les sources hôte correspondent encore aux empreintes
 
 Le patch exporté est relatif au parent. Pour une branche à plusieurs transformations, l’historique et ses snapshots permettent de calculer la différence entre la référence originale et la source sélectionnée. L’application hôte doit utiliser le bon hash de base et la source finale ; elle ne doit pas appliquer aveuglément le dernier patch au fichier original.
 
-Pour les matériaux, une extension future pourra conserver un override durable du HLSL généré, appliqué à la compilation pendant le cook, sans modifier le graphe du matériau. Cet override devra être indexé par source/contexte/permutation exacts, invalidé après changement et réintégré par la chaîne de compilation Unreal ; substituer seulement un binaire compilé ne fournit pas ce mécanisme. Cette voie est codée dans l’extension RenderCore 0.9 et reste à activer/recompiler et valider dans un cook réel ; voir UNREAL.md.
+Pour les matériaux, l’extension RenderCore conserve un override durable du HLSL généré, appliqué à la compilation pendant le cook, sans modifier le graphe du matériau. Cet override est indexé par source/contexte/permutation exacts, invalidé après changement et réintégré par la chaîne Unreal ; substituer seulement un binaire compilé ne fournit pas ce mécanisme. Cette voie exige un moteur source recompilé. Les preuves de scène et de recook BasePass pixel restent distinctes de la validation d’un matériau arbitraire dans un jeu packagé ; voir [UNREAL_COOK.md](UNREAL_COOK.md).
 
 ## Validation Unreal en phase 2
 

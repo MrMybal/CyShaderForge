@@ -1,5 +1,8 @@
 # Unreal 0.11 : workloads de validation et lots de compilation
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/unreal/workloads) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/unreal/workloads)
+
 Depuis 0.19, le registre signale aussi le parcours [`unreal_scene_v1`](UNREAL_SCENES.md), lancé par une opération distincte avec une scène et une sonde obligatoire. Le Global compute du [module Runtime facultatif](UNREAL_COOK.md) possède son propre oracle contrôlé. Les validations CPU/GPU de ces parcours restent distinctes d’une mesure de performances et d’un essai du jeu cuit.
 
 Depuis 0.13, le [registre d’adaptateurs](UNREAL_RASTER.md) couvre aussi les vertex/pixel Global et un Material contrôlé avec ses uniformes et son asset. Les reçus et limites compute décrits ici sont conservés.

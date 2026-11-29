@@ -1,5 +1,8 @@
 # Mémoire des transformations — format v1, CyShaderForge 0.10
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/memory/recipes) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/memory/recipes)
+
 La mémoire locale conserve des recettes réutilisables et les preuves de leur application. Elle sert aux agents CyToolsCore MCP/SDK et à la préparation d’un futur corpus d’entraînement. Aucun entraînement, téléchargement de modèle ou envoi de données n’est exécuté.
 
 ## Emplacement et enregistrement

@@ -1,5 +1,8 @@
 # Declared camera plans for cooked Android scenes
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/unreal-android/scene-plan) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/unreal-android/scene-plan)
+
 The Android renderer can execute a bounded, portable camera plan instead of the three default 64×64 views. Use it with `unreal_android_run` for repeated scene checks or with `unreal_android_scene_validate` for selected Material contribution validation. The map and APK remain explicit operation parameters; the plan declares cameras and optional rendering requirements.
 
 The standalone core exchanges JSON and files. Unreal camera, component and shader-map types remain inside the optional native harness.

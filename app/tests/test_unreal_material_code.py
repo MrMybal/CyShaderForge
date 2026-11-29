@@ -53,6 +53,23 @@ def test_install_refuses_an_unchanged_function(tmp_path):
         code.install(tmp_path, 'SF_VULKAN_ES31_ANDROID', [{'original': shader(), 'transformed': shader()}])
 
 
+def test_checkout_line_endings_preserve_a_verified_replacement(tmp_path):
+    original = shader()
+    manifest = code.install(
+        tmp_path, 'SF_VULKAN_ES31_ANDROID',
+        [{'original': original, 'transformed': original.replace('Local0 * 2', 'Local0 + Local0')}],
+    )
+    row = json.loads(manifest.read_text(encoding='utf-8'))['replacements'][0]
+    file = manifest.parent / row['file']
+    body = file.read_bytes().replace(b'\n', b'\r\n')
+    expected = code.apply(original, manifest)
+    file.write_bytes(body)
+    assert code.apply(original, manifest) == expected
+    file.write_bytes(body.replace(b'Local0 + Local0', b'Local0 + 1000'))
+    with pytest.raises(ValueError, match='replacement hash mismatch'):
+        code.apply(original, manifest)
+
+
 def test_ambiguous_definitions_are_refused():
     with pytest.raises(ValueError):
         code.find_function(shader() + shader())

@@ -37,7 +37,7 @@ if ($LASTEXITCODE) { throw 'Android configure failed' }
 if ($LASTEXITCODE) { throw 'Android build failed' }
 $worker=Join-Path $projectRoot 'runtime/android-arm64/cysf-vulkan-worker'
 $receipt=@{abi='arm64-v8a';min_api=29;configuration='Release';stl='c++_static';
-    ndk_properties=(Get-Content -LiteralPath "$Ndk/source.properties" | Where-Object { $_ -match '^Pkg.Revision' });
+    ndk_properties=[string](Get-Content -LiteralPath "$Ndk/source.properties" | Where-Object { $_ -match '^Pkg\.Revision\s*=' } | Select-Object -First 1);
     cmake_version=(& $CMake --version)[0];worker_sha256=(Get-FileHash -LiteralPath $worker -Algorithm SHA256).Hash.ToLowerInvariant()}
 $receipt | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath "$projectRoot/runtime/android-arm64/build-receipt.json" -Encoding utf8
 Write-Host "Android ARM64 runner: $worker"

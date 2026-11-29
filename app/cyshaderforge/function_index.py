@@ -9,7 +9,8 @@ from pathlib import Path
 import sqlite3
 
 from .hlsl_functions import VERSION, analyze, fingerprint, shingles, similarity
-from .project import ROOT, confined, digest, write_json
+from .app_paths import DATA_DIR
+from .project import confined, digest, write_json
 
 SUFFIXES = {'.hlsl', '.hlsli', '.ush', '.usf'}
 MAX_FILES = 512
@@ -21,7 +22,7 @@ SCOPE = 'Static lexical/structural discovery. Matches are not output equivalence
 
 class FunctionIndex:
     def __init__(self, directory=None, *, maximum_bytes=None):
-        self.directory = Path(directory or os.getenv('CYSF_FUNCTION_INDEX_DIR', ROOT / 'data/function-index')).resolve()
+        self.directory = Path(directory or os.getenv('CYSF_FUNCTION_INDEX_DIR', DATA_DIR / 'function-index')).resolve()
         self.path = self.directory / 'functions.sqlite3'
         self.maximum_bytes = (
             maximum_bytes

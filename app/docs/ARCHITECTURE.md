@@ -1,5 +1,8 @@
 # Architecture 0.11
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/integration/architecture) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/integration/architecture)
+
 ## Couches
 
 ```text

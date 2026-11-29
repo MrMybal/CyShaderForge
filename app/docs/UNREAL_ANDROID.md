@@ -1,5 +1,8 @@
 # Unreal Android / Meta Quest qualification
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/unreal-android/apk) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/unreal-android/apk)
+
 The runtime harness supports cooked Android Vulkan Global Shader readbacks, repeated scene captures in a real OpenXR session, and [selected mobile Material vertex/pixel contribution checks](UNREAL_ANDROID_MATERIAL.md). Build, installation, execution and validation are available through the CLI, CyToolsCore MCP/SDK and the **Quest / XR** CyUI tab. The core does not link Unreal types.
 
 This is a qualification host. The installer accepts only `org.cyshaderforge.*` ARM64 Development APKs with embedded cooked data. It does not modify another installed game. A shader capture still needs its resources, passes and representative scene to become an executable workload.

@@ -1,5 +1,8 @@
 # Unreal 0.16 : filtrage bilinéaire et mips explicites
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/unreal-materials/textures) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/unreal-materials/textures)
+
 Le [profil trilinéaire 0.17](UNREAL_MATERIAL_TRILINEAR.md) complète ce profil avec des LOD fractionnaires. Le profil bilinéaire conserve son format et ses preuves antérieures.
 
 Le profil `controlled_material_mips_v1` ajoute un matériau unlit `/Game/CysfDemo/M_MipTextured` et le shader Material `FCysfMaterialMipPS`. Il exécute le binaire compilé de chaque variante avec une instance dynamique Unreal. Le profil [point/mip 0 de la version 0.15](UNREAL_MATERIAL_TEXTURES.md) reste distinct et conserve son format.

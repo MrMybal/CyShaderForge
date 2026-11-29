@@ -4,7 +4,8 @@ import json
 from pathlib import Path
 import shutil
 from .jobs import Runtime, CyToolError, Principal
-from .project import ROOT, write_json
+from .app_paths import DATA_DIR
+from .project import write_json
 from .backend import create_backend
 from .experiment import create_experiment, add_candidate, report, export_variant
 from .history import History, VALID
@@ -24,7 +25,7 @@ def create_runtime(data_dir, *, memory_dir=None, function_index_dir=None, **opti
     desktop_operations = list(descriptors())
     descriptor['operations'].extend(desktop_operations)
     runtime = Runtime(descriptor, data_dir, **options)
-    runtime.configure_inputs(ROOT / "data/inputs", fields={"candidate": ["source"]})
+    runtime.configure_inputs(DATA_DIR / "inputs", fields={"candidate": ["source"]})
     backends = {}
     unreal_workers = {}
     android_apps = {}

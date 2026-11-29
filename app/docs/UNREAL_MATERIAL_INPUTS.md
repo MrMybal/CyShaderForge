@@ -1,5 +1,8 @@
 # Unreal 0.14 : matériaux à paramètres et entrées reproductibles
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/unreal-materials/parameters) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/unreal-materials/parameters)
+
 L’extension [Material texturé 0.15](UNREAL_MATERIAL_TEXTURES.md) ajoute un workload distinct et des snapshots de dépendances. Le graphe et les entrées scalaires/vectorielles de cette page conservent leur contrat.
 
 L’adaptateur `controlled_material_parameters_v1` exécute le **binaire candidat** de `FCysfMaterialPreviewPS` avec le matériau `/Game/CysfDemo/M_Parameterized`. Il utilise un vrai `FMaterialShader`, son contexte généré, les uniformes évalués par Unreal et une `UMaterialInstanceDynamic`. Il étend les [adaptateurs raster 0.13](UNREAL_RASTER.md) ; leurs identifiants restent inchangés.

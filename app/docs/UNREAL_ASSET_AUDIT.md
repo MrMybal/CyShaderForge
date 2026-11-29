@@ -1,5 +1,8 @@
 # Unreal asset inspection and target Material capture
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/unreal/assets) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/unreal/assets)
+
 The `unreal_capture` SDK/MCP operation now accepts `kind: "assets"` and
 `kind: "material_target"`. Both run in an isolated Unreal commandlet with
 `-nullrhi -nowrite`. They do not render through the desktop GPU. Asset inspection

@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import sys
 import time
-from .project import ROOT
+from .app_paths import DATA_DIR
 from .tool import create_runtime
 from .strategies import STRATEGIES
 from .identity import local_actor
@@ -15,7 +15,7 @@ def main(argv=None):
     if hasattr(sys.stdout, 'reconfigure'):
         sys.stdout.reconfigure(encoding='utf-8')
     parser = argparse.ArgumentParser(prog="cysf", description="CyShaderForge — measured HLSL GPU experiments")
-    parser.add_argument("--data-dir", type=Path, default=ROOT / "data/jobs")
+    parser.add_argument("--data-dir", type=Path, default=DATA_DIR / "jobs")
     parser.add_argument("--connect", help="Use an open editor or service at its loopback /v1 URL")
     parser.add_argument(
         '--memory-dir',

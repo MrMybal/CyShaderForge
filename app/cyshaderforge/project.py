@@ -21,8 +21,8 @@ from .resources import (
     stride,
 )
 from .pipeline import source_files, validate_pipeline, graphics, raytracing, compile_only, validate_draw_inputs
+from .app_paths import ROOT as ROOT
 
-ROOT = Path(__file__).resolve().parents[2]
 TYPES = SCALARS
 
 

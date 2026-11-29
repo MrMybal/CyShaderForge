@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cyshaderforge"
-version = "0.19.0"
+version = "0.20.0"
 description = "Measured HLSL compute and raster shader experiments on real D3D12 and Vulkan hardware"
 license = "GPL-3.0-only"
 license-files = ["LICENSE"]

@@ -1,5 +1,8 @@
 # Unreal 0.17 : filtrage trilinéaire et LOD fractionnaires
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/unreal-materials/textures) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/unreal-materials/textures)
+
 Le profil `controlled_material_trilinear_v1` ajoute le matériau unlit `/Game/CysfDemo/M_Trilinear` et le shader `FCysfMaterialTrilinearPS`. Il exécute le binaire candidat avec une instance dynamique Unreal. Les profils [point](UNREAL_MATERIAL_TEXTURES.md) et [bilinéaire à LOD entier](UNREAL_MATERIAL_MIPS.md) conservent leurs identités et formats.
 
 ## Contrat de sampling

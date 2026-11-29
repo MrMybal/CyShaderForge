@@ -1,5 +1,8 @@
 # Passerelle Unreal — 0.19
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/unreal/capture) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/unreal/capture)
+
 L’extension 0.19 ajoute les [scènes du renderer et les shader maps résidentes](UNREAL_SCENES.md), avec cartes et dépendances conservées, sondes de couverture, états non concluants, configuration de l’hôte, menu d’éditeur CyUI et paquets d’override traçables. Les limites et qualifications des différents parcours restent explicites.
 
 Les [overrides durables, le cook audité et le contrôle du jeu cuit](UNREAL_COOK.md) complètent ce parcours. Le [rapport actuel](../../data/reports/unreal019/VALIDATION.md) distingue les étapes qualifiées et celles qui nécessitent un contexte moteur, une plateforme ou un scénario supplémentaire.

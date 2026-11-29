@@ -1,5 +1,8 @@
 # Declared Unreal compute textures on Android
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/unreal-android/textures) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/unreal-android/textures)
+
 `FCysfTextureProbeCS` extends the cooked Unreal compute workflow with **R32_UINT Texture2D inputs and explicit mip chains**. Original, compiled candidate and restored original execute in three separate processes using one qualification APK. The validation lifecycle is shared with declared buffers; each resource ABI keeps its own plan, native verifier, workload identity and history records.
 
 This workload targets UE 5.5.4 / Android Vulkan first. It validates the declared texels and integer outputs; it does not imply support for arbitrary Global/Niagara shaders, filtered sampling, floating point textures, texture arrays, UAV texture outputs or other Unreal versions. GPU timing and whole-game performance are separate work.

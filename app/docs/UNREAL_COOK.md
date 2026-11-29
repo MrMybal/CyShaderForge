@@ -1,5 +1,8 @@
 # Unreal : application durable, cook audité et contrôle runtime
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/unreal-cook/overrides) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/unreal-cook/overrides)
+
 Le parcours traite le HLSL **avant** sa compilation par Unreal. L’override s’applique à un job exact, identifié par le moteur, le shader, la Vertex Factory, la permutation, l’environnement de compilation et la source prétraitée. Il peut donc viser un Global Shader, un Material/Mesh Material ou un job enregistré par un plugin moteur. Le binaire cuit final fonctionne sans LLM ni CyShaderForge.
 
 La qualification réelle de chaque étape est consignée dans [le rapport de livraison](../../data/reports/unreal019/VALIDATION.md). La présence d’une commande dans ce document ne constitue pas une preuve de cook ou d’exécution réussie.

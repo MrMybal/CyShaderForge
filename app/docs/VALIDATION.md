@@ -1,5 +1,8 @@
 # Livraison et validation
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/results/scope) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/results/scope)
+
 La version 0.3 étend les ressources et les étapes raster. Sa couverture et ses limites sont définies dans [SUPPORT_MATRIX.md](SUPPORT_MATRIX.md), avec qualification réelle dans `data/reports/support/`. Les lignes ci-dessous qui décrivent 0.1/0.2 conservent la portée de ces versions ; leurs preuves et hashes restent inchangés.
 
 Les preuves historiques D3D12 0.1 restent dans `data/reports/validation-summary.json` et `data/reports/VALIDATION.md`. L’extension 0.2 possède ses propres preuves dans [data/reports/vulkan/VALIDATION.md](../../data/reports/vulkan/VALIDATION.md) et les rapports portables `vulkan/nvidia/` et `vulkan/amd/`. Les rapports de chaque expérience comprennent les hashes des sources, de DXC, du worker et du cœur, le pilote, les cas vérifiés et les échantillons GPU bruts. Les mesures historiques ne sont pas réattribuées à la nouvelle implémentation.

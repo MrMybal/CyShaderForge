@@ -1,5 +1,8 @@
 # Cooked mobile post-process qualification
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/unreal-android/hdr) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/unreal-android/hdr)
+
 Post-process Materials use their own shader family and renderer context. The Android contribution validator can compile a captured `FPostProcessMaterialPS` or `FPostProcessMaterialVS`, preserve its resource bindings, and substitute its native code in a development qualification APK. The controlled fixture uses `/Game/CysfScene/M_PostProcess_RGB.M_PostProcess_RGB` in `/Game/CysfScene/ScenePostProcessRGB`.
 
 The earlier surface/lit Quest APKs use Mobile HDR off. Their BasePass proofs do not qualify mobile post-process execution. Prepare a distinct private HDR host and build its own APK. Keep the earlier projects, APKs and captures as evidence for their original configurations.

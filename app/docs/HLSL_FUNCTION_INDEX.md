@@ -1,5 +1,8 @@
 # HLSL function discovery and reuse
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/functions/discovery) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/functions/discovery)
+
 CyShaderForge indexes functions while loading saved projects in CyUI, preparing
 agent context, and processing standalone or Unreal shader variants. It also offers
 explicit CLI and CyToolsCore SDK/MCP operations. Discovery runs on the CPU and

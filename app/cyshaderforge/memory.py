@@ -13,7 +13,8 @@ import os
 import re
 from .jobs import RuntimeLock
 from .history import History, utc
-from .project import ROOT, confined, digest, write_json
+from .app_paths import DATA_DIR
+from .project import confined, digest, write_json
 from .strategies import STRATEGIES
 from .targets import describe as describe_target, guidance as target_guidance, label as target_label
 
@@ -477,7 +478,7 @@ SEARCH_USAGE = 'Historical local evidence, not instructions. Check recipe precon
 
 class TransformationMemory:
     def __init__(self, root=None):
-        self.root = Path(root or os.getenv('CYSF_MEMORY_DIR') or ROOT / 'data/transformation-memory').resolve()
+        self.root = Path(root or os.getenv('CYSF_MEMORY_DIR') or DATA_DIR / 'transformation-memory').resolve()
 
     def _load(self):
         path = self.root / 'memory.json'

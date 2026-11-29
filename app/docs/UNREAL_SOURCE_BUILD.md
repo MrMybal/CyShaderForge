@@ -1,5 +1,8 @@
 # Démonstrateur Unreal complet depuis les sources
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/unreal-cook/source-engine) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/unreal-cook/source-engine)
+
 Le parcours qualifié utilise Windows, Visual Studio 2022 avec C++, Windows SDK, UE **5.5.4-release** et un hôte privé. L’accès au dépôt source Epic est nécessaire. La qualification conserve le commit `f05afee3d173d875e6c92ca5999efd9f6eb254e4` ; le changelist zéro d’un build source est conservé dans les rapports.
 
 ## Préparer le moteur et l’hôte

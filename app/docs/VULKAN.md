@@ -1,5 +1,8 @@
 # Backend Vulkan 0.6
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/pipelines/vulkan) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/pipelines/vulkan)
+
 Le backend Windows x64 exécute réellement les compute shaders HLSL sur Vulkan 1.2. Le même orchestrateur gère les tests, la validation, les comparaisons appariées, l’historique et les connecteurs CyToolsCore. Le HLSL et le format de projet v1 restent communs avec D3D12 ; seule la valeur `backend` change. Chaque backend possède ses expériences et classements.
 
 La version 0.3 ajoute les ressources du [format v2](PROJECT_FORMAT_V2.md) et le replay graphique hors écran vertex/pixel/geometry/hull/domain. Le [tableau de couverture](SUPPORT_MATRIX.md) distingue ce replay de la compilation seule des autres familles. Les descriptions de buffers scalaires ci-dessous rappellent le contrat v1 ; les projets v2 ne sont pas limités à ces ressources.

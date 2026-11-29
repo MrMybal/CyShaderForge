@@ -1,31 +1,38 @@
 {
   "CyMCPSDK": {
     "url": "https://github.com/MrMybal/CyMCPSDK",
-    "version": "0.7.1",
-    "commit": "34d4bcae126bc83d1a2925b5047dac36e3d09d92"
+    "version": "0.7.5",
+    "commit": "35d2d4fd85982d3d0ba278594e85fa37f325b4f2"
   },
   "CyUI": {
     "url": "https://github.com/MrMybal/CyUI",
-    "commit": "a228501d9418550ce68d2d67b70cebbb8fa3ee2a"
+    "version": "1.3.0",
+    "commit": "1e9ed1f5fb6981fb54644184766c44a3cb93691e"
   },
   "Vulkan-Headers": {
-    "url":"https://github.com/KhronosGroup/Vulkan-Headers",
-    "tag":"v1.3.296",
-    "commit":"29f979ee5aa58b7b005f805ea8df7a855c39ff37"
+    "url": "https://github.com/KhronosGroup/Vulkan-Headers",
+    "tag": "v1.3.296",
+    "commit": "29f979ee5aa58b7b005f805ea8df7a855c39ff37"
   },
   "SPIRV-Reflect": {
-    "url":"https://github.com/KhronosGroup/SPIRV-Reflect",
-    "tag":"vulkan-sdk-1.3.296.0",
-    "commit":"8542f37bd9bb202e6c49dc6a9da364c58c34d2a4"
+    "url": "https://github.com/KhronosGroup/SPIRV-Reflect",
+    "tag": "vulkan-sdk-1.3.296.0",
+    "commit": "8542f37bd9bb202e6c49dc6a9da364c58c34d2a4"
   },
   "DXC-SPIRV": {
-    "url":"https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.9.2609/dxc_2026_09_29.zip",
-    "version":"1.9.2609.5",
-    "sha256":"ad31b1fc8443175d204f77a611fdb3ef2ec42759bdc2f1167368de24a4a7e7f1"
+    "url": "https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.9.2609/dxc_2026_09_29.zip",
+    "version": "1.9.2609.5",
+    "sha256": "ad31b1fc8443175d204f77a611fdb3ef2ec42759bdc2f1167368de24a4a7e7f1"
   },
   "json": {
     "url": "https://github.com/nlohmann/json",
     "version": "3.11.3",
     "sha256": "9bea4c8066ef4a1c206b2be5a36302f8926f7fdc6087af5d20b417d0cf103ea6"
+  },
+  "CyInstaller": {
+    "url": "https://github.com/MrMybal/CyInstaller",
+    "version": "0.1.0",
+    "commit": "410d520f2f7298f61f8046b27d1e7ce0f338a37a",
+    "sha256": "d7101dea81fcc572ceb12033638ec3a2367d02dc5f28fe80424b25193e2ae43d"
   }
 }

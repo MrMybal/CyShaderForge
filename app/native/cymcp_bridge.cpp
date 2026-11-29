@@ -17,6 +17,8 @@ using EventCallback = void (*)(const char*, const char*);
 #define CYSF_EXPORT extern "C" __declspec(dllexport)
 
 namespace {
+constexpr auto mcp_server_name = "CyShaderForge";
+
 Json error(const std::string& code, const std::string& message) {
     return {{"error", {{"code", code}, {"message", redact_error_message(message)}}}};
 }
@@ -139,7 +141,7 @@ struct Bridge {
         options.changes = changes;
         options.performance = performance;
         options.cache_ttl = cache_ttl;
-        mcp = std::make_unique<McpServer>(mcp_operations, "CyShaderForge", options);
+        mcp = std::make_unique<McpServer>(mcp_operations, mcp_server_name, options);
     }
 
     void publish_workspace() {
@@ -379,11 +381,23 @@ CYSF_EXPORT char* cysf_listen_profile(Bridge* bridge, const char* profile, const
             context.principal = "remote";
             return bridge->request(request, context, true);
         };
+        LocalMcpEndpoint mcp_endpoint{
+            .name = mcp_server_name,
+            .version = version,
+            .requires_token = [required = access.require_token] { return required; },
+            .handler = [bridge](const Json& request, const CallContext& transport) {
+                auto context = transport;
+                context.principal = "remote";
+                return bridge->mcp->handle(request, context);
+            },
+        };
         if (access.require_token)
-            bridge->server = std::make_unique<LocalHttpServer>(token, endpoint, 8);
+            bridge->server = std::make_unique<LocalHttpServer>(
+                token, endpoint, 8, provider_message_limit, std::move(mcp_endpoint));
         else
             bridge->server = std::make_unique<LocalHttpServer>(
-                LocalHttpServer::UnauthenticatedLoopback{}, endpoint, 8);
+                LocalHttpServer::UnauthenticatedLoopback{}, endpoint, 8, provider_message_limit,
+                std::move(mcp_endpoint));
         return bridge->server->start(port);
     });
 }

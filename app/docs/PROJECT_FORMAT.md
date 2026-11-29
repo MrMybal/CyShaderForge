@@ -1,5 +1,8 @@
 # Projet portable CyShaderForge v1
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/project-format/v1) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/project-format/v1)
+
 Le v1 reste accepté. Le [format v2](PROJECT_FORMAT_V2.md) étend les ressources, types numériques et pipelines graphiques ; les limites de cette page décrivent le contrat v1 historique.
 
 Le fichier UTF-8 `project.cysf.json` suit JSON Schema 2020-12 : [project.schema.json](../cyshaderforge/schemas/project.schema.json). Un bundle est un dossier ; ses chemins sont relatifs à ce fichier. Le démonstrateur constitue un exemple complet et chargeable, avec ses vrais fichiers binaires.

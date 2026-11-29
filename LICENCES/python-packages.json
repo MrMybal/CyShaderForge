@@ -251,6 +251,32 @@
     ]
   },
   {
+    "name": "linkify-it-py",
+    "version": "2.0.3",
+    "license": "MIT",
+    "home": null,
+    "project_urls": [
+      "Homepage, https://github.com/tsutsu3/linkify-it-py"
+    ],
+    "notices": [
+      "python\\linkify-it-py\\LICENSE"
+    ]
+  },
+  {
+    "name": "markdown-it-py",
+    "version": "4.0.0",
+    "license": "Unknown",
+    "home": null,
+    "project_urls": [
+      "Documentation, https://markdown-it-py.readthedocs.io",
+      "Homepage, https://github.com/executablebooks/markdown-it-py"
+    ],
+    "notices": [
+      "python\\markdown-it-py\\LICENSE",
+      "python\\markdown-it-py\\LICENSE.markdown-it"
+    ]
+  },
+  {
     "name": "mcp",
     "version": "1.30.0",
     "license": "MIT",
@@ -263,6 +289,18 @@
     ],
     "notices": [
       "python\\mcp\\LICENSE"
+    ]
+  },
+  {
+    "name": "mdurl",
+    "version": "0.1.2",
+    "license": "Unknown",
+    "home": null,
+    "project_urls": [
+      "Homepage, https://github.com/executablebooks/mdurl"
+    ],
+    "notices": [
+      "python\\mdurl\\LICENSE"
     ]
   },
   {
@@ -640,6 +678,18 @@
     ],
     "notices": [
       "python\\typing_extensions\\LICENSE"
+    ]
+  },
+  {
+    "name": "uc-micro-py",
+    "version": "1.0.3",
+    "license": "MIT",
+    "home": null,
+    "project_urls": [
+      "Homepage, https://github.com/tsutsu3/uc.micro-py"
+    ],
+    "notices": [
+      "python\\uc-micro-py\\LICENSE"
     ]
   },
   {

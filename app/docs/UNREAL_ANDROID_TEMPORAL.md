@@ -1,5 +1,8 @@
 # Declared temporal indices for Android scene captures
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/unreal-android/temporal) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/unreal-android/temporal)
+
 An Android camera case can optionally declare `temporal_frame_index`, an integer from 0 through 65535. The harness sets Unreal's public `FSceneView.OverrideFrameIndexValue` and `OverrideOutputFrameIndexValue` to that value for this capture. Omitting it retains the renderer's advancing sequences.
 
 This supports controlled comparisons of sequence-dependent rendering without reducing quantization-dither amplitude. It does not freeze world time, animation, particles, simulation, XR poses or the compositor. Temporal AA, motion blur and eye adaptation remain disabled in the existing capture workload. A shader depending on other uncontrolled state can still fail repeatability and remain inconclusive.

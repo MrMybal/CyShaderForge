@@ -10,10 +10,13 @@ import shutil
 import sys
 import traceback
 from copy import deepcopy
+from tempfile import TemporaryDirectory
 from uuid import uuid4
 from imgui_bundle import imgui as i, hello_imgui as h
 import cyui as c
+from cyui_modules import __version__ as cyui_version
 from cyui_modules.diff import DiffDocument, DiffState, diff_viewer
+from cyshaderforge.app_paths import CONFIG_DIR, DATA_DIR, MANAGED, PORTABLE, saved_project_path, restored_project_path
 from cyshaderforge.project import ROOT, confined, digest, load_project, write_json
 from cyshaderforge.tool import create_runtime
 from cyshaderforge.identity import local_actor
@@ -26,8 +29,21 @@ from cyshaderforge.history import History, VALID
 from cyshaderforge.experiment import report
 from cyshaderforge.strategies import STRATEGIES
 from cyshaderforge.pipeline import graphics, compile_only
+from cyshaderforge.updater import CyInstaller
+from cyshaderforge import __version__ as app_version
+from cyshaderforge.documentation_help import open_help
 
 TRANSLATIONS = {
+    'Help': 'Aide',
+    'Updates': 'Mises à jour',
+    'Check for updates': 'Rechercher des mises à jour',
+    'Previous version': 'Version précédente',
+    'The CyInstaller installation needs repair. Run the trusted offline setup.':
+        'L’installation CyInstaller doit être réparée. Relancez le setup hors ligne de confiance.',
+    'An update is available. Open CyInstaller for details.':
+        'Une mise à jour est disponible. Ouvrez CyInstaller pour consulter les détails.',
+    'An update is ready. Open CyInstaller to install it.':
+        'Une mise à jour est prête. Ouvrez CyInstaller pour l’installer.',
     "Project": "Projet",
     "Variants": "Variantes",
     "Agent / MCP": "Agent / MCP",
@@ -151,14 +167,17 @@ EXAMPLES = [
 
 
 def example_path(pattern, backend):
-    return ROOT / pattern.format(
+    relative = pattern.format(
         backend=backend, scalar="project.vulkan.cysf.json" if backend == "vulkan" else "project.cysf.json"
     )
+    return DATA_DIR / 'examples' / Path(relative).relative_to('app/demo') if MANAGED else ROOT / relative
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--smoke-test", action="store_true")
+    parser.add_argument('--cy-updated-from', help=argparse.SUPPRESS)
+    parser.add_argument('--check-updates', action='store_true', help='Open the installed CyInstaller update window')
     parser.add_argument("--theme", default=None)
     parser.add_argument("--lang", default=None)
     parser.add_argument("--experiment", default="")
@@ -186,12 +205,12 @@ def main(argv=None):
     parser.add_argument('--quest-campaign', default='')
     parser.add_argument('--quest-show-campaign-prepare', action='store_true')
     parser.add_argument('--quest-show-campaign-preview', action='store_true')
-    parser.add_argument('--data-dir', type=Path, default=ROOT / 'data/jobs')
+    parser.add_argument('--data-dir', type=Path, default=DATA_DIR / 'jobs')
     parser.add_argument('--mcp-port', type=int, help='Enable loopback MCP (0 selects a free port)')
     parser.add_argument('--mcp-profile', choices=list(AccessProfile), help='Local access profile (default: free)')
     parser.add_argument('--mcp-clients', help='JSON allowlist of external MCP tools available in the chat')
     parser.add_argument('--unreal-mcp-config', help='Use a running Unreal editor from a CyUEMCPSDK WriteMCPConfig export')
-    parser.add_argument("--project", default=str(ROOT / "app/demo/project.cysf.json"))
+    parser.add_argument("--project", default=str(example_path('app/demo/{scalar}', 'd3d12')))
     parser.add_argument('--execution-target', choices=['desktop', 'android'], default='desktop')
     parser.add_argument('--android-device', default='')
     parser.add_argument('--quest-apk', default='')
@@ -204,11 +223,27 @@ def main(argv=None):
     parser.add_argument('--quest-compute-plan', default='', help='Declared buffer compute plan JSON')
     parser.add_argument('--quest-show-buffer', '--quest-show-compute', action='store_true')
     args = parser.parse_args(argv)
-    settings = ROOT / "data/settings/desktop.json"
+    installer = CyInstaller()
+    if not installer.startup():
+        return
+    if MANAGED:
+        CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        examples = DATA_DIR / 'examples'
+        if not examples.exists():
+            with TemporaryDirectory(dir=DATA_DIR) as directory:
+                fresh = Path(directory) / 'examples'
+                shutil.copytree(ROOT / 'app/demo', fresh)
+                try:
+                    fresh.rename(examples)
+                except OSError:
+                    if not examples.is_dir():
+                        raise
+    settings = CONFIG_DIR / "desktop.json"
     prefs = json.loads(settings.read_text()) if settings.exists() else {}
     state = {
         "project_file": args.project,
-        "new_dir": str(ROOT / "data/projects/MyShader"),
+        "new_dir": str(DATA_DIR / "projects/MyShader"),
         "experiment": args.experiment,
         "project": None,
         "code": "",
@@ -227,8 +262,8 @@ def main(argv=None):
         "changes": "",
         "prompt": "",
         "strategy": 5,
-        "export": str(ROOT / "data/exports/selected"),
-        "config_file": str(ROOT / "data/settings/generation.json"),
+        "export": str(DATA_DIR / "exports/selected"),
+        "config_file": str(CONFIG_DIR / "generation.json"),
         "autosave": False,
         "frame": 0,
         "view": list(VIEWS)[args.tab] if 0 <= args.tab < len(VIEWS) else 'project',
@@ -253,7 +288,7 @@ def main(argv=None):
         unreal_variant=max(0, args.variant_index),
         unreal_engine=args.unreal_engine,
         unreal_host=args.unreal_host,
-        unreal_export=str(ROOT / 'data/exports/unreal-selected'),
+        unreal_export=str(DATA_DIR / 'exports/unreal-selected'),
         unreal_code='',
         unreal_prompt='',
         unreal_catalog='',
@@ -288,7 +323,7 @@ def main(argv=None):
         memory_query='',
         memory_result=memory.search(limit=50),
         memory_selected=0,
-        memory_export=str(ROOT / 'data/exports/transformation-dataset'),
+        memory_export=str(DATA_DIR / 'exports/transformation-dataset'),
         transformation_file='',
     )
     state.update(
@@ -302,7 +337,7 @@ def main(argv=None):
         unreal_batch_result=None,
         unreal_batch_max=8,
         unreal_batch_retry=False,
-        unreal_batch_export=str(ROOT / 'data/exports/unreal-batch'),
+        unreal_batch_export=str(DATA_DIR / 'exports/unreal-batch'),
     )
     state.update(
         unreal_suite=args.unreal_scene_suite,
@@ -310,19 +345,19 @@ def main(argv=None):
         unreal_suite_max=16,
         unreal_suite_retry=False,
         unreal_suite_plan=str(ROOT / 'examples/unreal/scene-suite.v1.json'),
-        unreal_suite_destination=str(ROOT / 'data/scene-suites/MySuite'),
-        unreal_suite_export=str(ROOT / 'data/exports/unreal-scene-suite'),
+        unreal_suite_destination=str(DATA_DIR / 'scene-suites/MySuite'),
+        unreal_suite_export=str(DATA_DIR / 'exports/unreal-scene-suite'),
     )
     state.update(execution_target=int(args.execution_target == 'android'), android_device=args.android_device)
     state.update(
         quest_apk=args.quest_apk,
-        quest_destination=str(ROOT / 'data/quest-proofs/trial'),
+        quest_destination=str(DATA_DIR / 'quest-proofs/trial'),
         quest_mode=0,
         quest_xr=False,
         quest_expected_hash='',
         quest_proof=args.quest_proof,
         quest_result=None,
-        quest_package_destination=str(ROOT / 'data/quest-packages/trial'),
+        quest_package_destination=str(DATA_DIR / 'quest-packages/trial'),
         quest_baseline_apk='',
         quest_candidate_apk='',
         quest_map='/Game/CysfScene/Scene',
@@ -339,8 +374,8 @@ def main(argv=None):
         quest_campaign_retry=False,
         quest_campaign_plan=str(ROOT / 'examples/unreal/android-campaign.v1.json'),
         quest_campaign_rows='[]',
-        quest_campaign_destination=str(ROOT / 'data/quest-campaigns/MyCampaign'),
-        quest_campaign_export=str(ROOT / 'data/exports/quest-campaign'),
+        quest_campaign_destination=str(DATA_DIR / 'quest-campaigns/MyCampaign'),
+        quest_campaign_export=str(DATA_DIR / 'exports/quest-campaign'),
     )
     c.register_translations("fr", TRANSLATIONS)
     c.set_locale(state["lang"])
@@ -348,7 +383,10 @@ def main(argv=None):
     runner = h.RunnerParams()
     runner.app_window_params.window_title = "CyShaderForge"
     runner.app_window_params.window_geometry.size = (1280, 900)
-    runner.ini_filename = str(ROOT / "data/settings/imgui.ini")
+    # The native ini writer expects an ANSI filename on Windows. The launcher
+    # sets this copy as cwd, so its relative settings path stays ASCII even
+    # when the portable folder itself contains Unicode characters.
+    runner.ini_filename = os.path.relpath(CONFIG_DIR / "imgui.ini") if PORTABLE else str(CONFIG_DIR / "imgui.ini")
     runner.app_window_params.restore_previous_geometry = False
     if hasattr(runner.fps_idling, "fps_idle"):
         runner.fps_idling.fps_idle = 4
@@ -375,7 +413,17 @@ def main(argv=None):
             json.dumps(state["project"]["tests"][0]["constants"]) if state['project']['tests'] else '[]'
         )
         state['project_json'] = json.dumps(state['project'], indent=2, ensure_ascii=False)
+        if MANAGED:
+            state['saved_draft'] = deepcopy({key: state[key] for key in ('project', 'code', 'project_json', 'constants_text')})
         state.update(functions_pending=True, functions_report=None, functions_query_result=None)
+
+    def checkpoint_draft():
+        if not MANAGED or 'saved_draft' not in state:
+            return
+        draft = {key: state[key] for key in state['saved_draft']}
+        if draft != state['saved_draft']:
+            path = DATA_DIR / 'recovery' / (uuid4().hex + '.json')
+            write_json(path, {'path': str(state['loaded_file']), **draft})
 
     def validated_draft(project, root):
         temp = root / ('.cysf-check-' + uuid4().hex + '.json')
@@ -437,7 +485,7 @@ def main(argv=None):
         if cfg['schemaVersion'] != 1:
             raise ValueError('Unknown configuration version')
         fields = dict(
-            project_file=cfg['project'], adapter=cfg['adapter'], conditions=cfg['conditions'],
+            project_file=restored_project_path(cfg['project']), adapter=cfg['adapter'], conditions=cfg['conditions'],
             execution_target=int(cfg.get('execution_target', 'desktop') == 'android'),
             android_device=cfg.get('android_device', ''), strategy=list(STRATEGIES).index(cfg['strategy']),
         )
@@ -454,7 +502,7 @@ def main(argv=None):
     def config():
         return {
             "schemaVersion": 1,
-            "project": state["project_file"],
+            "project": saved_project_path(state["project_file"]),
             "adapter": state["adapter"],
             "conditions": state["conditions"],
             "strategy": list(STRATEGIES)[state["strategy"]],
@@ -2629,6 +2677,16 @@ def main(argv=None):
             i.end_disabled()
 
         def draw_options():
+            if installer.managed:
+                c.section_title(c.tr('Updates'))
+                if args.cy_updated_from:
+                    c.text_dim(c.tr('Previous version') + ' ' + args.cy_updated_from)
+                if installer.status:
+                    c.callout('info', c.tr(installer.status))
+                i.begin_disabled(not installer.available or installer.busy)
+                if c.button(label('Check for updates')):
+                    safe(installer.open_window)
+                i.end_disabled()
             if c.begin_properties("options"):
                 c.property(c.tr("Language"))
                 changed, index = i.combo("##lang", 0 if state["lang"] == "en" else 1, ["English", "Français"])
@@ -2658,7 +2716,7 @@ def main(argv=None):
             for text in (
                 "CyShaderForge: GPL-3.0-only — LICENCES/",
                 "CyMCPSDK: MIT — github.com/MrMybal/CyMCPSDK",
-                "CyUI 1.2.0: MIT — github.com/MrMybal/CyUI",
+                f"CyUI {cyui_version}: MIT — github.com/MrMybal/CyUI",
                 "Dear ImGui / imgui-bundle: MIT",
                 "DXC: Microsoft / LLVM; Vulkan-Headers / SPIRV-Reflect: LICENCES/",
             ):
@@ -3037,6 +3095,12 @@ def main(argv=None):
 
         def gui():
             state["frame"] += 1
+            if state['frame'] == 2:
+                installer.initialized()
+            installer.poll()
+            if args.check_updates and state['frame'] >= 2 and not installer.busy:
+                args.check_updates = False
+                safe(installer.open_window)
             desktop.poll()
             if state["job"]:
                 state["job"] = runtime.get_job(actor, state["job"]["jobId"])
@@ -3161,7 +3225,9 @@ def main(argv=None):
                 safe(lambda: submit('functions_scan', {'sources': [str(Path(state['project_file']).resolve())]}))
                 active = bool(state['job'] and state['job']['state'] not in ('Completed', 'Failed', 'Cancelled'))
             c.heading("CyShaderForge", 1)
-            c.text_dim("HLSL / DirectX 12 & Vulkan / CyMCPSDK")
+            c.text_dim(f"v{app_version} | HLSL / DirectX 12 & Vulkan / CyMCPSDK")
+            if c.button(label('Help')) or i.is_key_pressed(i.Key.f1, repeat=False):
+                safe(lambda: open_help(state.get('view', 'project'), state['lang']))
             if active:
                 job = state["job"]
                 c.progress_bar(
@@ -3280,6 +3346,8 @@ def main(argv=None):
         finally:
             desktop.close()
             assistant.close()
+            installer.close()
+            checkpoint_draft()
         if args.capture:
             image = h.final_app_window_screenshot()
             # imgui-bundle returns a CPU RGB image; the screenshot is only a UI QA artifact.
@@ -3294,14 +3362,14 @@ if __name__ == "__main__":
     import faulthandler
 
     ctypes.windll.kernel32.SetErrorMode(0x0001 | 0x0002)
-    fault_file = ROOT / "data/logs/desktop-native.log"
+    fault_file = DATA_DIR / "logs/desktop-native.log"
     fault_file.parent.mkdir(parents=True, exist_ok=True)
     fault_stream = fault_file.open("a", encoding="utf-8")
     faulthandler.enable(file=fault_stream)
     try:
         main()
     except Exception:
-        log = ROOT / "data/logs/desktop-error.log"
+        log = DATA_DIR / "logs/desktop-error.log"
         log.parent.mkdir(parents=True, exist_ok=True)
         log.write_text(traceback.format_exc(), encoding="utf-8")
         if sys.stderr:

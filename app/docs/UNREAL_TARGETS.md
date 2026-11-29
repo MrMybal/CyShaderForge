@@ -1,8 +1,11 @@
 # Unreal 0.12 : compilation ciblée et captures natives par lots
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/unreal/targets) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/unreal/targets)
+
 Cette version sépare la **cible de compilation** du RHI de l’éditeur. Une capture Global Shader utilise maintenant `-nullrhi` et un format explicite. Elle prépare uniquement le job demandé avec les API Unreal `ShouldCompilePermutation`, `SetupCompileEnvironment`, `GlobalBeginCompileShader` et le préprocesseur natif. Elle ne construit plus le cache global d’un nouveau RHI pour préparer ce job. Le cœur Python conserve le contexte moteur opaque et reste indépendant des types Unreal.
 
-Les parcours natifs sont qualifiés sur **UE 5.5.4-40574608+++UE5+Release-5.5 / Windows x64**. Les versions 5.6–5.8 restent à qualifier. L’exécution exige toujours les ressources, paramètres et états de pipeline du workload.
+Les paragraphes de cette page décrivent le jalon 0.12 qualifié sur **UE 5.5.4-40574608+++UE5+Release-5.5 / Windows x64**. Depuis, compilation/chargement du plugin et capture/compilation Global ont aussi été exercés sur UE 5.6–5.8 ; voir [la portée actuelle](UNREAL_VALIDATION.md). Cela ne qualifie pas automatiquement leurs scènes ou leur cook. L’exécution exige toujours les ressources, paramètres et états de pipeline du workload.
 
 ## Capture individuelle sans GPU
 

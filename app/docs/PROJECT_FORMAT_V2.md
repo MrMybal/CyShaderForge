@@ -1,5 +1,8 @@
 # Projet portable v2 : ressources et pipelines
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/project-format/v2) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/project-format/v2)
+
 `schemaVersion: 2` sélectionne [project-v2.schema.json](../cyshaderforge/schemas/project-v2.schema.json). Le format v1 reste strictement accepté sans conversion. La description générale de l’historique, des tests, contraintes et exports reste celle du [format v1](PROJECT_FORMAT.md).
 
 When an original shader already uses `rcp`, `rsqrt` or `mad`, keep

@@ -1,5 +1,8 @@
 # Existing Unreal projects and UI materials
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/unreal-ui/material-only) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/unreal-ui/material-only)
+
 Verified locally with UE 5.5.4 / D3D12 and Vulkan SM5/SM6 using UIMaterialLab's linear-gradient Material:
 the correct control passes three dimensions/tints/game times and the wrong RGB control is rejected on
 both RTX 3090 and AMD integrated graphics. The actual MCP trial includes partial export,

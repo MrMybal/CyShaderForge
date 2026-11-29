@@ -1,5 +1,8 @@
 # Unreal 0.13 : validation raster et premier shader Material contrôlé
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/unreal-materials/profiles) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/unreal-materials/profiles)
+
 L’extension [Material à paramètres 0.14](UNREAL_MATERIAL_INPUTS.md) ajoute un adaptateur distinct, plusieurs jeux de valeurs et des instances dynamiques. Les trois adaptateurs décrits ici conservent leurs identifiants et formats de preuve.
 
 Cette version ajoute trois adaptateurs au workload compute 0.11. Ils exécutent **l’artefact de la variante sélectionnée**, avec un pipeline et des entrées définis, puis vérifient les pixels lus sur le GPU. La première cible reste UE **5.5.4-40574608**, Windows x64. Aucune mesure de performance n’est ajoutée.

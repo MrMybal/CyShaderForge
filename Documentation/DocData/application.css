@@ -1,0 +1,13 @@
+/* Keep the graph canvas and selected node visible when its text alternative is
+   open in the enlarged reader. The dialog scrolls instead of shrinking the
+   canvas below the height used for its stored pan/zoom coordinates. */
+.cydoc-viewer .cy-graph.media-expanded .media-stage {
+  flex: 0 0 470px;
+  min-height: 470px;
+}
+.cydoc-viewer .cy-graph.media-expanded .media-toolbar,
+.cydoc-viewer .cy-graph.media-expanded .graph-details,
+.cydoc-viewer .cy-graph.media-expanded .graph-text-view,
+.cydoc-viewer .cy-graph.media-expanded .media-caption {
+  flex-shrink: 0;
+}

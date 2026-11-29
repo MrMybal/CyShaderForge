@@ -1,0 +1,435 @@
+{
+  "readmeDestinations": [
+    "app/docs/CYINSTALLER.md",
+    "app/docs/QUEST.md",
+    "app/docs/UNREAL_ANDROID.md",
+    "app/docs/HLSL_FUNCTION_INDEX.md",
+    "app/docs/SUPPORT_MATRIX.md",
+    "app/docs/UNREAL.md",
+    "app/docs/UNREAL_SCENES.md",
+    "app/docs/UNREAL_UI_MATERIALS.md",
+    "app/docs/UNREAL_SCENE_SUITES.md",
+    "app/docs/UNREAL_COOK.md",
+    "app/docs/UNREAL_ASSET_AUDIT.md",
+    "app/docs/UNREAL_MATERIAL_DIFFERENTIAL.md",
+    "app/docs/UNREAL_SOURCE_BUILD.md",
+    "app/docs/UNREAL_VALIDATION.md",
+    "app/docs/UNREAL_ANDROID_MATERIAL.md",
+    "app/docs/UNREAL_ANDROID_SCENARIOS.md",
+    "app/docs/UNREAL_ANDROID_POST_PROCESS.md",
+    "app/dependencies.lock.json",
+    "app/requirements.lock.txt",
+    "app/docs/CYMCP.md",
+    "app/mcp.example.json",
+    "app/scripts/sdk_example.py",
+    "app/docs/TRANSFORMATION_MEMORY.md",
+    "app/docs/UNREAL_SCENE_SUITES.md#executed-qualification",
+    "app/docs/QUEST.md#reproduce-the-qualification",
+    "examples/unreal/android-post-process-tonemapper-plan.v1.json",
+    "app/docs/UNREAL_ANDROID_TEMPORAL.md",
+    "app/docs/UNREAL_ANDROID_CAMPAIGNS.md",
+    "app/docs/UNREAL_ANDROID_BUFFERS.md",
+    "app/docs/UNREAL_ANDROID_TEXTURES.md",
+    "app/docs/ARCHITECTURE.md",
+    "app/docs/PROJECT_FORMAT.md",
+    "app/docs/PROJECT_FORMAT_V2.md",
+    "app/docs/VULKAN.md",
+    "app/docs/INTEGRATION.md",
+    "LICENSE",
+    "LICENCES/SOURCES.md",
+    "https://github.com/MrMybal/CyMCPSDK",
+    "https://github.com/MrMybal/CyUI",
+    "https://github.com/microsoft/DirectXShaderCompiler",
+    "https://github.com/KhronosGroup/Vulkan-Headers",
+    "https://github.com/KhronosGroup/SPIRV-Reflect",
+    "https://github.com/nlohmann/json",
+    "https://github.com/MrMybal/CyGPUInspector"
+  ],
+  "readmeHeadings": [
+    "# CyShaderForge",
+    "## What it does",
+    "## Unreal Engine",
+    "## Build on Windows",
+    "## Run a complete demonstration",
+    "## Integrated assistant and MCP",
+    "## Correctness and measurement",
+    "## Tests and qualification",
+    "## Project structure and documentation",
+    "## Dependencies and license"
+  ],
+  "references": {
+    "app/docs/ADVANCED_REPLAY.md": [
+      "# Tableaux, compute multipasse et ray tracing inline — 0.6",
+      "## Tableaux de descripteurs à taille fixe",
+      "## Chaînes de passes compute",
+      "## Ray tracing inline",
+      "## Reproduction",
+      "## Traçabilité du correctif de détection"
+    ],
+    "app/docs/ARCHITECTURE.md": [
+      "# Architecture 0.11",
+      "## Couches",
+      "## Isolation et cycle de vie",
+      "## Persistance",
+      "## Statuts",
+      "## Extensions 0.6",
+      "## Extension 0.8",
+      "## Passerelle Unreal 0.9"
+    ],
+    "app/docs/CYINSTALLER.md": [
+      "# Installation Windows et mises à jour",
+      "## Installation personnelle",
+      "## Fabriquer une release"
+    ],
+    "app/docs/CYMCP.md": [
+      "# CyMCPSDK dans CyShaderForge",
+      "## Construire",
+      "## Terminal",
+      "## MCP externe",
+      "## Assistant intégré",
+      "### Piloter la fenêtre",
+      "### Agir dans un éditeur Unreal ouvert",
+      "### Vérifier l’intégration localement",
+      "## Réglages indépendants"
+    ],
+    "app/docs/FUNCTION_FIRST_WORKFLOW.md": [
+      "# Function-first shader optimization"
+    ],
+    "app/docs/HLSL_FUNCTION_INDEX.md": [
+      "# HLSL function discovery and reuse",
+      "## CLI",
+      "## SDK and MCP",
+      "## Automatic integration",
+      "## Identity and implementation limits"
+    ],
+    "app/docs/INTEGRATION.md": [
+      "# Contrat d’intégration v1",
+      "## Frontière du cœur",
+      "## Bundle entrant",
+      "## Résultat et application durable",
+      "## Validation Unreal en phase 2",
+      "## CyGPUInspector",
+      "## Vulkan et Quest",
+      "## Extensions 0.6",
+      "## Extension 0.8",
+      "## Declared Unreal compute input buffers"
+    ],
+    "app/docs/PROJECT_FORMAT.md": [
+      "# Projet portable CyShaderForge v1",
+      "## Champs",
+      "## Ressources et constantes",
+      "## Cas de test",
+      "## Numérique et contraintes",
+      "## Export"
+    ],
+    "app/docs/PROJECT_FORMAT_V2.md": [
+      "# Projet portable v2 : ressources et pipelines",
+      "## Ressources",
+      "## Textures et samplers",
+      "## Pipeline graphique",
+      "## États raster ajoutés en 0.4",
+      "## Stabilité des mesures",
+      "## Compilation sans replay",
+      "## Mesh et amplification : replay 0.5",
+      "## Extensions 0.6",
+      "## Extension 0.8"
+    ],
+    "app/docs/QUEST.md": [
+      "# Android / Meta Quest Vulkan runner",
+      "## Build",
+      "# Optional explicit paths:",
+      "# ... -Sdk C:/Android/Sdk -Ndk C:/Android/Sdk/ndk/27.2.12479018 -CMake C:/Tools/cmake/bin/cmake.exe",
+      "## Connect and run",
+      "## Measurement evidence and process lifetime",
+      "## Reproduce the qualification",
+      "# Optional when multiple devices are attached:",
+      "# $env:CYSF_ANDROID_DEVICE = '<local-selector>'",
+      "## Requested performance levels"
+    ],
+    "app/docs/RAY_PIPELINES.md": [
+      "# Pipelines ray tracing dédiés — 0.7",
+      "## Contrat de projet v2",
+      "## Géométries et shader tables",
+      "## Validation et mesures",
+      "## Utilisation et intégration",
+      "## Extensions restantes",
+      "## Incident pilote reproduit pendant la qualification",
+      "## Extension 0.8"
+    ],
+    "app/docs/RAY_SCENES.md": [
+      "# Géométries indexées et shader tables — 0.8",
+      "## Indices de triangles",
+      "## Bibliothèques nommées et tables",
+      "## Données locales d’un enregistrement",
+      "## Mesures, export et intégration",
+      "# Vulkan : une installation de VK_LAYER_KHRONOS_validation est nécessaire.",
+      "# Ce chemin correspond à la couche privée utilisée sur le poste de qualification :"
+    ],
+    "app/docs/SUPPORT_MATRIX.md": [
+      "# Couverture des shaders — 0.19",
+      "## Ressources implémentées",
+      "## Contexte raster actuel",
+      "## Extensions encore nécessaires à la couverture générale",
+      "## Qualification mesh 0.5",
+      "## Trois jalons 0.6",
+      "## Trois jalons 0.7",
+      "## Trois jalons 0.8",
+      "## Passerelle Unreal 0.9",
+      "## Android / Quest : qualification actuelle"
+    ],
+    "app/docs/TRANSFORMATION_MEMORY.md": [
+      "# Mémoire des transformations — format v1, CyShaderForge 0.10",
+      "## Emplacement et enregistrement",
+      "## Recette schématique",
+      "## Fichiers et identités",
+      "## Score et attribution",
+      "## Cibles, fonctions déjà optimisées et doublons",
+      "## Utilisation MCP / SDK / CLI / CyUI",
+      "# Passer la définition exacte dans les paramètres d'une proposition :",
+      "## Export pour un modèle spécialisé",
+      "## Qualification de cette version"
+    ],
+    "app/docs/UNREAL.md": [
+      "# Passerelle Unreal — 0.19",
+      "## Famille et étape",
+      "## Installation",
+      "## CLI, MCP et SDK",
+      "# L’agent fournit un HLSL prétraité complet :",
+      "## Format de capture v1",
+      "## Overrides durables et cook",
+      "## Qualification et suite"
+    ],
+    "app/docs/UNREAL_ANDROID.md": [
+      "# Unreal Android / Meta Quest qualification",
+      "## Prepare and build",
+      "## Execute and verify",
+      "## Compile and validate a transformation",
+      "## Reproduce the complete controlled roundtrip",
+      "## Verified scope on the development Quest"
+    ],
+    "app/docs/UNREAL_ANDROID_BUFFERS.md": [
+      "# Declared Unreal compute buffers on Android",
+      "## Resource and dispatch contract",
+      "## Compute plan v1",
+      "## Prepare and run",
+      "# Build both editor and Android harness binaries and package the controlled scene.",
+      "# The preparation above captures, compiles three controls and freezes a pending campaign; it does not use ADB.",
+      "## Evidence and decisions",
+      "## Observed qualification"
+    ],
+    "app/docs/UNREAL_ANDROID_CAMPAIGNS.md": [
+      "# Prepared Unreal Android / Quest campaigns",
+      "## Prepare inputs",
+      "# The preparation above does not connect to the headset.",
+      "## Frozen inputs, persistence and resume",
+      "## Earlier results versus new trials",
+      "## CyToolsCore and CyUI",
+      "## Preview the next run without the headset",
+      "## Qualification boundary",
+      "## Compute evidence and backward compatibility",
+      "## Fresh physical campaign and launch-preview qualification",
+      "## Declared-input buffer extension",
+      "## Declared texture-mip extension"
+    ],
+    "app/docs/UNREAL_ANDROID_MATERIAL.md": [
+      "# Cooked mobile Material contribution checks",
+      "## One APK, isolated shader trials",
+      "## Prepare a source-built qualification host",
+      "## Validate an agent proposal",
+      "## Evidence and verdicts",
+      "## Reproduce the correct/wrong controls",
+      "## Executed scope and remaining work"
+    ],
+    "app/docs/UNREAL_ANDROID_POST_PROCESS.md": [
+      "# Cooked mobile post-process qualification",
+      "## Prepare the HDR host and fixture",
+      "## Require and retain the rendering context",
+      "## Compile and execute the controls",
+      "# With the headset awake, use the same configuration and directory:",
+      "## Executed contribution checks",
+      "## Additional filmic tonemapper profile"
+    ],
+    "app/docs/UNREAL_ANDROID_SCENARIOS.md": [
+      "# Declared camera plans for cooked Android scenes",
+      "## Camera plan v1",
+      "## CLI, MCP/SDK and CyUI",
+      "## Material residency and scoped coverage",
+      "## Prepare once and resume qualification",
+      "# When the headset is ready, use the same configuration and destination:",
+      "## Executed qualification"
+    ],
+    "app/docs/UNREAL_ANDROID_TEMPORAL.md": [
+      "# Declared temporal indices for Android scene captures",
+      "## Plan and execution contract",
+      "## Reproduce",
+      "# When the headset is ready, keep the same configuration and directories:",
+      "## Executed qualification"
+    ],
+    "app/docs/UNREAL_ANDROID_TEXTURES.md": [
+      "# Declared Unreal compute textures on Android",
+      "## Resource contract",
+      "## Texture plan v1",
+      "## Build, prepare and execute",
+      "## Evidence, campaigns and memory",
+      "## Observed qualification"
+    ],
+    "app/docs/UNREAL_ASSET_AUDIT.md": [
+      "# Unreal asset inspection and target Material capture",
+      "## Inspect actual assets and placed components",
+      "## Compile real Material permutations for the configured target"
+    ],
+    "app/docs/UNREAL_COOK.md": [
+      "# Unreal : application durable, cook audité et contrôle runtime",
+      "## Moteur source privé",
+      "# Examiner le patch puis l’appliquer dans une copie source privée du moteur.",
+      "## Capturer les vrais jobs du cook",
+      "## Préparer, installer et annuler une modification",
+      "## Overrides refusés ou jamais appliqués",
+      "## Règles par plateforme",
+      "## Remplacement du code Material par empreinte",
+      "## Module de contrôle dans le jeu cuit",
+      "# Une interruption avant installation peut être reprise avec --resume.",
+      "## Familles, plateformes et limites"
+    ],
+    "app/docs/UNREAL_MATERIAL_ARRAYS.md": [
+      "# Unreal 0.18 : textures en tableaux et sélection de couche",
+      "## Ressources et cas",
+      "## Format d'intégration",
+      "## Utilisation",
+      "## Portée"
+    ],
+    "app/docs/UNREAL_MATERIAL_DIFFERENTIAL.md": [
+      "# Differential tests of generated Unreal Material evaluation",
+      "## Create a replay",
+      "## Inputs and comparisons",
+      "## Separate emissive/opacity performance workload",
+      "## Integration",
+      "## Native compilation batches"
+    ],
+    "app/docs/UNREAL_MATERIAL_INPUTS.md": [
+      "# Unreal 0.14 : matériaux à paramètres et entrées reproductibles",
+      "## Exécution et oracle",
+      "## Format d’entrées",
+      "## Utilisation CLI",
+      "# Sans --material-inputs-file : cinq jeux prédéfinis.",
+      "## CyToolsCore et CyUI",
+      "## Reproduction et limites"
+    ],
+    "app/docs/UNREAL_MATERIAL_MIPS.md": [
+      "# Unreal 0.16 : filtrage bilinéaire et mips explicites",
+      "## Ressources et cas vérifiés",
+      "## Format et intégration MCP/SDK",
+      "## Portée"
+    ],
+    "app/docs/UNREAL_MATERIAL_TEXTURES.md": [
+      "# Unreal 0.15 : Material texturé et dépendances reproductibles",
+      "## Textures, coordonnées et comparaison",
+      "## Format des dépendances et entrées",
+      "## Agents et mémoire",
+      "## CLI et MCP/SDK CyToolsCore",
+      "# Omettre --material-texture-inputs-file pour les quatre jeux prédéfinis.",
+      "## Reproduction et limites"
+    ],
+    "app/docs/UNREAL_MATERIAL_TRILINEAR.md": [
+      "# Unreal 0.17 : filtrage trilinéaire et LOD fractionnaires",
+      "## Contrat de sampling",
+      "## Format, MCP/SDK et exports",
+      "## Qualification et limites"
+    ],
+    "app/docs/UNREAL_RASTER.md": [
+      "# Unreal 0.13 : validation raster et premier shader Material contrôlé",
+      "## Pipeline et vérification indépendante",
+      "## Matériau : asset et uniformes",
+      "## Utilisation",
+      "# Global vertex ou pixel, sans RHI lors de cette capture :",
+      "# Pour le Material contrôlé :",
+      "# Importer l’une de ces captures, préparer une proposition HLSL complète :",
+      "## API, interface et mémoire",
+      "## Reproduction et limites"
+    ],
+    "app/docs/UNREAL_SCENES.md": [
+      "# Unreal : scènes, shader maps et variantes — 0.19",
+      "## Ce que vérifie une expérience",
+      "## Démonstrateurs et commandes",
+      "# L’agent prépare deux sources complètes : une proposition et une sonde différente.",
+      "# Remplacer les identifiants ci-dessous par ceux retournés par les propositions.",
+      "## Carte existante et format d’intégration",
+      "## Mesure GPU optionnelle",
+      "## CyUI, éditeur et MCP/SDK",
+      "## Autres propriétaires de shader maps",
+      "## Application durable et cook"
+    ],
+    "app/docs/UNREAL_SCENE_SUITES.md": [
+      "# Resumable Unreal scene validation suites",
+      "## Prepare rows",
+      "## Resume, cancel, and interpret",
+      "## CyToolsCore and CyUI",
+      "## Executed qualification"
+    ],
+    "app/docs/UNREAL_SOURCE_BUILD.md": [
+      "# Démonstrateur Unreal complet depuis les sources",
+      "## Préparer le moteur et l’hôte",
+      "## Global compute : jusqu’au jeu packagé",
+      "## Material/Mesh Material : jusqu’au cook",
+      "## Fichiers et reprise",
+      "## Revérifier la livraison sans Unreal"
+    ],
+    "app/docs/UNREAL_TARGETS.md": [
+      "# Unreal 0.12 : compilation ciblée et captures natives par lots",
+      "## Capture individuelle sans GPU",
+      "## Sélections explicites",
+      "# Reprendre les ID de jobs renvoyés :",
+      "## Index natif et extension des lots",
+      "## CyUI et CyToolsCore",
+      "## Android / Quest et limites",
+      "## Reproduction"
+    ],
+    "app/docs/UNREAL_UI_MATERIALS.md": [
+      "# Existing Unreal projects and UI materials",
+      "## Prepare a private project copy",
+      "## Capture a UI material",
+      "## Validate and retain",
+      "# Select the observed non-instanced vertex shader instead:",
+      "## Compile several jobs before executing a sequence",
+      "## Diagnose an editor timeout"
+    ],
+    "app/docs/UNREAL_VALIDATION.md": [
+      "# Unreal Engine qualification — 0.19.0",
+      "## Engines and devices",
+      "## Renderer validation",
+      "## Existing-project Slate UI extension",
+      "## Native cook and packaged Global Shader",
+      "## Material cook path",
+      "## Versions, MCP, UI, and automated checks",
+      "## Reproduce and interpret"
+    ],
+    "app/docs/UNREAL_WORKLOADS.md": [
+      "# Unreal 0.11 : workloads de validation et lots de compilation",
+      "## 1. Vérification de sorties dans l’hôte",
+      "## 2. Inventaire et lots reprenables",
+      "# Copier les ID renvoyés :",
+      "## 3. CyUI, agents et mémoire",
+      "## Reproduction et couverture"
+    ],
+    "app/docs/VALIDATION.md": [
+      "# Livraison et validation",
+      "## Implémenté",
+      "## Vérification effectuée",
+      "## Non validé ou prévu",
+      "## Extensions 0.6",
+      "## Identité des binaires (0.7)",
+      "## Extension 0.8",
+      "## Passerelle Unreal 0.9"
+    ],
+    "app/docs/VULKAN.md": [
+      "# Backend Vulkan 0.6",
+      "## Installation et utilisation",
+      "## Compilation et contrat des ressources",
+      "## Exécution et mesures",
+      "## Validation de l’API et diagnostic",
+      "## Portabilité restante",
+      "## Extensions 0.6",
+      "## Extension 0.8"
+    ]
+  }
+}

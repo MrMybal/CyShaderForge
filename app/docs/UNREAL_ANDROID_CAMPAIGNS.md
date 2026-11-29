@@ -1,5 +1,8 @@
 # Prepared Unreal Android / Quest campaigns
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/campaigns/android) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/campaigns/android)
+
 A campaign separates shader preparation from headset trials. Compile the original and candidates first, then collect up to sixteen explicit rows. Campaign execution uses retained binaries/APKs and never invokes Unreal's compiler or cooks an APK. Four validation adapters can be mixed in the same ordered, resumable ledger:
 
 | Row kind | Supported context | Trials and oracle |

@@ -1,10 +1,13 @@
 # CyMCPSDK dans CyShaderForge
 
-Le même catalogue de 79 opérations est accessible depuis l’assistant, le terminal et MCP. Il couvre la découverte HLSL, les expériences D3D12/Vulkan, la mémoire de transformations, Unreal et Quest, avec 16 commandes pour la fenêtre ouverte. Les schémas métier sont dans [operations.json](../cyshaderforge/operations.json) et les commandes de fenêtre dans [desktop_actions.py](../cyshaderforge/desktop_actions.py). Le pont projette les schémas sur le profil du SDK 0.7.1. Le runtime vérifie aussi les contraintes complètes, notamment les expressions régulières et les multiples numériques.
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/assistant/mcp) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/assistant/mcp)
+
+Le même catalogue de 79 opérations est accessible depuis l’assistant, le terminal et MCP. Il couvre la découverte HLSL, les expériences D3D12/Vulkan, la mémoire de transformations, Unreal et Quest, avec 16 commandes pour la fenêtre ouverte. Les schémas métier sont dans [operations.json](../cyshaderforge/operations.json) et les commandes de fenêtre dans [desktop_actions.py](../cyshaderforge/desktop_actions.py). Le pont projette les schémas sur le profil du SDK 0.7.5. Le runtime vérifie aussi les contraintes complètes, notamment les expressions régulières et les multiples numériques.
 
 ## Construire
 
-Dans le dépôt, exécuter `app/scripts/setup.ps1` ou `app/scripts/build.ps1`. CMake privilégie le checkout source voisin `../CyMCPSDK`. Utiliser `-CyMCPSDKRoot` pour indiquer un autre checkout local. En l’absence du checkout, CMake récupère CyMCPSDK 0.7.1 au commit `34d4bca`, épinglé dans [dependencies.lock.json](../dependencies.lock.json).
+Dans le dépôt, exécuter `app/scripts/setup.ps1` ou `app/scripts/build.ps1`. CMake privilégie le checkout source voisin `../CyMCPSDK`. Utiliser `-CyMCPSDKRoot` pour indiquer un autre checkout local. En l’absence du checkout, CMake récupère CyMCPSDK 0.7.5 au commit `35d2d4f`, épinglé dans [dependencies.lock.json](../dependencies.lock.json). La couche HTTP du SDK utilise libcurl avec TLS. Sur Windows, utiliser de préférence un build x64 statique avec Schannel. Si CMake ne trouve pas libcurl, indiquer le dossier d’installation avec `-CurlRoot`.
 
 Le pont Windows se trouve dans `runtime/build/Release/cysf-cymcp.dll`. La cible lie **Core**, **Platform**, **Http**, **MCP** et **AI**. La compilation exclut Local, ChatUI, Chat Lab et les exemples. CyUI utilise l’instance ImGui Python de l’application. Le panneau **Assistant** appelle le service Conversation à travers le pont natif. Le plugin Unreal continue à recevoir des tâches du runtime via son commandlet et ses interfaces d’export et d’audit existantes.
 
@@ -36,6 +39,8 @@ Si la fenêtre possède déjà le répertoire des jobs, utiliser `--connect http
 | Fenêtre ouverte | `CyShaderForge.exe --mcp-port 8766` | Mêmes URL et transport. Le port 0 choisit un port libre. **Agent / MCP** affiche l’adresse. |
 
 Le serveur HTTP écoute uniquement sur `127.0.0.1`. Sans choix de profil, il utilise **Free**, même si un ancien jeton est configuré. En Free, tout processus local qui connaît l’adresse peut appeler les opérations sous l’identité locale de l’application, sans jeton ni confirmation supplémentaire. Les schémas d’arguments et les validations métier s’appliquent aux quatre profils.
+
+Quand le serveur est actif, `GET /.well-known/cymcp` renvoie le nom `CyShaderForge`, la même version que l’initialisation MCP, le chemin `/mcp` et le champ `requiresToken`. L’annonce publique est accessible sans jeton dans chaque profil et se limite à ces métadonnées et à l’identifiant de protocole `mcp`. Les opérations passent par `/mcp` ou `/v1` selon le client. CyMCPHub effectue le scan des ports et vérifie l’annonce avec `probe_local_mcp`.
 
 | Profil | Option `--mcp-profile` | Connexion HTTP | Autorisations |
 | --- | --- | --- | --- |

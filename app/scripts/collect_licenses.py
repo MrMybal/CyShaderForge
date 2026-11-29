@@ -12,6 +12,7 @@ out.mkdir(exist_ok=True)
 for source, name in [
     (ROOT / 'LICENSE', 'CyShaderForge.txt'),
     (ROOT / 'external/CyUI/LICENSE', 'CyUI.txt'),
+    (ROOT / 'external/CyUI/python/cyui_modules/fonts/OFL.txt', 'CyUI-JetBrains-Mono-OFL.txt'),
     (ROOT / 'external/json/LICENSE.MIT', 'nlohmann-json.txt'),
 ]:
     shutil.copyfile(source, out / name)

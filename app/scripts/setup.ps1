@@ -1,19 +1,35 @@
-param([switch]$SkipBuild, [string]$CyMCPSDKRoot = '')
+param([switch]$SkipBuild, [string]$CyMCPSDKRoot = '', [string]$CurlRoot = '')
 $ErrorActionPreference = 'Stop'
 $projectRoot = (Resolve-Path "$PSScriptRoot/../..").Path
 Set-Location -LiteralPath $projectRoot
 & "$PSScriptRoot/setup-vulkan.ps1"
-$dependencies = @(
-    @{ Name='CyUI'; Commit='a228501d9418550ce68d2d67b70cebbb8fa3ee2a' }
-)
-foreach ($dependency in $dependencies) {
-    $target = Join-Path $projectRoot "external/$($dependency.Name)"
-    if (-not (Test-Path -LiteralPath "$target/README.md")) {
-        git clone --no-checkout "https://github.com/MrMybal/$($dependency.Name).git" $target
-        if ($LASTEXITCODE) { throw 'Dependency download failed' }
-        git -C $target checkout --detach $dependency.Commit
-        if ($LASTEXITCODE) { throw 'Pinned dependency checkout failed' }
+$cyui = (Get-Content -LiteralPath "$projectRoot/app/dependencies.lock.json" -Raw | ConvertFrom-Json).CyUI
+$target = Join-Path $projectRoot 'external/CyUI'
+$gitCheckout = @('-c', "safe.directory=$($target.Replace('\','/'))", '-C', $target)
+$existing = Test-Path -LiteralPath "$target/.git"
+if (-not $existing) {
+    git clone --no-checkout $cyui.url $target
+    if ($LASTEXITCODE) { throw 'CyUI download failed' }
+}
+$current = git @gitCheckout rev-parse HEAD
+if ($LASTEXITCODE) { throw 'Cannot read the CyUI checkout revision' }
+if (-not $existing -or $current -ne $cyui.commit) {
+    if ($existing) {
+        $link = (Get-Item -LiteralPath $target -Force).Attributes -band [IO.FileAttributes]::ReparsePoint
+        if ($link -or -not (Test-Path -LiteralPath "$target/.git" -PathType Container)) {
+            throw 'Use a separate clone of the locked CyUI revision at external/CyUI to preserve the shared checkout.'
+        }
+        $changes = @(git @gitCheckout status --porcelain)
+        if ($LASTEXITCODE) { throw 'Cannot read the CyUI checkout status' }
+        if ($changes.Count) { throw 'CyUI has local changes. Preserve them before switching to the locked revision.' }
     }
+    git @gitCheckout cat-file -e "$($cyui.commit)^{commit}" 2>$null
+    if ($LASTEXITCODE) {
+        git @gitCheckout fetch --no-tags $cyui.url $cyui.commit
+        if ($LASTEXITCODE) { throw 'Cannot fetch the locked CyUI revision' }
+    }
+    git @gitCheckout checkout --detach $cyui.commit
+    if ($LASTEXITCODE) { throw 'Pinned CyUI checkout failed' }
 }
 if (-not (Test-Path -LiteralPath "$projectRoot/external/json/json.hpp")) {
     New-Item -ItemType Directory -Path "$projectRoot/external/json" -Force | Out-Null
@@ -31,7 +47,9 @@ $pythonPath = "$projectRoot/runtime/python/Scripts/python.exe"
 if ($LASTEXITCODE) { throw 'Runtime installation failed' }
 & $pythonPath -m pip install --keyring-provider disabled --no-deps -e "$projectRoot/external/CyUI" -e $projectRoot
 if ($LASTEXITCODE) { throw 'Package installation failed' }
-if (-not $SkipBuild) { & "$PSScriptRoot/build.ps1" -CyMCPSDKRoot $CyMCPSDKRoot }
+$cyuiVersion = & $pythonPath -B -c 'from cyui_modules import __version__; print(__version__)'
+if ($LASTEXITCODE -or $cyuiVersion -ne $cyui.version) { throw "Expected CyUI $($cyui.version), loaded '$cyuiVersion'" }
+if (-not $SkipBuild) { & "$PSScriptRoot/build.ps1" -CyMCPSDKRoot $CyMCPSDKRoot -CurlRoot $CurlRoot }
 & $pythonPath "$PSScriptRoot/make_demo.py"
 & $pythonPath "$PSScriptRoot/make_resource_demo.py"
 & $pythonPath "$PSScriptRoot/make_graphics_demo.py"

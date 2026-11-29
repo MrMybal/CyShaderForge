@@ -1,5 +1,8 @@
 # Pipelines ray tracing dédiés — 0.7
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/pipelines/ray-tracing) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/pipelines/ray-tracing)
+
 Trois jalons ajoutent l’exécution des étapes dédiées : raygeneration/miss/closesthit sur triangles, anyhit et callable, puis intersection sur AABB. Les deux backends construisent leurs BLAS/TLAS, pipelines et shader tables natifs. Le cœur, l’historique et les transports CyToolsCore restent communs.
 
 ## Contrat de projet v2

@@ -1,5 +1,8 @@
 # Couverture des shaders — 0.19
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/pipelines/support) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/pipelines/support)
+
 Le [runner Android/Meta Quest](QUEST.md) ajoute l’exécution Vulkan ARM64 via ADB. Compute, 21 scénarios raster, RayQuery et les chemins Unreal Android/XR nommés en fin de document ont été qualifiés sur Quest 3 / Adreno 740. La matrice desktop ne qualifie pas automatiquement d’autres chemins sur Android.
 
 L’intégration [Unreal en scènes](UNREAL_SCENES.md) complète les profils contrôlés : substitution d’un shader résident dans le renderer, carte et dépendances sauvegardées, plusieurs vues, références répétées/restaurées et sonde obligatoire de contribution à l’image. Les shaders BasePass vertex/pixel, des globals vertex/pixel, un matériau éclairé et un post-traitement ont été exercés sur NVIDIA RTX 3090 et AMD Radeon Graphics intégré sous UE 5.5.4/D3D12. Chaque preuve conserve son binaire, son pilote et ses conditions exacts.

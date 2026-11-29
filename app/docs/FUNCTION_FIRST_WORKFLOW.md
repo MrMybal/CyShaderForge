@@ -1,5 +1,8 @@
 # Function-first shader optimization
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/functions/reuse) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/functions/reuse)
+
 CyShaderForge can plan work by shared functions, generate numeric fixtures, keep
 tested replacements, and reapply those edits to complete shaders through
 CyToolsCore SDK/MCP or the CLI. This keeps one function test project reusable

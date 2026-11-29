@@ -1,5 +1,8 @@
 # Unreal 0.18 : textures en tableaux et sélection de couche
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/unreal-materials/arrays) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/unreal-materials/arrays)
+
 Le profil `controlled_material_array_v1` ajoute le matériau unlit `/Game/CysfDemo/M_ArrayTextured` et le shader Material `FCysfMaterialArrayPS`. Il exécute le binaire compilé de chaque variante avec une instance dynamique Unreal et une vraie ressource `UTexture2DArray`. Les profils [Texture2D point](UNREAL_MATERIAL_TEXTURES.md), [bilinéaire](UNREAL_MATERIAL_MIPS.md) et [trilinéaire](UNREAL_MATERIAL_TRILINEAR.md) conservent leurs identités.
 
 ## Ressources et cas

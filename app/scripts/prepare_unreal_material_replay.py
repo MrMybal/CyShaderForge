@@ -7,6 +7,7 @@ Controlled inputs replace engine bindings. This is not a native scene renderer.
 import argparse
 import hashlib
 import json
+import math
 import random
 import re
 import struct
@@ -25,6 +26,7 @@ from cyshaderforge.project import (
     load_project,
     check_source,
 )
+from cyshaderforge.resources import FORMATS, SCALARS, element_count
 
 VERTEX = """struct V {float4 Position:SV_Position;float2 UV:TEXCOORD0;};
 V MainVS(uint id:SV_VertexID) {V v;v.UV=float2((id<<1)&2,id&2);v.Position=float4(v.UV*float2(2,-2)+float2(-1,1),0,1);return v;}
@@ -64,7 +66,7 @@ def captured_compile_context(capture, metadata):
     }
 
 
-def prepare(capture, dest, dxc, inspector, edge_cases=4):
+def prepare(capture, dest, dxc, inspector, edge_cases=4, *, bind_material_collection0=False, camera_origin=None):
     """Create a bounded pixel-evaluation bundle from a verified native capture."""
     from cyshaderforge.unreal import load_capture
 
@@ -83,6 +85,8 @@ def prepare(capture, dest, dxc, inspector, edge_cases=4):
 
     def cb(m):
         fields = m[2].strip().split(';')
+        if bind_material_collection0 and m[1] == 'MaterialCollection0':
+            return 'cbuffer CysfCollection0 : register(b2,space1) {' + m[2] + '};'
         return '\n'.join(
             ('cbuffer CysfMaterial : register(b0,space1) {' + f.strip() + ';};')
             if 'Material_PreshaderBuffer' in f
@@ -98,6 +102,7 @@ def prepare(capture, dest, dxc, inspector, edge_cases=4):
     for a, b, t, n in reversed(attachments):
         source = source[:a] + f'Texture2D<{t}> {n};' + source[b:]
         source = re.sub(re.escape(n) + r'\.SubpassLoad\(\s*\)', n + '.Load(int3(uint2(CysfPixelCoord),0))', source)
+    attachment_names = {name for _, _, _, name in attachments}
     if attachments:
         source = 'static float2 CysfPixelCoord;\n' + source
     source = re.sub(r'cbuffer\s+(\w+)\s*\{([^{}]*)\}', cb, source)
@@ -109,11 +114,19 @@ def prepare(capture, dest, dxc, inspector, edge_cases=4):
         depths.append(depth)
         depth += (ch == '{') - (ch == '}')
     declarations = []
+    integer_texture_formats = {}
     indices = {'t': 0, 's': 0}
     pattern = r'(?m)^\s*((?:Texture(?:1D|2D|3D|Cube)(?:Array)?|StructuredBuffer|Buffer|ByteAddressBuffer)(?:\s*<[^;{}]+>)?|SamplerState|SamplerComparisonState)\s+(\w+)\s*;'
     for m in re.finditer(pattern, clean):
         if depths[m.start()] != 0:
             continue
+        integer_texture = re.fullmatch(
+            r'Texture(?:1D|2D|3D|Cube)(?:Array)?\s*<\s*(uint|int)([1-4]?)\s*>', m[1]
+        )
+        if integer_texture:
+            channels = ('r', 'rg', 'rgba', 'rgba')[int(integer_texture[2] or '1') - 1]
+            suffix = '32_uint' if integer_texture[1] == 'uint' else '32_sint'
+            integer_texture_formats[m[2]] = channels + suffix
         kind = 's' if m[1].startswith('Sampler') else 't'
         i = indices[kind]
         indices[kind] += 1
@@ -165,6 +178,19 @@ def prepare(capture, dest, dxc, inspector, edge_cases=4):
     globals_assign += ' ResolvedView=ResolveView();\n'
     if attachments:
         globals_assign += ' CysfPixelCoord=Input.Position.xy;\n'
+    lwc_assignments = ''
+    if re.search(r'\bFLWCMatrix\s+InstanceToWorld\s*;', source):
+        lwc_assignments += ' P.LWCData.InstanceToWorld=P.LWCData.LocalToWorld;\n'
+    if re.search(r'\bFLWCInverseMatrix\s+WorldToInstance\s*;', source):
+        lwc_assignments += ' P.LWCData.WorldToInstance=P.LWCData.WorldToLocal;\n'
+    if camera_origin is not None:
+        camera_origin = tuple(float(value) for value in camera_origin)
+        if len(camera_origin) != 3 or not all(map(math.isfinite, camera_origin)):
+            raise ValueError('Camera origin must contain three finite coordinates')
+        if not re.search(r'\bFLWCVector3\s+WorldCameraOrigin\s*;', source):
+            raise ValueError('The captured material does not expose an LWC camera origin')
+        origin = ','.join(map(repr, camera_origin))
+        lwc_assignments += f' P.LWCData.WorldCameraOrigin.Offset=float3({origin});\n'
     wrapper = (
         '''
 cbuffer CysfReplay : register(b1,space1) {float4 CysfInputs[8];};
@@ -190,6 +216,9 @@ float4 CysfMain(CysfVertex Input):SV_Target0 {
  P.LWCData.WorldPosition_NoOffsets=P.LWCData.AbsoluteWorldPosition;
  P.LWCData.LocalToWorld.M=float4x4(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1);
  P.LWCData.WorldToLocal.M=P.LWCData.LocalToWorld.M;
+'''
+        + lwc_assignments
+        + '''
  P.Particle.Color=P.VertexColor;P.Particle.RelativeTime=CysfInputs[3].z;P.Particle.Size=float2(1,1);
  P.Particle.DynamicParameter=float4(1,1,1,1);P.Particle.MotionBlurFade=1;
  P.PerInstanceRandom=CysfInputs[3].w;
@@ -254,14 +283,15 @@ float4 CysfMain(CysfVertex Input):SV_Target0 {
             r.update(type='sampler', kind='sampler', register=bind['binding'] - 96, filter='linear', address='repeat')
         elif typ == 2:
             dim = {0: '1d', 1: '2d', 2: '3d', 3: 'cube'}[bind['image_dim']]
+            extent = [16, 16, 1] if r['name'] in attachment_names else [8, 1 if dim == '1d' else 8, 8 if dim == '3d' else 1]
             r.update(
                 type='texture',
                 kind='srv',
                 register=bind['binding'],
                 dimension=dim,
-                extent=[8, 1 if dim == '1d' else 8, 8 if dim == '3d' else 1],
+                extent=extent,
                 layers=6 if dim == 'cube' else 1,
-                format='rgba32_float',
+                format=integer_texture_formats.get(r['name'], 'rgba32_float'),
             )
             if bind['image_arrayed']:
                 r['layers'] *= 2
@@ -362,28 +392,35 @@ float4 CysfMain(CysfVertex Input):SV_Target0 {
                     values = [float(cb_mode)] * words
                 data = struct.pack('<' + 'f' * words, *values)
             elif typ == 'texture':
-                from cyshaderforge.resources import element_count
-
                 rng = random.Random(1000 + ri * 31 + ci)
-                floats = []
+                values = []
+                texture_format = FORMATS[r['format']]
+                channels, dtype = texture_format['components'], texture_format['dtype']
                 count = element_count(r, {'count': 256})
                 for ti in range(count):
-                    if tex_mode is None:
-                        floats.extend(
-                            [
-                                0.1 + 0.8 * rng.random(),
-                                0.1 + 0.8 * rng.random(),
-                                0.1 + 0.8 * rng.random(),
-                                0.1 + 0.8 * rng.random(),
-                            ]
-                        )
+                    if name in attachment_names and 'Depth' in name and dtype == 'float32':
+                        # Keep synthetic device depth inside the perspective projection's domain.
+                        depth_value = 0.25 + 0.5 * ((ti + ci * 7) % count) / max(count - 1, 1)
+                        values.extend([depth_value] * channels)
+                    elif dtype != 'float32':
+                        if tex_mode is None:
+                            minimum = -3 if dtype == 'int32' else 0
+                            values.extend(rng.randrange(minimum, 4) for _ in range(channels))
+                        elif tex_mode == 'checker':
+                            values.extend([(ti + ti // 8) % 2] * channels)
+                        elif tex_mode == 'gradient':
+                            values.extend([ti * 3 // max(count - 1, 1)] * channels)
+                        else:
+                            values.extend([int(tex_mode)] * channels)
+                    elif tex_mode is None:
+                        values.extend(0.1 + 0.8 * rng.random() for _ in range(channels))
                     elif tex_mode == 'checker':
-                        floats.extend([float((ti + ti // 8) % 2)] * 4)
+                        values.extend([float((ti + ti // 8) % 2)] * channels)
                     elif tex_mode == 'gradient':
-                        floats.extend([ti / max(count - 1, 1), 1 - ti / max(count - 1, 1), 0.5, 1.0])
+                        values.extend([ti / max(count - 1, 1), 1 - ti / max(count - 1, 1), 0.5, 1.0][:channels])
                     else:
-                        floats.extend([float(tex_mode)] * 4)
-                data = struct.pack('<' + 'f' * len(floats), *floats)
+                        values.extend([float(tex_mode)] * channels)
+                data = struct.pack(f'<{len(values)}{SCALARS[dtype]}', *values)
             else:
                 buffers[name] = {'generator': 'fill', 'value': 0}
                 continue
@@ -450,6 +487,7 @@ float4 CysfMain(CysfVertex Input):SV_Target0 {
             'selection': metadata['selection'],
             'input_scope': f'Four synthetic identical-input sets plus {edge_cases} domain edge sets, with distinct preshader components, four surface orientations, initialized ResolvedView, UV footprints, texture values, preshader values, view time, vertex color and facing. Full generated CalcPixelMaterialInputs and helpers, no native lighting/scene replay.',
             'adapted_subpass_inputs': [n for a, b, t, n in attachments],
+            'camera_origin': camera_origin,
             'outputs': 'All scalar Material attributes plus post-evaluation normal/reflection state, 256 pixels. No precision changes, zero numeric tolerance.',
         },
     )
@@ -462,6 +500,13 @@ def main():
     parser.add_argument('--destination', type=Path, required=True, help='New project directory')
     parser.add_argument('--inspector', type=Path, default=ROOT / 'runtime/build/Release/cysf-spirv-inspect.exe')
     parser.add_argument(
+        '--bind-material-collection0',
+        action='store_true',
+        help='Expose MaterialCollection0 as a controlled constant-buffer input',
+    )
+    parser.add_argument('--camera-origin', nargs=3, type=float, metavar=('X', 'Y', 'Z'),
+                        help='World-space camera origin for a camera-dependent replay')
+    parser.add_argument(
         '--edge-cases',
         type=int,
         default=4,
@@ -472,7 +517,13 @@ def main():
     if not args.inspector.is_file():
         parser.error('Build the cysf-spirv-inspect CMake target first')
     project = prepare(
-        args.capture, args.destination.resolve(), find_spirv_dxc(), args.inspector.resolve(), args.edge_cases
+        args.capture,
+        args.destination.resolve(),
+        find_spirv_dxc(),
+        args.inspector.resolve(),
+        args.edge_cases,
+        bind_material_collection0=args.bind_material_collection0,
+        camera_origin=args.camera_origin,
     )
     print(
         json.dumps(

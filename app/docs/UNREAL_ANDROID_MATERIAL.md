@@ -1,5 +1,8 @@
 # Cooked mobile Material contribution checks
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/unreal-android/material) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/unreal-android/material)
+
 CyShaderForge can validate a selected **Material or Mesh Material vertex/pixel shader** in a cooked Android scene. The controlled mobile BasePass pixel and vertex paths have run on **UE 5.5.4 / Quest 3 / Adreno 740 / Vulkan ES3.1**. Each path accepted a distinct correct native shader, rejected a deliberately incorrect shader, demonstrated a visible coverage probe in the declared views, and restored the original image. The surface fixture uses the original three-view proof; the subsequent lit Material qualification uses a [portable four-camera plan](UNREAL_ANDROID_SCENARIOS.md). This is a correctness qualification; no optimization or whole-game speedup is claimed.
 
 The operation is `unreal_android_scene_validate` in the CyToolsCore SDK, `op_unreal_android_scene_validate` over MCP, `unreal-android-scene-validate` in the CLI, and **Validate a cooked Material shader** in the CyUI **Quest / XR** tab.

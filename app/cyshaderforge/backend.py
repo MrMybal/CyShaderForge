@@ -13,6 +13,7 @@ import sys
 from .jobs import CyToolError
 from .process_worker import ProcessWorker
 from .project import ROOT, check_source, digest, write_json
+from .app_paths import MANAGED
 from . import __version__
 from .pipeline import compile_pipeline, execution_pipeline, graphics, compile_only
 
@@ -59,6 +60,8 @@ def dxc_path(path: Path) -> str:
 def find_dxc() -> Path:
     if os.getenv("CYSF_DXC"):
         p = Path(os.environ["CYSF_DXC"])
+    elif MANAGED:
+        p = ROOT / 'runtime/dxc-spirv-1.9.2609/bin/x64/dxc.exe'
     elif shutil.which("dxc"):
         p = Path(shutil.which("dxc"))
     else:

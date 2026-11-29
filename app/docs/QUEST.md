@@ -1,5 +1,8 @@
 # Android / Meta Quest Vulkan runner
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/quest/connect) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/quest/connect)
+
 The Windows host can compile HLSL with DXC and execute its SPIR-V on an authorized Android ARM64 device through ADB. The same CLI, CyToolsCore MCP/SDK, experiment history, transformation memory, validation and export code are used. The desktop interface uses CyUI and has an **Execution target → Android / Meta Quest (ADB)** selector.
 
 The standalone runner supports compute and offscreen raster pipelines, plus inline RayQuery on devices exposing the required features. It runs under the Android shell. A separate [Unreal Android/XR harness](UNREAL_ANDROID.md) builds and executes cooked qualification APKs. Neither path replaces shaders in another installed game. A GPU feature flag alone does not qualify a workload.

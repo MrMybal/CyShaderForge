@@ -13,6 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import httpx
 from cyshaderforge.chat import Conversation
 from cyshaderforge.cli import main
+from cyshaderforge.cymcp import sdk_version
 from cyshaderforge.mcp_access import AccessProfile, save_profile, select_profile
 from cyshaderforge.project import ROOT
 from cyshaderforge.tool import create_runtime
@@ -98,19 +99,41 @@ def test_native_cli_and_connected_mcp_enforce_client_permissions(tmp_path, capsy
     assert main([*setup, 'invoke', 'functions_scan', '--params', payload]) == 0
     assert json.loads(capsys.readouterr().out)['report']['function_definitions'] == 1
 
-    async def exercise(port, token, readonly):
+    async def exercise(port, profile, token):
+        address = f'http://127.0.0.1:{port}'
+        async with httpx.AsyncClient() as anonymous:
+            response = await anonymous.get(f'{address}/.well-known/cymcp')
+            assert response.status_code == 200
+            assert response.headers['cache-control'] == 'no-store'
+            advertisement = response.json()
+            assert advertisement == {
+                'protocol': 'mcp',
+                'path': '/mcp',
+                'name': 'CyShaderForge',
+                'version': sdk_version()['version'],
+                'requiresToken': profile.requires_token,
+            }
+            legacy = await anonymous.post(
+                f'{address}/v1', json={'method': 'invoke', 'name': 'workspace_context', 'arguments': {}}
+            )
+            assert legacy.status_code == (401 if profile.requires_token else 200)
+            if profile.requires_token:
+                assert (await anonymous.post(f'{address}/mcp', json={})).status_code == 401
+                wrong = {'Authorization': 'Bearer ' + secrets.token_urlsafe(32)}
+                assert (await anonymous.post(f'{address}/mcp', json={}, headers=wrong)).status_code == 401
         async with httpx.AsyncClient(headers={'Authorization': 'Bearer ' + token} if token else {}) as http:
-            async with streamable_http_client(f'http://127.0.0.1:{port}/mcp', http_client=http) as (read, write, _):
+            async with streamable_http_client(f'{address}/mcp', http_client=http) as (read, write, _):
                 async with ClientSession(read, write) as client:
-                    assert (await client.initialize()).serverInfo.name == 'CyShaderForge'
+                    server_info = (await client.initialize()).serverInfo
+                    assert (server_info.name, server_info.version) == (advertisement['name'], advertisement['version'])
                     assert 'functions_scan' in {op.name for op in (await client.list_tools()).tools}
                     state = await client.call_tool('workspace_context', {})
                     assert state.structuredContent['project'] == str(source)
                     found = await client.call_tool('functions_query', {'query': 'CysfIncrement'})
                     assert found.structuredContent['groups'][0]['name'] == 'CysfIncrement'
                     scan = await client.call_tool('functions_scan', {'sources': [str(source)]})
-                    assert scan.isError == readonly
-                    if readonly:
+                    assert scan.isError == profile.controls_operations
+                    if profile.controls_operations:
                         assert 'AccessDenied' in scan.content[0].text
                     else:
                         assert scan.structuredContent['report']['function_definitions'] == 1
@@ -126,7 +149,7 @@ def test_native_cli_and_connected_mcp_enforce_client_permissions(tmp_path, capsy
             runtime.publish_desktop_context(project=str(source))
             bearer = secrets.token_urlsafe(32) if profile.requires_token else ''
             port = runtime.native().listen(identity, bearer, 0, profile=profile)
-            asyncio.run(exercise(port, bearer, profile.controls_operations))
+            asyncio.run(exercise(port, profile, bearer))
             if bearer:
                 monkeypatch.setenv('CYSF_MCP_TOKEN', bearer)
             else:
@@ -134,6 +157,12 @@ def test_native_cli_and_connected_mcp_enforce_client_permissions(tmp_path, capsy
             endpoint = f'http://127.0.0.1:{port}/v1'
             assert main(['--connect', endpoint, 'invoke', 'workspace_context']) == 0
             assert json.loads(capsys.readouterr().out)['project'] == str(source)
+            status = main(['--connect', endpoint, 'invoke', 'functions_scan', '--params', payload])
+            output = capsys.readouterr()
+            if profile.controls_operations:
+                assert status == 1 and json.loads(output.err)['error']['code'] == 'AccessDenied'
+            else:
+                assert status == 0 and json.loads(output.out)['report']['function_definitions'] == 1
 
             async def proxy():
                 server = StdioServerParameters(

@@ -104,8 +104,11 @@ def apply(source: str, manifest_path: Path) -> tuple[str, str | None]:
     row = next((r for r in manifest['replacements'] if r['key'] == code_key), None)
     if row is None:
         return source, None
-    text = (manifest_path.parent / row['file']).read_bytes().decode('utf-8')
-    if hashlib.sha256(text.encode('utf-8')).hexdigest() != row['sha256']:
-        raise ValueError('Material code replacement hash mismatch')
+    body = (manifest_path.parent / row['file']).read_bytes()
+    if hashlib.sha256(body).hexdigest() != row['sha256']:
+        body = body.replace(b'\r\n', b'\n')
+        if hashlib.sha256(body).hexdigest() != row['sha256']:
+            raise ValueError('Material code replacement hash mismatch')
+    text = body.decode('utf-8')
     start, end = find_function(source)
     return source[:start] + text + source[end:], code_key

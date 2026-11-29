@@ -1,5 +1,8 @@
 # Unreal Engine qualification — 0.19.0
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/results/scope) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/results/scope)
+
 This document describes the observed scope of the 0.19 qualification. It reports correctness and durable shader application, with **no Unreal performance claim**. Generated experiments and raw runtime artifacts remain local; the source repository includes the scripts needed to reproduce them.
 
 ## Engines and devices

@@ -1,5 +1,8 @@
 # Unreal 0.15 : Material texturé et dépendances reproductibles
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/unreal-materials/textures) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/unreal-materials/textures)
+
 Le [profil Texture2DArray 0.18](UNREAL_MATERIAL_ARRAYS.md) complète les profils Texture2D avec plusieurs couches sélectionnables et conservées dans les exports.
 
 Le [profil bilinéaire à mips explicites de la version 0.16](UNREAL_MATERIAL_MIPS.md) complète ce profil point. Les identités, formats et expériences du profil point restent conservés.

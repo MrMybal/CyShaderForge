@@ -7,7 +7,7 @@ from .jobs import CyToolError
 from .jobs import RuntimeLock
 from .android_backend import AndroidProcessWorker
 from .android_transport import Adb
-from .project import ROOT
+from .app_paths import DATA_DIR
 from .unreal_android import inspect_apk, app_output_directory
 
 
@@ -21,7 +21,7 @@ class AndroidUnrealWorker(AndroidProcessWorker):
 
     def run(self, context, parameters):
         package = inspect_apk(parameters['apk'])['package']
-        directory = ROOT / 'data/android-device-locks'
+        directory = DATA_DIR / 'android-device-locks'
         directory.mkdir(parents=True, exist_ok=True)
         lock = RuntimeLock(
             directory / (hashlib.sha256((self.adb.serial + '|' + package).encode()).hexdigest() + '.sqlite3')

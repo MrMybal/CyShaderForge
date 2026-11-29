@@ -121,9 +121,14 @@ def test_live_mcp_navigates_and_edits_the_real_desktop(tmp_path, monkeypatch, pr
                 from mcp import ClientSession
                 from mcp.client.streamable_http import streamable_http_client
 
-                url = f'http://127.0.0.1:{port}/mcp'
-                if profile:
-                    async with httpx.AsyncClient() as unauthenticated:
+                address = f'http://127.0.0.1:{port}'
+                url = f'{address}/mcp'
+                async with httpx.AsyncClient() as unauthenticated:
+                    response = await unauthenticated.get(f'{address}/.well-known/cymcp')
+                    assert response.status_code == 200
+                    announcement = response.json()
+                    assert announcement['path'] == '/mcp' and announcement['requiresToken'] is bool(profile)
+                    if profile:
                         response = await unauthenticated.post(url, json={})
                         assert response.status_code == 401
                 async with (
@@ -131,7 +136,8 @@ def test_live_mcp_navigates_and_edits_the_real_desktop(tmp_path, monkeypatch, pr
                     streamable_http_client(url, http_client=http) as (read, write, _),
                     ClientSession(read, write) as client,
                 ):
-                    await client.initialize()
+                    server_info = (await client.initialize()).serverInfo
+                    assert (server_info.name, server_info.version) == (announcement['name'], announcement['version'])
                     names = {row.name for row in (await client.list_tools()).tools}
                     assert {'desktop_focus', 'desktop_state', 'desktop_run'} <= names
                     denied = await client.call_tool('desktop_update', {'fields': {'adapter': -1}})

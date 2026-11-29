@@ -1,5 +1,8 @@
 # Géométries indexées et shader tables — 0.8
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/pipelines/ray-tracing) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/pipelines/ray-tracing)
+
 Trois jalons étendent le replay autonome DXR/Vulkan : indices de triangles uint16/uint32, plusieurs bibliothèques et enregistrements de shaders, puis données locales par enregistrement. Le format v2 reste additif : les projets ray tracing 0.7 à `pipeline.stages` restent acceptés. Les historiques existants conservent leur identité ; un changement de cœur ou de worker exige une nouvelle expérience.
 
 ## Indices de triangles

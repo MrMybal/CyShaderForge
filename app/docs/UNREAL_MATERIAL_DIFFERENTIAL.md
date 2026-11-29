@@ -1,5 +1,8 @@
 # Differential tests of generated Unreal Material evaluation
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/unreal-materials/differential) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/unreal-materials/differential)
+
 `app/scripts/prepare_unreal_material_replay.py` builds a portable v2 project from
 one verified native pixel capture. It preserves the generated
 `CalcPixelMaterialInputs` function and its helpers, gives both versions identical

@@ -1,5 +1,8 @@
 # Resumable Unreal scene validation suites
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/campaigns/desktop) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/campaigns/desktop)
+
 A scene suite runs explicit compiled shader variants against their declared scene bundles. Each row retains its own original/candidate/coverage-probe evidence. It does not infer test coverage from the engine's shader catalog, claim a speedup, or install a cook override.
 
 ## Prepare rows

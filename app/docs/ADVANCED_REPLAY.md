@@ -1,5 +1,8 @@
 # Tableaux, compute multipasse et ray tracing inline — 0.6
 
+
+[Current user manual · English](../../Documentation/Documentation.html#/en/pipelines/advanced) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/pipelines/advanced)
+
 Les trois extensions utilisent le format v2, le même orchestrateur, les mêmes opérations CLI/MCP/SDK CyToolsCore et le même historique. Les exemples de `app/demo/advanced/` sont accessibles dans CyUI. Ils fournissent un original, une variante correcte, une variante incorrecte et des oracles CPU. Le rapport de qualification de cette version se trouve dans `data/reports/advanced/VALIDATION.md`.
 
 ## Tableaux de descripteurs à taille fixe
