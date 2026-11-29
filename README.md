@@ -58,6 +58,8 @@ An **Android ARM64 Vulkan runner** executes supported standalone fixtures on an 
 
 For an installed copy, use the trusted CyInstaller offline setup and an empty destination. **Options → Check for updates** opens the installed update engine. [Installation, data locations and recovery](Documentation/Documentation.html#/en/installation) explains both installed and checkout layouts.
 
+The default is `%LOCALAPPDATA%\Programs\CyShaderForge`; another writable directory or drive can be selected. The shortcut and uninstall entry use the product name. Existing installations stay at their recorded location. Follow [directory choice and supported relocation](Documentation/Documentation.html#/en/installation/directory) to move an installed copy while preserving its data.
+
 For a source build you need Windows x64, Python 3.11+, Visual Studio 2022 with C++ development tools, CMake, a Windows SDK with DXC and a suitable GPU driver. CyMCPSDK, CyUI and TLS-capable libcurl are build dependencies; static x64 Schannel libcurl is preferred.
 
 ```powershell

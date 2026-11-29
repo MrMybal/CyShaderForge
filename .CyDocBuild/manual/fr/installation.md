@@ -5,7 +5,7 @@ description: Choisir une copie installée sous Windows ou préparer un checkout 
 section: Commencer ici
 parent: overview
 order: 1
-sourceRevision: 2
+sourceRevision: 3
 previous: overview
 next: quickstart
 ---
@@ -15,6 +15,14 @@ next: quickstart
 Exécutez le setup hors ligne CyInstaller de confiance, choisissez une destination vide, puis lancez `CyShaderForge.exe`. L’installation Windows x64 par utilisateur comprend Python, CyUI, les workers natifs, la passerelle MCP et DXC. Un pilote GPU adapté reste nécessaire. Unreal et les outils Android sont des prérequis distincts pour leurs parcours respectifs.
 
 Utilisez **Options → Rechercher des mises à jour** pour ouvrir CyInstaller. Le lancement avec `--check-updates` ouvre la même fenêtre. Le moteur local vérifie le dépôt GitHub configuré via HTTPS et les empreintes SHA-256 et permet de restaurer la version précédente. Cette release utilise explicitement `signing.mode: github` ; elle ne porte pas de signature de release Ed25519. Si son moteur ou son reçu manque, relancez le setup de confiance ou utilisez la procédure `repair --dir` du moteur pour une installation gérée encore identifiable.
+
+## Choisir le dossier d’installation {#directory}
+
+Le dossier personnel proposé est `%LOCALAPPDATA%\Programs\CyShaderForge`. Le dossier final, le raccourci du menu Démarrer et l’entrée de désinstallation Windows portent tous le nom **CyShaderForge**. Vous pouvez choisir un autre dossier vide, y compris sur un autre disque, si votre compte peut y écrire. Program Files n’est pas imposé ; une destination protégée peut nécessiter des permissions supplémentaires.
+
+Changer le dossier par défaut ne déplace pas une installation existante. Continuez à mettre à jour une installation gérée par son propre moteur, à son emplacement enregistré. Pour déplacer une copie installée, fermez-la, sauvegardez ses dossiers AppData et projets externes hors des deux racines d’installation, désinstallez **sans supprimer configuration ni données**, puis lancez le setup de confiance dans le dossier vide souhaité. Démarrez la nouvelle copie et vérifiez réglages et projets avant de retirer la sauvegarde. Ne renommez pas le dossier d’un programme installé et ne modifiez ni reçus ni chemins de registre. Le déplacement d’une [copie portable entière](doc:installation#portable) suit son parcours distinct pris en charge.
+
+Une première installation refuse une destination non vide avant les actions de nettoyage ancien. Si une ancienne installation occupe le dossier normal, préservez ses données et utilisez d’abord son désinstalleur vérifié ; confirmez que la cible est disponible avant le setup. N’ajoutez pas de suffixe d’installeur pour contourner un dossier occupé.
 
 ## Compiler les sources {#source}
 

@@ -5,7 +5,7 @@ description: Choose an installed Windows copy or prepare a development checkout.
 section: Start here
 parent: overview
 order: 1
-revision: 2
+revision: 3
 previous: overview
 next: quickstart
 ---
@@ -15,6 +15,14 @@ next: quickstart
 Run the trusted offline CyInstaller setup, choose an empty destination, then start `CyShaderForge.exe`. The per-user Windows x64 installation includes its Python, CyUI, native workers, MCP bridge and DXC. A suitable GPU driver is still required. Unreal and Android development tools are separate prerequisites for those workflows.
 
 Use **Options → Check for updates** to open CyInstaller. Launching with `--check-updates` opens the same window. The local engine verifies the configured GitHub source over HTTPS and SHA-256 hashes and supports restoring the previous version. This release explicitly uses `signing.mode: github`; it does not carry an Ed25519 release signature. If its engine or receipt is missing, rerun the trusted setup or use the engine's `repair --dir` procedure for an identifiable managed installation.
+
+## Choose an installation directory {#directory}
+
+The per-user default is `%LOCALAPPDATA%\Programs\CyShaderForge`. The final folder, Start menu shortcut and Windows uninstall entry all use **CyShaderForge**. You can choose another empty directory, including another drive, provided your account can write there. Program Files is not required; a protected destination may require additional permissions.
+
+Changing the default does not move an existing installation. Keep updating a managed installation through its own engine at its recorded location. To relocate an installed copy, close it, back up its AppData folders and external projects outside both installation roots, uninstall **without deleting configuration/data**, then run the trusted setup in the desired empty directory. Start the new copy and verify settings and projects before removing the backup. Do not rename an installed program folder or edit receipts/registry paths. Moving an entire [portable copy](doc:installation#portable) follows a separate supported workflow.
+
+A fresh setup refuses a nonempty destination before legacy cleanup actions. If an older installation occupies the normal directory, preserve its data and use its verified uninstaller first; confirm the target is available before running setup. Do not add an installer suffix to work around an occupied folder.
 
 ## Build from source {#source}
 

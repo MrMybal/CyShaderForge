@@ -129,6 +129,51 @@ def stage(output, native, crt):
     stage_python(output / 'runtime/python', crt)
 
 
+def validate_product(manifest):
+    """Keep installer labels and fresh-install destinations tied to the product."""
+    if manifest['app']['id'] != 'mrmybal.cyshaderforge' or manifest['app']['name'] != 'CyShaderForge':
+        raise ValueError('Preserve the CyShaderForge product name and permanent app ID')
+    install = manifest['install']
+    if install.get('allow_custom_dir') is not True:
+        raise ValueError('Users must be able to choose their installation directory')
+    for directory in install.get('default_dir', {}).values():
+        if directory.replace('\\', '/').rstrip('/').split('/')[-1] not in {'CyShaderForge', '{app.name}'}:
+            raise ValueError('The default installation folder must use the real product name')
+    for shortcut in manifest.get('integration', {}).get('shortcuts', []):
+        if shortcut['name'] != 'CyShaderForge':
+            raise ValueError('Application shortcuts must use the real product name')
+
+
+def restage_release(output, previous, version, manifest):
+    """Reuse a verified same-version payload; refresh only documentation and this script."""
+    previous = previous.resolve(strict=True)
+    update = json.loads((previous / 'update.json').read_text(encoding='utf-8'))
+    if update['app_id'] != manifest['app']['id'] or update['version'] != version:
+        raise ValueError('Repackaging requires the same application ID and application version')
+    if update['signing'] != manifest['signing']:
+        raise ValueError('Repackaging must preserve the existing release trust policy')
+    payload = update['assets']['win-x64']['payload']
+    archive_path = (previous / payload['file']).resolve(strict=True)
+    if not archive_path.is_relative_to(previous):
+        raise ValueError('Payload must remain inside the previous release directory')
+    if archive_path.stat().st_size != payload['size'] or hashlib.sha256(archive_path.read_bytes()).hexdigest() != payload['sha256']:
+        raise ValueError('Previous payload checksum mismatch')
+    with ZipFile(archive_path) as archive:
+        packaged = tomllib.loads(archive.read('pyproject.toml').decode('utf-8'))
+        if packaged['project']['version'] != version:
+            raise ValueError('Packaged application version does not match the release')
+        for item in archive.infolist():
+            target = (output / item.filename).resolve()
+            if not target.is_relative_to(output) or '\\' in item.filename or ':' in item.filename or (item.external_attr >> 16) & 0o170000 == 0o120000:
+                raise ValueError(f'Unsafe payload member: {item.filename}')
+        output.mkdir(parents=True, exist_ok=False)
+        archive.extractall(output)
+    for name in ('README.md', 'README.fr.md', 'CHANGELOG.md', 'app/scripts/package_windows.py'):
+        copy(ROOT / name, output / name)
+    for name in ('app/docs', 'Documentation'):
+        shutil.copytree(ROOT / name, output / name, dirs_exist_ok=True, ignore=IGNORED)
+
+
 def release(args, version):
     engine = args.engine.resolve(strict=True)
     engine_dir = engine.parent
@@ -138,6 +183,7 @@ def release(args, version):
         if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != expected:
             raise ValueError(f'CyInstaller tool checksum mismatch: {name}')
     configured = json.loads((ROOT / '.cyinstaller/cyinstaller.json').read_text(encoding='utf-8'))
+    validate_product(configured)
     if configured['signing'] != {'mode': 'github'}:
         raise ValueError('This distribution requires explicit GitHub verification without a signing key')
     command = [
@@ -163,6 +209,7 @@ def release(args, version):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--stage', type=Path, required=True, help='A new folder to assemble')
+    parser.add_argument('--reuse-release', type=Path, help='Verified same-version release to reuse without rebuilding binaries or Python')
     parser.add_argument('--native', type=Path, default=ROOT / 'runtime/build/Release')
     parser.add_argument('--crt-dir', type=Path, help='Visual C++ x64 CRT directory when Visual Studio is not detected')
     parser.add_argument('--engine', type=Path, help='SHA256-pinned official CyInstaller CLI for this GitHub-mode release')
@@ -176,8 +223,12 @@ def main():
         parser.error('--out must name an empty or new release directory')
     project = tomllib.loads((ROOT / 'pyproject.toml').read_text(encoding='utf-8'))
     version = project['project']['version']
-    stage(args.stage.resolve(), args.native.resolve(), args.crt_dir or find_crt())
     manifest = json.loads((ROOT / '.cyinstaller/cyinstaller.json').read_text(encoding='utf-8'))
+    validate_product(manifest)
+    if args.reuse_release:
+        restage_release(args.stage.resolve(), args.reuse_release, version, manifest)
+    else:
+        stage(args.stage.resolve(), args.native.resolve(), args.crt_dir or find_crt())
     print(f"Assembled {manifest['app']['name']} {version} at {args.stage.resolve()}", flush=True)
     if args.engine:
         release(args, version)

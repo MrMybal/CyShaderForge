@@ -58,6 +58,8 @@ Un **runner Vulkan Android ARM64** exécute les jeux d’essai autonomes compati
 
 Pour une copie installée, utilisez le setup hors ligne CyInstaller de confiance et une destination vide. **Options → Rechercher des mises à jour** ouvre le moteur installé. La page [installation, données et récupération](Documentation/Documentation.html#/fr/installation) explique les organisations installée et checkout.
 
+Le dossier proposé est `%LOCALAPPDATA%\Programs\CyShaderForge` ; un autre dossier ou disque accessible en écriture peut être choisi. Le raccourci et l’entrée de désinstallation portent le nom du produit. Les installations existantes restent à leur emplacement enregistré. Suivez la procédure de [choix du dossier et déplacement pris en charge](Documentation/Documentation.html#/fr/installation/directory) pour déplacer une copie installée en conservant ses données.
+
 Pour compiler les sources : Windows x64, Python 3.11+, Visual Studio 2022 avec outils C++, CMake, SDK Windows avec DXC et pilote GPU adapté. CyMCPSDK, CyUI et libcurl avec TLS sont des dépendances de build ; une libcurl x64 statique Schannel est préférable.
 
 ```powershell

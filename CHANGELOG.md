@@ -2,6 +2,7 @@
 
 ## [0.20.0] - 2026-11-28
 
+- Packaging refresh: documented custom installation directories and supported relocation; same-version repackaging reuses validated application binaries.
 - Windows x64 installer and autonomous portable distribution using the current CyInstaller 0.1.0 engine.
 - Explicit GitHub/HTTPS/SHA-256 update verification without a signing key; documented migration for older Ed25519 installations.
 - Portable settings, projects and update state follow their own folder and survive relocation, updates and rollback.

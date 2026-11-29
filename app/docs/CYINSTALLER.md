@@ -6,7 +6,11 @@ CyShaderForge 0.20.0 utilise le moteur CyInstaller 0.1.0 publié depuis le commi
 
 ## Installation personnelle
 
+Le manifeste conserve `app.name: CyShaderForge`, `install.default_dir.user: {programs}/CyShaderForge` et `install.allow_custom_dir: true`. Le parent personnel reste inchangé : `%LOCALAPPDATA%\Programs`. Un autre dossier accessible en écriture peut être choisi. Les raccourcis et le nom affiché dans la désinstallation restent `CyShaderForge` ; les noms techniques `_cyinstall/`, `cyinstall` et `CyInstallerUpdate` restent ceux du moteur.
+
 Exécutez le setup Windows x64 hors ligne et choisissez un dossier vide. Les réglages restent dans `%APPDATA%\CyberAlien\CyShaderForge` ; données, index, jobs, exemples, exports et journaux restent dans `%LOCALAPPDATA%\CyberAlien\CyShaderForge`. Les projets externes restent à leur emplacement. **Options → Rechercher des mises à jour** et `--check-updates` appellent le moteur de cette installation sous `_cyinstall/`. Après une mise à jour, la relance conserve `--cy-updated-from`, puis `startup`/`confirm` vérifient le démarrage. La fermeture normale enregistre les brouillons sous `recovery`.
+
+Changer un défaut ne déplace pas une installation existante. Une destination occupée est refusée avant `legacy.actions`. Ne contournez pas ce contrôle par un suffixe ou un écrasement. Pour déplacer une copie installée, suivez le [parcours de sauvegarde, désinstallation sans purge et réinstallation](../../Documentation/Documentation.html#/fr/installation/directory). Ne renommez pas ses dossiers et ne réécrivez ni reçus ni registre.
 
 ## Mode portable autonome
 
@@ -28,3 +32,13 @@ $py = '.\runtime\python\Scripts\python.exe'
 ```
 
 `PATH_TO_VERIFIED_ENGINE` désigne le moteur téléchargé et vérifié. Aucun `--key` ni workflow de signature n’est utilisé. La version vient de `pyproject.toml` et doit correspondre à CMake, `cyshaderforge.__version__`, au changelog et au tag. Publiez ensemble setup `.exe`, archive portable complète, payloads installé/portable, moteur, manifeste, `update.json` et `SHA256SUMS.txt`. `--previous` n’accepte qu’un manifeste antérieur compatible ; il ne rend pas possible une rétrogradation de confiance Ed25519. L’application ne propose pas de distribution Linux.
+
+Pour corriger uniquement le paquetage ou la documentation de la même version, réutilisez la dernière release validée, sans relancer la compilation :
+
+```powershell
+& $py app/scripts/package_windows.py --reuse-release dist/v0.20.0 --stage dist/repack-stage --engine PATH_TO_VERIFIED_ENGINE/cyinstall.exe --out dist/repack-0.20.0 --offline-only
+```
+
+Le staging doit être nouveau et la sortie nouvelle ou vide. Le script vérifie l’identité, la version, la politique de confiance et l’empreinte du payload installé dans `update.json`, puis réutilise ses fichiers. Seuls README, changelog, documentation et script de paquetage sont actualisés. Il ne compile ni les binaires ni Python et vérifie le vrai nom du produit, le dossier final et le choix personnalisé. Comparez les empreintes des exécutables et bibliothèques avec la release précédente, testez les destinations par défaut/personnalisées, démarrage, mise à jour et désinstallation, puis remplacez l’ensemble affecté dans la release existante. Conservez la version applicative et publiez les nouvelles empreintes ensemble. Le moteur officiel et le manifeste inchangés n’ont pas besoin d’être remplacés.
+
+Les recommandations amont sont dans [AGENTS.md](https://github.com/MrMybal/CyInstaller/blob/main/AGENTS.md) et le [guide d’intégration CyInstaller](https://github.com/MrMybal/CyInstaller/blob/main/Documentation/DocData/guides/CYINSTALLER-INTEGRATION.fr.md). Les instructions destinées aux agents restent dans ces sources, hors du manuel utilisateur.
