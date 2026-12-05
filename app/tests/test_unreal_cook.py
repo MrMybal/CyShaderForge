@@ -270,9 +270,10 @@ def test_timeout_keeps_a_failure_receipt_and_never_summarizes_an_incomplete_cook
     assert not (output / 'cook.json').exists() and not (output / 'index.json').exists()
 
 
-def test_cook_deadline_stops_its_owned_child_processes(tmp_path):
+def test_cook_deadline_stops_its_owned_child_processes(tmp_path, monkeypatch):
     import subprocess
     import sys
+    import time
 
     import psutil
 
@@ -283,6 +284,19 @@ def test_cook_deadline_stops_its_owned_child_processes(tmp_path):
         f'Path({str(child_pid)!r}).write_text(str(p.pid));time.sleep(60)'
     )
     process = _CookProcess([sys.executable], cwd=tmp_path)
+    original_popen = subprocess.Popen
+
+    def started(*args, **kwargs):
+        parent = original_popen(*args, **kwargs)
+        # This test checks descendant cleanup after a deadline. Ensure the fixture
+        # has created its child before the two-second execution budget starts;
+        # Python startup under parallel build/test load has its own bounded wait.
+        deadline = time.monotonic() + 30
+        while not child_pid.is_file() and parent.poll() is None and time.monotonic() < deadline:
+            time.sleep(0.01)
+        return parent
+
+    monkeypatch.setattr(subprocess, 'Popen', started)
     with pytest.raises(subprocess.TimeoutExpired):
         process.execute([sys.executable, '-c', code], 2)
     assert process.process is None and process.state == 'Stopped'

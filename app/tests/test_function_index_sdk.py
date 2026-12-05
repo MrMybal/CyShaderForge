@@ -1,6 +1,7 @@
 """Actual CyToolsCore jobs and CLI, without a GPU or inference provider."""
 
 import json
+import os
 from pathlib import Path
 
 from cyshaderforge.project import digest, write_json
@@ -73,6 +74,7 @@ def test_real_mcp_function_operations_and_index_survive_workspace_cleanup(tmp_pa
             args=[str(ROOT / 'app/tool.py'), '--data-dir', str(tmp_path / 'runtime'), 'mcp'],
             cwd=str(ROOT),
             env={
+                **os.environ,
                 'CYSF_FUNCTION_INDEX_DIR': str(tmp_path / 'mcp-index'),
                 'CYSF_MEMORY_DIR': str(tmp_path / 'mcp-memory'),
             },

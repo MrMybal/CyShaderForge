@@ -18,6 +18,7 @@ def test_real_mcp_stdio_catalogue(tmp_path):
             command=sys.executable,
             args=[str(ROOT / 'app/tool.py'), '--data-dir', str(tmp_path / 'runtime'), 'mcp'],
             cwd=str(ROOT),
+            env=dict(os.environ),
         )
         async with stdio_client(server) as (read, write):
             async with ClientSession(read, write) as session:
@@ -104,7 +105,7 @@ def test_mcp_agent_cycle_and_export_before_task_cleanup(tmp_path, workload):
             command=sys.executable,
             args=[str(ROOT / 'app/tool.py'), '--data-dir', str(tmp_path / 'runtime'), 'mcp'],
             cwd=str(ROOT),
-            env=layer_env,
+            env={**os.environ, **layer_env},
         )
         async with stdio_client(server) as (read, write):
             async with ClientSession(read, write) as session:

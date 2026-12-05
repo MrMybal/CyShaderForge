@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.0] - 2026-12-05
+
+- CyMCPSDK 0.8.0, pinned with its parallel HTTP timeout fix: compact discovery, dotted API categories and native paginated result grep without replay.
+- Embedded QuickJS-NG Code Mode and the on-demand documentation index enabled by default, with explicit opt-outs.
+- Configurable lazy AI/manual documentation links and explicit readable resources, preserving the gateway without Code Mode.
+- Optional application-owned shared CyInsightLib session, static trace scopes and private payload checks; portable gateway tests for Windows, Linux and Android.
+
 ## [0.20.0] - 2026-11-28
 
 - Packaging refresh: documented custom installation directories and supported relocation; same-version repackaging reuses validated application binaries.

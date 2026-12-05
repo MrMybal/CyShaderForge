@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 import json
+import os
 import secrets
 import sqlite3
 import sys
@@ -168,7 +169,7 @@ def test_native_cli_and_connected_mcp_enforce_client_permissions(tmp_path, capsy
                 server = StdioServerParameters(
                     command=sys.executable,
                     args=[str(ROOT / 'app/tool.py'), '--connect', endpoint, 'mcp'],
-                    env={'CYSF_MCP_TOKEN': bearer},
+                    env={**os.environ, 'CYSF_MCP_TOKEN': bearer},
                 )
                 async with stdio_client(server) as (read, write):
                     async with ClientSession(read, write) as client:
@@ -385,7 +386,7 @@ def test_mcp_retrieves_large_results_in_chunks_and_updates_revision(tmp_path, mo
                     current = json.loads((await fetch(uri))['contents'][0]['text'])['revision']
                     assert current > previous
                     assert (await call('cy_resources_grep', text='shader'))['matches']
-                    reference = (await call('cy_tools_call', name='unreal_workloads'))['resource']
+                    reference = (await call('cy_tools_call', name='unreal.workloads'))['resource']
                     assert reference['chunked']
                     assert any(path.is_file() for path in (root / 'mcp-spool').rglob('*'))
                     manifest = json.loads((await fetch(reference['uri']))['contents'][0]['text'])

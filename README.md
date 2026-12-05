@@ -8,7 +8,7 @@
     <td width="400" align="center" valign="middle"><strong>CyShaderForge</strong></td>
     <td width="300" align="right" valign="top">
       <a href="LICENSE"><strong>GPL-3.0-only</strong></a><br>
-      <a href="CHANGELOG.md"><strong>0.20.0</strong></a><br>
+      <a href="CHANGELOG.md"><strong>0.21.0</strong></a><br>
       Windows x64 · D3D12 / Vulkan
     </td>
   </tr>
@@ -20,7 +20,7 @@
 
 Start with an existing shader, its resources and correctness requirements. Compile proposed transformations, compare their outputs, measure eligible candidates and export a chosen result. Every attempt stays in a resumable experiment, including rejected candidates and useful intermediate steps. Exported shaders run without an AI model.
 
-Version **0.20.0** uses **CyUI 1.3.0** for the desktop and **CyMCPSDK 0.7.5** for its operation catalogue, integrated assistant and MCP. See the [release notes](CHANGELOG.md) and [support limits](Documentation/Documentation.html#/en/pipelines/support) for the actual scope.
+Version **0.21.0** uses **CyUI 1.3.0** for the desktop and **CyMCPSDK 0.8.0** for its operation catalogue, integrated assistant and MCP. See the [release notes](CHANGELOG.md) and [support limits](Documentation/Documentation.html#/en/pipelines/support) for the actual scope.
 
 Open [Documentation/Documentation.html](Documentation/Documentation.html#/en/overview) locally after downloading/extracting the repository or installing the app. Keep its entire `DocData/` folder beside it. The CyDoc **0.2.0** reader provides complete English/French editions, search, a topic tree, diagrams and an interactive architecture graph without a server. A GitHub file preview does not execute this reader.
 
@@ -69,7 +69,7 @@ powershell -ExecutionPolicy Bypass -File app/scripts/setup.ps1
 .\CyShaderForge.exe
 ```
 
-Setup prepares the local Python, pinned dependencies, checksum-verified SPIR-V DXC, native workers and demos. Run it on each machine. Rebuild with `app/scripts/build.ps1`. The build prefers a sibling CyMCPSDK checkout; use `-CyMCPSDKRoot` or `-CurlRoot` for explicit paths. The fallback SDK revision is `35d2d4f`. Versions are recorded in [dependencies.lock.json](app/dependencies.lock.json) and [requirements.lock.txt](app/requirements.lock.txt).
+Setup prepares the local Python, pinned dependencies, checksum-verified SPIR-V DXC, native workers and demos. Run it on each machine. Rebuild with `app/scripts/build.ps1`. The build prefers a sibling CyMCPSDK checkout; use `-CyMCPSDKRoot` or `-CurlRoot` for explicit paths. The fallback SDK revision is `721df76`. Versions are recorded in [dependencies.lock.json](app/dependencies.lock.json) and [requirements.lock.txt](app/requirements.lock.txt). Code Mode is built and enabled by default; `-CodeMode:$false` and `CYSF_MCP_CODE_MODE=0` disable it; `-Insight` enables shared application tracing.
 
 ## Run a complete demonstration
 
@@ -88,7 +88,9 @@ For Android, build with `app/scripts/build-android.ps1` and run `app/scripts/dem
 
 ## Integrated assistant and MCP
 
-The shared catalogue contains **79 operations**, including **16 controls for the open desktop**. The Assistant tab supports a tool-capable API or Ollama; enable changes for a message to allow writes. It can open projects/experiments, edit and save drafts, switch tabs and control jobs. Supply a CyUEMCPSDK editor configuration to use a running Unreal editor under `editor_` tools.
+The [Python SDK example](app/scripts/sdk_example.py) shows the application job loop without a model provider.
+
+The shared catalogue contains **79 operations**, including **16 controls for the open desktop**. The Assistant tab supports a tool-capable API or Ollama; enable changes for a message to allow writes. It can open projects/experiments, edit and save drafts, switch tabs and control jobs. Supply a CyUEMCPSDK editor configuration to use a running Unreal editor under the `editor` category (`editor_` in the legacy full catalogue).
 
 ```powershell
 & $py app/cysf.py list-operations
@@ -98,7 +100,7 @@ The shared catalogue contains **79 operations**, including **16 controls for the
 
 Launch `CyShaderForge.exe --mcp-port 8766` and connect to `http://127.0.0.1:8766/mcp`. The default `free` profile needs no token or extra confirmation. Discovery metadata is available at `/.well-known/cymcp`. For token and identity permissions use `CYSF_MCP_TOKEN` with `--mcp-profile protected_access`. [Connection profiles and job lifecycle](Documentation/Documentation.html#/en/assistant) explains all four profiles and stdio.
 
-`op_*` tools start asynchronous jobs: wait with `cy_get_job`, inspect outputs, then export to a persistent directory **before** `cy_finish_task`. Adapt [mcp.example.json](app/mcp.example.json) to absolute paths. See the [SDK example](app/scripts/sdk_example.py). The optional `optimize` HTTP model connector uses `CYSF_LLM_URL`, `CYSF_LLM_MODEL` and optionally `CYSF_LLM_API_KEY`; MCP does not require it.
+MCP starts with a compact gateway: `cy_tools_search({view:"categories"})` lists categories and counts, then `cy_tools_describe` loads a selected schema. `cy_tools_call` invokes names such as `functions.scan` and `jobs.submit.run`; poll `jobs.get_job` and export wanted outputs before `tasks.finish_task`. Native `grep` filters retained results with context and pagination, without repeating commands. `cy_tools_execute` and on-demand guide/manual discovery are enabled by default. `CYSF_MCP_CODE_MODE=0` and `CYSF_MCP_DOCUMENTATION=0` disable them individually. `CYSF_MCP_DEFERRED_TOOLS=0` restores original MCP names for older clients. Adapt [mcp.example.json](app/mcp.example.json) to absolute paths and see the [integration options and examples](app/docs/CYMCP.md). The optional `optimize` connector uses `CYSF_LLM_URL`, `CYSF_LLM_MODEL` and optionally `CYSF_LLM_API_KEY`; MCP does not require it.
 
 ## Correctness and measurement
 
@@ -182,8 +184,8 @@ Unreal Engine is supplied separately under Epic's applicable licence. No engine 
 
 ## Windows downloads
 
-- [Offline installer](https://github.com/MrMybal/CyShaderForge/releases/download/v0.20.0/CyShaderForge-0.20.0-win-x64-setup.exe)
-- [Complete portable archive](https://github.com/MrMybal/CyShaderForge/releases/download/v0.20.0/CyShaderForge-0.20.0-win-x64-portable.zip)
-- [Release files](https://github.com/MrMybal/CyShaderForge/releases/tag/v0.20.0)
+- [Offline installer](https://github.com/MrMybal/CyShaderForge/releases/download/v0.21.0/CyShaderForge-0.21.0-win-x64-setup.exe)
+- [Complete portable archive](https://github.com/MrMybal/CyShaderForge/releases/download/v0.21.0/CyShaderForge-0.21.0-win-x64-portable.zip)
+- [Release files](https://github.com/MrMybal/CyShaderForge/releases/tag/v0.21.0)
 
 The repository is private: manual downloads require GitHub access. Automatic checks/downloads need release assets accessible without authentication; no GitHub token is embedded. This release uses the configured GitHub repository, HTTPS and SHA-256, without a cryptographic release signature. Existing Ed25519 installations refuse an ordinary downgrade to this verification mode; follow the [migration instructions](Documentation/Documentation.html#/en/installation/trust-migration). Portable copies use their own `_cyinstall/` engine and preserve `data/`, including `data/settings`.

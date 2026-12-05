@@ -27,11 +27,26 @@ by the host; the Linux package includes these notices. These dependencies
 are confined to the optional example application.
 CyUI source is supplied by the host and is not vendored into this repository.
 The base SDK does not acquire any GUI dependency.
+Optional embedded Code Mode statically compiles the MIT-licensed QuickJS-NG 0.18.0
+interpreter core from https://github.com/quickjs-ng/quickjs, pinned to
+`d7215b0ad3fc2c562e8317fd9bca058fd4863804`. Its upstream LICENSE is installed as
+`share/CyMCPSDK/licenses/QuickJS-NG-MIT.txt`. No JavaScript CLI, libc modules,
+runtime DLL or Node.js runtime is distributed. The default SDK build does not
+fetch or link QuickJS-NG.
+Optional SDK instrumentation uses CyInsightLib 0.1.1 (MIT), with the default GitHub source pinned to
+`bc844721f2c1be0d037cc506be4f7d0d921329a4` from
+https://github.com/MrMybal/CyInsightLib. Its license is in
+`third_party/cyinsightlib/LICENSE`. Traced Windows applications ship one shared
+`CyInsightLib.dll` and `licenses/CyInsightLib-MIT.txt`. The default build does not
+fetch or link CyInsightLib.
+An explicit local source checkout or host package overrides the default source;
+instrumented components must be rebuilt and deployed with the same shared runtime.
 External providers, engines and downloaded packages retain
 their own terms; their licenses are not changed by this project.
 
-The optional static manual uses CyDoc 0.1.0 (MIT). Its reader, styles and image
-module are distributed under Documentation/DocData, with CyDoc-MIT.txt.
+The optional static manual uses CyDoc 0.2.0 (MIT), built from upstream commit
+9837f815cdaa67e3206f68e15d04f4700f040dbf. Its reader, styles, image and graph
+modules are distributed under Documentation/DocData, with CyDoc-MIT.txt.
 The documentation toolchain uses marked 17.0.6, PrismJS 1.30.0 and esbuild 0.25.12
 (MIT); their notices are in Documentation/DocData/notices. These generation tools
 and Node.js do not run inside the native SDK or the exported reader.

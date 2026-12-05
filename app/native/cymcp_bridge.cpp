@@ -3,9 +3,15 @@
 #include <cymcp/content.hpp>
 #include <cymcp/mcp.hpp>
 #include <cymcp/performance.hpp>
+#include "cymcp_gateway.hpp"
+#if CYMCP_INSIGHT_ENABLED
+#include <CyInsightLib/CyInsight.hpp>
+#endif
 #include <algorithm>
+#ifdef _WIN32
 #include <fcntl.h>
 #include <io.h>
+#endif
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
@@ -14,7 +20,11 @@
 using namespace cymcp;
 using Callback = void (*)(const char*, const char*, const char*, const CallContext*, std::string*);
 using EventCallback = void (*)(const char*, const char*);
+#ifdef _WIN32
 #define CYSF_EXPORT extern "C" __declspec(dllexport)
+#else
+#define CYSF_EXPORT extern "C" __attribute__((visibility("default")))
+#endif
 
 namespace {
 constexpr auto mcp_server_name = "CyShaderForge";
@@ -41,6 +51,7 @@ template<class Function> char* reply(Function function) noexcept {
 }
 
 Json host_call(Callback callback, const std::string& name, const Json& args, const CallContext& context) {
+    CYMCP_INSIGHT_SCOPE("CyShaderForge/Host/Call");
     std::string response;
     const auto& role = context.principal == "chat" ? context.transport_scope : context.principal;
     callback(name.c_str(), args.dump().c_str(), role.c_str(), &context, &response);
@@ -57,18 +68,25 @@ Json host_call(Callback callback, const std::string& name, const Json& args, con
 struct Bridge {
     Callback callback;
     std::shared_ptr<Registry> operations = std::make_shared<Registry>(Policy::allow_all());
+    std::shared_ptr<Registry> native_operations = std::make_shared<Registry>(Policy::allow_all());
+    std::shared_ptr<Registry> catalogue = std::make_shared<Registry>(Policy::allow_all());
     Registry mcp_operations{Policy::allow_all()};
     std::shared_ptr<ResourceRegistry> resources;
     std::shared_ptr<ChangeFeed> changes;
     std::shared_ptr<PerformanceMonitor> performance;
-    std::unique_ptr<ToolGateway> gateway;
+    ToolGatewayOptions discovery_options;
+    std::shared_ptr<const Registry> tools;
+    bool code_mode;
     std::unique_ptr<McpServer> mcp;
     std::unique_ptr<LocalHttpServer> server;
     std::chrono::milliseconds cache_ttl;
+    std::mutex workspace_mutex;
     std::uint64_t workspace_version = 0;
 
     Bridge(const Json& config, Callback invoke)
-        : callback(invoke), cache_ttl(config.at("cache_ttl_ms").get<int>()) {
+        : callback(invoke), code_mode(config.value("code_mode", false)),
+          cache_ttl(config.at("cache_ttl_ms").get<int>()) {
+        CYMCP_INSIGHT_SCOPE("CyShaderForge/Bridge/Open");
         ResourceOptions settings;
         settings.result_ttl = std::chrono::milliseconds(config.at("result_ttl_ms").get<int>());
         settings.max_disk_bytes = config.at("result_disk_bytes").get<std::size_t>();
@@ -80,6 +98,8 @@ struct Bridge {
         if (config.at("notifications").get<bool>()) {
             changes = std::make_shared<ChangeFeed>();
             operations->set_change_feed(changes);
+            native_operations->set_change_feed(changes);
+            catalogue->set_change_feed(changes);
             mcp_operations.set_change_feed(changes);
             resources->set_change_feed(changes);
         }
@@ -88,6 +108,8 @@ struct Bridge {
             options.jsonl_file = std::filesystem::u8path(config.at("metrics").get<std::string>());
             performance = std::make_shared<PerformanceMonitor>(options);
             operations->set_performance_monitor(performance);
+            native_operations->set_performance_monitor(performance);
+            catalogue->set_performance_monitor(performance);
             mcp_operations.set_performance_monitor(performance);
         }
         for (const auto& row : config.at("operations")) {
@@ -107,31 +129,24 @@ struct Bridge {
                     return target->invoke(name, args, context);
                 };
             }
-            mcp_operations.add(std::move(operation));
-        }
-        for (const auto& [name, content] : config.at("documents").items()) {
-            auto text = content.get<std::string>();
-            Resource resource;
-            resource.uri = "cysf://guide/" + name;
-            resource.name = name;
-            resource.description = "CyShaderForge workflow documentation";
-            resource.mime_type = "text/markdown";
-            resource.size = text.size();
-            resource.cache_ttl = cache_ttl;
-            resource.read = [text = std::move(text)](std::size_t offset, std::size_t length, const CallContext&) {
-                return text.substr(offset, length);
+            native_operations->add(operation);
+            mcp_operations.add(operation);
+            operation.name = row.at("discovery_name").get<std::string>();
+            operation.handler = [target = native_operations, name](const Json& args, const CallContext& context) {
+                return target->invoke(name, args, context);
             };
-            resources->add(std::move(resource));
+            catalogue->add(std::move(operation));
         }
+        for (const auto& document : config.at("documents"))
+            cysf::add_document(*resources, document, cache_ttl);
         publish_workspace();
-        ToolGatewayOptions gateway_options;
-        gateway_options.inline_bytes = config.at("inline_bytes").get<std::size_t>();
-        gateway = std::make_unique<ToolGateway>(operations, gateway_options, resources);
-        for (const auto& row : gateway->tools()->describe()) {
+        discovery_options = cysf::gateway_options(config);
+        tools = cysf::gateway(catalogue, discovery_options, resources, code_mode);
+        for (const auto& row : tools->describe()) {
             const auto name = row.at("name").get<std::string>();
             mcp_operations.add({name, row.at("description").get<std::string>(), row.at("inputSchema"),
                 row.value("outputSchema", Json::object()), row.at("annotations").value("readOnlyHint", false),
-                [target = gateway->tools(), name](const Json& args, const CallContext& context) {
+                [target = tools, name](const Json& args, const CallContext& context) {
                     return target->invoke(name, args, context);
                 }});
         }
@@ -141,10 +156,12 @@ struct Bridge {
         options.changes = changes;
         options.performance = performance;
         options.cache_ttl = cache_ttl;
-        mcp = std::make_unique<McpServer>(mcp_operations, mcp_server_name, options);
+        mcp = std::make_unique<McpServer>(config.value("deferred_tools", true) ? *tools : mcp_operations,
+                                        mcp_server_name, options);
     }
 
     void publish_workspace() {
+        std::lock_guard lock(workspace_mutex);
         Resource state;
         state.uri = "cysf://workspace/revision";
         state.name = "Workspace revision";
@@ -163,12 +180,12 @@ struct Bridge {
     }
 
     Json request(const Json& args, const CallContext& context, bool remote) {
+        CYMCP_INSIGHT_SCOPE("CyShaderForge/Bridge/Request");
         if (args.contains("protocolVersion"))
             return host_call(callback, "$legacy", args, context);
         if (args.contains("jsonrpc"))
             return mcp->handle(args, context);
-        if (!remote)
-            return dispatch_app(*operations, args, context);
+        (void)remote;
         // Explicit app protocol on /v1; ordinary MCP clients use /mcp.
         return dispatch_app(mcp_operations, args, context);
     }
@@ -186,12 +203,17 @@ struct Chat {
     Chat(Bridge& host, Json settings) : bridge(host), config(std::move(settings)) {}
 
     Json open() {
+        CYMCP_INSIGHT_SCOPE("CyShaderForge/Chat/Open");
         auto catalogue = std::make_shared<Registry>(Policy::allow_all());
-        for (const auto& row : bridge.operations->describe()) {
+        const bool use_code = config.value("code_mode", bridge.code_mode);
+        const bool deferred = config.at("compact").get<bool>() || use_code ||
+                              !bridge.discovery_options.documentation.empty();
+        auto source = deferred ? bridge.catalogue : bridge.operations;
+        for (const auto& row : source->describe()) {
             const auto name = row.at("name").get<std::string>();
             catalogue->add({name, row.at("description").get<std::string>(), row.at("inputSchema"),
                 row.at("outputSchema"), row.at("annotations").value("readOnlyHint", false),
-                [target = bridge.operations, name](const Json& args, const CallContext& context) {
+                [target = source, name](const Json& args, const CallContext& context) {
                     return target->invoke(name, args, context);
                 }});
         }
@@ -231,7 +253,8 @@ struct Chat {
             for (const auto& [name, permission] : allowed_tools.items()) {
                 const auto read_only = permission.get<bool>();
                 const auto tool = client->get_tool(name, context.cancellation);
-                catalogue->add({prefix + "_" + name, tool.value("description", "Call the configured MCP tool"),
+                catalogue->add({prefix + (deferred ? "." : "_") + name,
+                    tool.value("description", "Call the configured MCP tool"),
                     tool.at("inputSchema"), Json{{"type", "object"}}, read_only,
                     [client, name, read_only](const Json& args, const CallContext& call) {
                         if (!read_only && call.transport_scope != "chat-write")
@@ -251,7 +274,8 @@ struct Chat {
                         }))
                         throw Error("RemoteResourceUnavailable", "An allowed resource is missing from " + prefix);
                 }
-                catalogue->add({prefix + "_resources_read", "Read an explicitly authorized remote MCP resource",
+                catalogue->add({prefix + (deferred ? ".resources_read" : "_resources_read"),
+                    "Read an explicitly authorized remote MCP resource",
                     {{"type", "object"},
                      {"properties", {{"uri", {{"type", "string"}, {"enum", allowed_resources}}}}},
                      {"required", {"uri"}}, {"additionalProperties", false}},
@@ -261,11 +285,8 @@ struct Chat {
             }
         }
         tools = catalogue;
-        if (config.at("compact").get<bool>()) {
-            ToolGatewayOptions options;
-            options.inline_bytes = config.at("inline_bytes").get<std::size_t>();
-            tools = ToolGateway(catalogue, options, bridge.resources).tools();
-        }
+        if (deferred)
+            tools = cysf::gateway(catalogue, bridge.discovery_options, bridge.resources, use_code);
         ApiOptions provider;
         const auto protocol = config.at("provider").get<std::string>();
         if (protocol == "openai") provider.protocol = ApiProtocol::OpenAIResponses;
@@ -282,7 +303,13 @@ struct Chat {
         conversation = std::make_unique<Conversation>(std::make_shared<ApiProvider>(std::move(provider)),
             config.at("model").get<std::string>(),
             "You are the CyShaderForge assistant. Use the application's tools for shader work. "
-            "Use desktop_state and desktop_read to inspect the open window. Use desktop_run to start "
+            "When cy_tools_search is available, search categories or descriptions, then load only needed "
+            "schemas with cy_tools_describe and invoke cy_tools_call. Names use category.action. "
+            "Use view=documentation to discover optional guides, and cy_resources_read for readable links. "
+            "Use grep to filter large results; continue via cy_resources_grep with the returned URI, "
+            "cursor and identical options without repeating the operation. If cy_tools_execute is available, "
+            "chain tools.call in embedded JavaScript and return only useful data. "
+            "Use the desktop state/read operations to inspect the open window. Use its run operation to start "
             "a business operation and display its job in the window. Keep draft edits and saves explicit. "
             "Use editor tools when working on a connected live Unreal editor. "
             "Use absolute paths and preserve validation evidence. Ask before replacing existing data.");
@@ -300,6 +327,7 @@ struct Chat {
     }
 
     Json send(const Json& input, bool writes, EventCallback events) {
+        CYMCP_INSIGHT_SCOPE("CyShaderForge/Chat/Send");
         CallContext context;
         context.principal = "chat";
         context.transport_scope = writes ? "chat-write" : "chat-read";
@@ -337,8 +365,42 @@ struct Chat {
 
 CYSF_EXPORT void cysf_set_reply(std::string* destination, const char* data) { *destination = data; }
 CYSF_EXPORT void cysf_free(void* value) { std::free(value); }
+CYSF_EXPORT char* cysf_trace_open(const char* path, void** output) {
+    return reply([&] {
+#if CYMCP_INSIGHT_ENABLED
+        auto session = std::make_unique<cyi::Session>();
+        cyi::Config config;
+        config.file = path;
+        std::string message;
+        if (!session->Start(config, message))
+            throw Error("TraceUnavailable", "Application trace could not be started");
+        *output = session.release();
+        return true;
+#else
+        (void)path;
+        (void)output;
+        throw Error("Unsupported", "Rebuild with CYMCP_ENABLE_INSIGHT=ON to capture traces");
+        return false;
+#endif
+    });
+}
+CYSF_EXPORT void cysf_trace_close(void* session) {
+#if CYMCP_INSIGHT_ENABLED
+    auto* trace = static_cast<cyi::Session*>(session);
+    trace->Stop();
+    delete trace;
+#else
+    (void)session;
+#endif
+}
 CYSF_EXPORT char* cysf_version() {
-    return reply([] { return Json{{"version", version}, {"revision", CYSF_CYMCP_REVISION}}; });
+    return reply([] { return Json{{"version", version}, {"revision", CYSF_CYMCP_REVISION},
+#ifdef CYMCP_HAS_CODE_MODE
+        {"code_mode", true},
+#else
+        {"code_mode", false},
+#endif
+        {"insight", bool(CYMCP_INSIGHT_ENABLED)}}; });
 }
 CYSF_EXPORT char* cysf_open(const char* config, Callback callback, Bridge** result) {
     return reply([&] { *result = new Bridge(Json::parse(config), callback); return true; });
@@ -357,8 +419,10 @@ CYSF_EXPORT char* cysf_invoke(Bridge* bridge, const char* request, const char* p
 }
 CYSF_EXPORT char* cysf_stdio(Bridge* bridge) {
     return reply([&] {
+#ifdef _WIN32
         _setmode(_fileno(stdin), _O_BINARY);
         _setmode(_fileno(stdout), _O_BINARY);
+#endif
         bridge->mcp->serve_stdio(std::cin, std::cout);
         return true;
     });

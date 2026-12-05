@@ -5,7 +5,7 @@ description: Choose an installed Windows copy or prepare a development checkout.
 section: Start here
 parent: overview
 order: 1
-revision: 3
+revision: 5
 previous: overview
 next: quickstart
 ---
@@ -42,7 +42,9 @@ powershell -ExecutionPolicy Bypass -File app/scripts/build.ps1
 & .\runtime\python\Scripts\python.exe app/tool.py sdk-version
 ```
 
-The build prefers a sibling CyMCPSDK checkout; `-CyMCPSDKRoot` selects another. The pinned fallback is 0.7.5 (`35d2d4f`). CyUI is pinned to 1.3.0. `app/dependencies.lock.json` and `app/requirements.lock.txt` are the version records. Release workers live in `runtime/build/Release/`.
+The build prefers a sibling CyMCPSDK checkout; `-CyMCPSDKRoot` selects another. The pinned fallback is 0.8.0 (`721df76`), including its parallel HTTP timeout fix. CyUI is pinned to 1.3.0. `app/dependencies.lock.json` and `app/requirements.lock.txt` are the version records. Release workers live in `runtime/build/Release/`.
+
+The JavaScript gateway is built and enabled by default. Disable it with `CYSF_MCP_CODE_MODE=0` or the Assistant checkbox; `app/scripts/build.ps1 -CodeMode:$false` excludes the module from a custom build. The documentation index is enabled by default and loads bodies only on explicit reads; `CYSF_MCP_DOCUMENTATION=0` disables its discovery view. `-Insight` compiles optional CyInsight instrumentation; `CYSF_TRACE_FILE` selects the application's capture file. `-QuickJSSource` and `-CyInsightSource` select local dependency sources. Custom builds without Code Mode keep the ordinary gateway available with `CYSF_MCP_CODE_MODE=0`. `sdk-version` reports the binary's capabilities.
 
 ## Files and recovery {#data}
 
@@ -58,7 +60,7 @@ The installed CLI uses `runtime/python/python.exe app/cysf.py`; the checkout CLI
 
 ## Autonomous portable copy {#portable}
 
-[Download the complete Windows x64 portable archive](https://github.com/MrMybal/CyShaderForge/releases/download/v0.20.0/CyShaderForge-0.20.0-win-x64-portable.zip), extract everything and start `CyShaderForge.exe`. Keep `_cyinstall/`, the private Python runtime and the complete manual together. The smaller `*-portable-payload.zip` is an updater input, not the user archive.
+[Download the complete Windows x64 portable archive](https://github.com/MrMybal/CyShaderForge/releases/download/v0.21.0/CyShaderForge-0.21.0-win-x64-portable.zip), extract everything and start `CyShaderForge.exe`. Keep `_cyinstall/`, the private Python runtime and the complete manual together. The smaller `*-portable-payload.zip` is an updater input, not the user archive.
 
 Settings live in `data/settings`; projects, examples, jobs, exports, cache and logs stay under this copy's `data/`. CyInstaller preserves the entire `data/` directory through updates and rollback. Close the application before moving its whole folder. A moved copy resolves its receipt and data relative to its new root; it does not update an installed copy or another portable directory.
 
@@ -68,4 +70,4 @@ Use **Options → Check for updates** or `CyInstallerUpdate.exe` in this portabl
 
 The release repository is private. Manual downloads require your GitHub access; the runtime engine's unauthenticated online checks/downloads cannot retrieve private assets. No account token is included. Online updates become available when the configured release assets are accessible without authentication. Offline setup and portable extraction remain available to authorised users. Windows x64 is the application distribution; the Android runner does not constitute a Linux application build.
 
-No earlier CyShaderForge release was published in this repository at this transition. Local 0.19.0 setups used Ed25519. If you installed one, an ordinary update to GitHub mode is deliberately refused. Close the old application, back up its AppData configuration/data and external projects, uninstall it **without a clean/data purge**, then install 0.20.0 in a new empty directory. The permanent app ID and installed AppData paths remain unchanged. Restore a backup only after comparing existing files. Do not edit receipts, erase trusted keys or bypass signature checks to force an in-place downgrade. Keep the original setup for recovery until the new installation has been confirmed.
+No earlier CyShaderForge release was published in this repository at this transition. Local 0.19.0 setups used Ed25519. If you installed one, an ordinary update to GitHub mode is deliberately refused. Close the old application, back up its AppData configuration/data and external projects, uninstall it **without a clean/data purge**, then install the current version in a new empty directory. The permanent app ID and installed AppData paths remain unchanged. Restore a backup only after comparing existing files. Do not edit receipts, erase trusted keys or bypass signature checks to force an in-place downgrade. Keep the original setup for recovery until the new installation has been confirmed.

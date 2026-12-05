@@ -1,12 +1,12 @@
 {
-  "version": "0.1.0",
-  "tag": "v0.1.0",
-  "commit": "410d520f2f7298f61f8046b27d1e7ce0f338a37a",
+  "version": "0.1.1",
+  "tag": "v0.1.1",
+  "commit": "b2149473c697264626901beb02ce7b2764ddf949",
   "platform": "win-x64",
-  "url": "https://github.com/MrMybal/CyInstaller/releases/download/v0.1.0/cyinstall-win-x64.zip",
-  "sha256": "d7101dea81fcc572ceb12033638ec3a2367d02dc5f28fe80424b25193e2ae43d",
+  "url": "https://github.com/MrMybal/CyInstaller/releases/download/v0.1.1/cyinstall-win-x64.zip",
+  "sha256": "632306d210d023e36e6b81cf85e4d48d5c07d821b6f6d12c479eb441c2316f77",
   "files": {
-    "cyinstall.exe": "6fdc0456e894aee7bd277f8268b267d90258e0369abbe6fbdc3c47b1e2054a6d",
-    "cyinstall-ui.exe": "551271a46f38d6f95c944ebec95265450d298affcc5d28b5ef87da95d3abe2d2"
+    "cyinstall.exe": "54805997cd6ba04723be017d2866087b14ce711d0223dd8fa004da3f85b23407",
+    "cyinstall-ui.exe": "790fb262847f1ac2d59aa20e2ebe359a621535ccaae8692713f99d604b11089a"
   }
 }

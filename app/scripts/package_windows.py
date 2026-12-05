@@ -103,7 +103,8 @@ def stage(output, native, crt):
     output.mkdir(parents=True, exist_ok=False)
     for name in ('README.md', 'README.fr.md', 'CHANGELOG.md', 'LICENSE', 'pyproject.toml',
                  'app/desktop.py', 'app/cysf.py', 'app/tool.py',
-                 'app/dependencies.lock.json', 'app/requirements.lock.txt'):
+                 'app/dependencies.lock.json', 'app/requirements.lock.txt',
+                 'app/mcp.example.json', 'app/documentation.example.json'):
         copy(ROOT / name, output / name)
     for name in ('app/cyshaderforge', 'app/demo', 'app/docs', 'Documentation', 'LICENCES', 'external/CyUI/python'):
         shutil.copytree(ROOT / name, output / name, ignore=IGNORED)
@@ -119,6 +120,12 @@ def stage(output, native, crt):
     native_output = output / 'runtime/build/Release'
     for name in ('cysf-cymcp.dll', 'cysf-worker.exe', 'cysf-vulkan-worker.exe', 'cysf-spirv-inspect.exe'):
         copy(native / name, native_output / name)
+    # Instrumented builds share the application's one CyInsight runtime.
+    if (native / 'CyInsightLib.dll').is_file():
+        copy(native / 'CyInsightLib.dll', native_output / 'CyInsightLib.dll')
+    notices = native.parent / 'cymcp-notices'
+    if notices.is_dir():
+        shutil.copytree(notices, output / 'LICENCES/CyMCPSDK', dirs_exist_ok=True)
     copy(native / 'CyShaderForge.exe', output / 'CyShaderForge.exe')
     dxc = 'runtime/dxc-spirv-1.9.2609/bin/x64'
     for name in ('dxc.exe', 'dxcompiler.dll', 'dxil.dll'):

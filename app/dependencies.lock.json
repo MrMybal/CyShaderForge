@@ -1,8 +1,20 @@
 {
   "CyMCPSDK": {
     "url": "https://github.com/MrMybal/CyMCPSDK",
-    "version": "0.7.5",
-    "commit": "35d2d4fd85982d3d0ba278594e85fa37f325b4f2"
+    "version": "0.8.0",
+    "commit": "721df76c33e49d7d7b05bb55dc388e2b2207184b"
+  },
+  "QuickJS-NG": {
+    "url": "https://github.com/quickjs-ng/quickjs",
+    "version": "0.18.0",
+    "commit": "d7215b0ad3fc2c562e8317fd9bca058fd4863804",
+    "optional": true
+  },
+  "CyInsightLib": {
+    "url": "https://github.com/MrMybal/CyInsightLib",
+    "version": "0.1.1",
+    "commit": "bc844721f2c1be0d037cc506be4f7d0d921329a4",
+    "optional": true
   },
   "CyUI": {
     "url": "https://github.com/MrMybal/CyUI",
@@ -31,8 +43,8 @@
   },
   "CyInstaller": {
     "url": "https://github.com/MrMybal/CyInstaller",
-    "version": "0.1.0",
-    "commit": "410d520f2f7298f61f8046b27d1e7ce0f338a37a",
-    "sha256": "d7101dea81fcc572ceb12033638ec3a2367d02dc5f28fe80424b25193e2ae43d"
+    "version": "0.1.1",
+    "commit": "b2149473c697264626901beb02ce7b2764ddf949",
+    "sha256": "632306d210d023e36e6b81cf85e4d48d5c07d821b6f6d12c479eb441c2316f77"
   }
 }

@@ -1,0 +1,29 @@
+[
+  {
+    "id": "ai-guide",
+    "title": "CyShaderForge agent guide",
+    "uri": "cysf://guide/custom-ai",
+    "kind": "ai",
+    "format": "markdown",
+    "mime_type": "text/markdown",
+    "language": "en",
+    "resource": {"path": "docs/AI_GUIDE.md"}
+  },
+  {
+    "id": "app-manual",
+    "title": "CyShaderForge complete manual",
+    "uri": "file:///C:/Projects/CyShaderForge/Documentation/Documentation.html#/en/overview",
+    "kind": "app",
+    "format": "cydoc",
+    "mime_type": "text/html",
+    "language": "en"
+  },
+  {
+    "id": "manual-text",
+    "title": "Complete manual readable through MCP",
+    "uri": "cysf://manual/custom-en",
+    "kind": "app",
+    "format": "markdown",
+    "resource": {"path": "../Documentation/Manual.en.md"}
+  }
+]

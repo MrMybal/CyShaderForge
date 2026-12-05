@@ -4,7 +4,7 @@ title: Use the assistant, CLI and MCP
 description: Connect a tool-capable model or external client and follow asynchronous jobs to completion.
 section: Automation
 order: 20
-revision: 1
+revision: 4
 previous: memory
 next: unreal
 ---
@@ -24,7 +24,7 @@ $py = '.\runtime\python\Scripts\python.exe'
 
 In **Assistant**, select a tool-capable API provider or Ollama and configure its model. Enable changes for a message when you intend writes. The assistant can switch tabs, open projects/experiments, edit drafts, save revisions and start/display/cancel jobs through the application controls.
 
-For a running Unreal editor, supply the configuration exported by CyUEMCPSDK in **Configuration MCP Unreal** or `--unreal-mcp-config`. The selected editor's tools appear under `editor_`. This connection is distinct from the standalone GPU workers and needs the corresponding editor running.
+For a running Unreal editor, supply the configuration exported by CyUEMCPSDK in **Configuration MCP Unreal** or `--unreal-mcp-config`. The selected editor's tools appear in category `editor` (`editor_` with the legacy full catalogue). This connection is distinct from the standalone GPU workers and needs the corresponding editor running.
 
 ## Connect an external MCP client {#mcp}
 
@@ -35,6 +35,16 @@ To require a token and identity permissions, set `CYSF_MCP_TOKEN` and launch wit
 The standalone stdio server starts with `runtime/python/Scripts/python.exe app/tool.py --data-dir data/mcp mcp`. Adapt `app/mcp.example.json` to absolute paths in your installation. The CLI can connect to an open window through `--connect http://127.0.0.1:8766/v1`.
 
 ## Follow the job lifecycle {#jobs}
+
+MCP exposes the five tools of a compact gateway by default (six with optional Code Mode). Start with `cy_tools_search({view:"categories"})` to list function counts. Search within a category, for example `{category:"functions",query:"scan"}`, then load `functions.scan` with `cy_tools_describe` and call it through `cy_tools_call`. Every function remains discoverable, including asynchronous jobs and task controls. Names use dotted categories: `desktop.state`, `unreal.workloads`, `jobs.submit.run`, `jobs.get_job`, `tasks.finish_task`. The original CLI names stay valid; `CYSF_MCP_DEFERRED_TOOLS=0` restores the full original MCP catalogue for older clients. External agent CLIs use their native MCP configuration.
+
+Add `grep:{"text":"error","ignore_case":true,"limit":20,"context_lines":1}` to `cy_tools_call` for native result filtering. Continue reading the retained result with `cy_resources_grep`, copying `resource.uri`, the same search settings and `cursor:nextCursor`, until `complete:true`. Never repeat an operation to read another page. Handles expire and belong to their caller.
+
+**Code Mode embarqué** in the Assistant is enabled by default in the standard build. `CYSF_MCP_CODE_MODE=0` or its checkbox disables it. The assistant can then chain `await tools.call(...)` inside `cy_tools_execute` and return selected final fields. JavaScript runs inside the application without Node.js or shell. Permissions and the message's changes setting apply to every tool. Without Code Mode, use separate calls.
+
+The documentation index is enabled by default through `cy_tools_search({view:"documentation"})`; `CYSF_MCP_DOCUMENTATION=0` disables it. Discovery loads metadata only. Read entries marked `readable:true` with `cy_resources_read`; the full English and French manuals are explicitly available as text resources. CyDoc and other reader links require the client's reader. `CYSF_MCP_DOCUMENTATION_INDEX` selects a custom index; links alone do not download documents.
+
+The following legacy sequence requires `CYSF_MCP_DEFERRED_TOOLS=0`. With the default gateway, call the corresponding dotted names through `cy_tools_call` after loading their schemas.
 
 1. Call `op_run` with the project/device inside `parameters`.
 2. Poll the returned job with `cy_get_job` until terminal.

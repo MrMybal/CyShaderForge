@@ -60,7 +60,12 @@ for (const match of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
   await stat(resolve('../Documentation', match[1]));
 }
 const output = await readdir('../Documentation');
-assert.deepEqual(output.sort(), ['DocAI.md', 'DocData', 'Documentation.html']);
+assert.deepEqual(output.sort(), ['DocAI.md', 'DocData', 'Documentation.html', 'Manual.en.md', 'Manual.fr.md']);
+for (const locale of ['en', 'fr']) {
+  const manual = await readFile(`../Documentation/Manual.${locale}.md`, 'utf8');
+  assert(manual.includes('cy_tools_search') && manual.includes('cy_resources_grep'));
+  assert(!manual.includes('sourceRevision:') && !manual.includes('revision:'));
+}
 assert.equal((await readdir('../Documentation/DocData')).filter(x => /^media-.*\.js$/.test(x)).join(), 'media-graph.js');
 assert(!manifest.pages.some(p => /DocAI|translation-report|migration inventory/i.test(p.title)));
 await stat('../Documentation/DocData/notices/CyDoc-MIT.txt');

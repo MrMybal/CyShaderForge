@@ -168,6 +168,7 @@ class ChatPanel:
         self.model = os.getenv('CYSF_CHAT_MODEL', '')
         self.context_kib = 256
         self.compact = True
+        self.code_mode = os.getenv('CYSF_MCP_CODE_MODE', '1') == '1'
         self.allow_changes = False
         self.message = ''
         self.attachment = ''
@@ -188,6 +189,7 @@ class ChatPanel:
             model=self.model.strip(),
             context_bytes=max(0, self.context_kib) * 1024,
             compact=self.compact,
+            code_mode=self.code_mode,
             restore=restore,
             remote=remotes,
         )
@@ -207,6 +209,7 @@ class ChatPanel:
         _, self.unreal = i.input_text('Configuration MCP Unreal (facultative)', self.unreal)
         _, self.context_kib = i.input_int('Contexte en Kio (0 = complet)', self.context_kib)
         _, self.compact = i.checkbox('Découvrir les outils à la demande', self.compact)
+        _, self.code_mode = i.checkbox('Code Mode embarqué (compilation requise)', self.code_mode)
         if c.button('Connecter / restaurer'):
             self.perform(lambda: self.open())
         i.same_line()

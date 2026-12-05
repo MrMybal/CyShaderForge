@@ -2,7 +2,12 @@
   "mcpServers": {
     "cyshaderforge": {
       "command": "C:/Projects/CyShaderForge/runtime/python/Scripts/python.exe",
-      "args": ["C:/Projects/CyShaderForge/app/tool.py", "--data-dir", "C:/Projects/CyShaderForge/data/mcp", "mcp"]
+      "args": ["C:/Projects/CyShaderForge/app/tool.py", "--data-dir", "C:/Projects/CyShaderForge/data/mcp", "mcp"],
+      "env": {
+        "CYSF_MCP_DOCUMENTATION": "1",
+        "CYSF_MCP_CODE_MODE": "1",
+        "CYSF_MCP_DEFERRED_TOOLS": "1"
+      }
     }
   }
 }

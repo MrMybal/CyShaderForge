@@ -3,6 +3,7 @@
 import json
 import os
 import threading
+import warnings
 from ctypes import CDLL, CFUNCTYPE, POINTER, byref, c_char_p, c_int, c_void_p, string_at
 from functools import lru_cache
 from pathlib import Path
@@ -33,12 +34,14 @@ def encode(value):
 @lru_cache
 def sdk_library():
     configured = os.getenv('CYSF_CYMCP_DLL')
+    filename = 'cysf-cymcp.dll' if os.name == 'nt' else 'libcysf-cymcp.so'
     paths = (
         [Path(configured)]
         if configured
         else [
-            ROOT / 'runtime/build/Release/cysf-cymcp.dll',
-            ROOT / 'runtime/build/Debug/cysf-cymcp.dll',
+            ROOT / 'runtime/build/Release' / filename,
+            ROOT / 'runtime/build/Debug' / filename,
+            ROOT / 'runtime/build' / filename,
         ]
     )
     dll = next((path.resolve() for path in paths if path.is_file()), None)
@@ -47,6 +50,8 @@ def sdk_library():
     lib = CDLL(str(dll))
     signatures = {
         'version': (c_void_p, ()),
+        'trace_open': (c_void_p, (c_char_p, POINTER(c_void_p))),
+        'trace_close': (None, (c_void_p,)),
         'open': (c_void_p, (c_char_p, _CALLBACK, POINTER(c_void_p))),
         'close': (None, (c_void_p,)),
         'set_reply': (None, (c_void_p, c_char_p)),
@@ -92,7 +97,7 @@ def sdk_version():
 
 
 def sdk_schema(spec):
-    """Project the SDK 0.7.0 schema profile. The application additionally validates the full schema."""
+    """Project the SDK 0.8.0 schema profile; the host also validates the full schema."""
     converted = {key: value for key, value in spec.items() if key not in ('pattern', 'multipleOf', 'x-cy-kind')}
     if 'properties' in converted:
         converted['properties'] = {key: sdk_schema(value) for key, value in converted['properties'].items()}
@@ -105,11 +110,24 @@ def sdk_schema(spec):
     return converted
 
 
+def discovery_name(name):
+    """Stable dotted categories, with legacy names retained by the app protocol."""
+    if name.startswith('op_'):
+        return 'jobs.submit.' + name[3:]
+    if name.startswith('cy_'):
+        action = name[3:]
+        category = 'tasks' if action in ('begin_task', 'finish_task', 'keep_task_alive', 'import_file') else 'jobs'
+        return category + '.' + action
+    prefix, separator, action = name.partition('_')
+    return prefix + '.' + action if separator else 'shader.' + name
+
+
 def catalogue(runtime):
     def row(name, description, inputs, outputs, read_only, business=False):
         return dict(
             name=name,
-            description=description,
+            discovery_name=discovery_name(name),
+            description=f'{description} Application API: {name}.',
             input=sdk_schema(inputs),
             output=sdk_schema(outputs),
             read_only=read_only,
@@ -137,17 +155,117 @@ def catalogue(runtime):
         yield row('cy_' + name, description, inputs, schema({'result': {}}, ('result',)), method not in WRITES)
 
 
+def documentation():
+    """Metadata and explicit resource paths only. Never fetch or read document bodies here."""
+    files = {'functions': 'FUNCTION_FIRST_WORKFLOW.md', 'integration': 'INTEGRATION.md', 'ai': 'AI_GUIDE.md'}
+    documents = [
+        dict(uri='cysf://guide/' + name, name=name, path=str(path))
+        for name, file in files.items()
+        if (path := ROOT / 'app/docs' / file).is_file()
+    ]
+    for language in ('en', 'fr'):
+        path = ROOT / 'Documentation' / f'Manual.{language}.md'
+        if path.is_file():
+            documents.append(dict(uri='cysf://manual/' + language, name='manual-' + language, path=str(path)))
+    entries = []
+    if os.getenv('CYSF_MCP_DOCUMENTATION', '1') == '1':
+        entries = [
+            dict(
+                id='ai-guide',
+                title='CyShaderForge agent guide',
+                uri='cysf://guide/ai',
+                kind='ai',
+                format='markdown',
+                mime_type='text/markdown',
+                language='en',
+            ),
+            dict(
+                id='app-manual',
+                title='CyShaderForge complete manual (CyDoc)',
+                uri=(ROOT / 'Documentation/Documentation.html').as_uri() + '#/en/overview',
+                kind='app',
+                format='cydoc',
+                mime_type='text/html',
+                language='en',
+            ),
+        ]
+        entries.extend(
+            dict(
+                id='manual-' + language,
+                title='CyShaderForge complete manual — ' + language,
+                uri='cysf://manual/' + language,
+                kind='app',
+                format='markdown',
+                mime_type='text/markdown',
+                language=language,
+            )
+            for language in ('en', 'fr')
+            if (ROOT / 'Documentation' / f'Manual.{language}.md').is_file()
+        )
+        configured = os.getenv('CYSF_MCP_DOCUMENTATION_INDEX')
+        if configured:
+            index_path = Path(configured).expanduser().resolve()
+            entries = json.loads(index_path.read_text(encoding='utf-8-sig'))
+            if not isinstance(entries, list) or not entries:
+                raise CyToolError('ConfigurationError', 'Documentation index must be a nonempty array')
+            for entry in entries:
+                if 'resource' in entry:
+                    resource = entry.pop('resource')
+                    path = (index_path.parent / resource['path']).resolve(strict=True)
+                    documents.append(
+                        dict(
+                            uri=entry['uri'],
+                            name=entry['id'],
+                            path=str(path),
+                            mime_type=entry.get('mime_type', 'text/markdown'),
+                            binary=resource.get('binary', False),
+                        )
+                    )
+    # Explicit resources can override built-in guides without duplicate URI registration.
+    return entries, list({row['uri']: row for row in documents}.values())
+
+
+class InsightSession:
+    """One host-owned session across all native bridges in this process."""
+
+    lock = threading.Lock()
+    users = 0
+    handle = c_void_p()
+
+    @classmethod
+    def acquire(cls, lib):
+        with cls.lock:
+            if cls.users == 0 and (path := os.getenv('CYSF_TRACE_FILE')):
+                try:
+                    result(lib, lib.cysf_trace_open(str(Path(path).resolve()).encode('utf-8'), byref(cls.handle)))
+                except CyToolError:
+                    warnings.warn(
+                        'CyShaderForge capture could not be started; continuing without trace.',
+                        RuntimeWarning,
+                        stacklevel=2,
+                    )
+            cls.users += 1
+
+    @classmethod
+    def release(cls, lib):
+        with cls.lock:
+            cls.users -= 1
+            if cls.users == 0 and cls.handle:
+                lib.cysf_trace_close(cls.handle)
+                cls.handle = c_void_p()
+
+
 def settings(runtime):
     metrics = os.getenv('CYSF_MCP_METRICS') == '1'
     spool = os.getenv('CYSF_MCP_SPOOL') == '1'
-    files = {'functions': 'FUNCTION_FIRST_WORKFLOW.md', 'integration': 'INTEGRATION.md'}
+    index, documents = documentation()
     return dict(
         operations=list(catalogue(runtime)),
-        documents={
-            name: path.read_text(encoding='utf-8')
-            for name, file in files.items()
-            if (path := ROOT / 'app/docs' / file).is_file()
-        },
+        documents=documents,
+        documentation=index,
+        deferred_tools=os.getenv('CYSF_MCP_DEFERRED_TOOLS', '1') == '1',
+        code_mode=os.getenv('CYSF_MCP_CODE_MODE', '1') == '1',
+        page_size=int(os.getenv('CYSF_MCP_PAGE_SIZE', '20')),
         cache_ttl_ms=int(os.getenv('CYSF_MCP_CACHE_MS', '30000')),
         notifications=os.getenv('CYSF_MCP_NOTIFICATIONS', '1') == '1',
         metrics=str(runtime.root / 'metrics.jsonl') if metrics else '',
@@ -175,7 +293,12 @@ class Bridge:
         self.forward_tasks = set()
         self.interrupts = {}
         self.options = settings(runtime)
-        result(self.lib, self.lib.cysf_open(encode(self.options), self.callback, byref(self.handle)))
+        InsightSession.acquire(self.lib)
+        try:
+            result(self.lib, self.lib.cysf_open(encode(self.options), self.callback, byref(self.handle)))
+        except BaseException:
+            InsightSession.release(self.lib)
+            raise
 
     def attach(self, role, principal, *, session=None):
         self.clients[role] = principal
@@ -212,6 +335,7 @@ class Bridge:
             return dispatch_legacy(self.runtime, actor, args)
         if name.startswith('op_'):
             business = name[3:]
+            self.runtime.check_operation(actor, self.runtime.operation(business), chat_read_only=role == 'chat-read')
             task = args.pop('sessionId', None) or self.task(role, actor, True)
             if self.ephemeral.get(task) != actor:
                 raise CyToolError('AccessDenied', 'Task unavailable on this connection')
@@ -222,6 +346,8 @@ class Bridge:
             }
         if name.startswith('cy_'):
             method = CONTROLS[name[3:]][0]
+            if role == 'chat-read' and method in WRITES:
+                raise CyToolError('AccessDenied', 'Enable changes for this message to call this tool')
             if method in ('FinishTask', 'KeepTaskAlive', 'ImportFile'):
                 args.setdefault('sessionId', self.task(role, actor, True))
                 if self.ephemeral.get(args['sessionId']) != actor:
@@ -338,6 +464,7 @@ class Bridge:
             self.lib.cysf_stop(self.handle)
             self.lib.cysf_close(self.handle)
             self.handle = None
+            InsightSession.release(self.lib)
         if self.forward:
             for task in self.forward_tasks:
                 try:

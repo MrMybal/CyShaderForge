@@ -3,11 +3,11 @@
 
 [Current user manual · English](../../Documentation/Documentation.html#/en/assistant/mcp) · [Manuel utilisateur actuel · Français](../../Documentation/Documentation.html#/fr/assistant/mcp)
 
-Le même catalogue de 79 opérations est accessible depuis l’assistant, le terminal et MCP. Il couvre la découverte HLSL, les expériences D3D12/Vulkan, la mémoire de transformations, Unreal et Quest, avec 16 commandes pour la fenêtre ouverte. Les schémas métier sont dans [operations.json](../cyshaderforge/operations.json) et les commandes de fenêtre dans [desktop_actions.py](../cyshaderforge/desktop_actions.py). Le pont projette les schémas sur le profil du SDK 0.7.5. Le runtime vérifie aussi les contraintes complètes, notamment les expressions régulières et les multiples numériques.
+Le catalogue des opérations est accessible depuis l’assistant, le terminal et MCP. Il couvre la découverte HLSL, les expériences D3D12/Vulkan, la mémoire de transformations, Unreal et Quest, avec les commandes de la fenêtre ouverte. Les schémas métier sont dans [operations.json](../cyshaderforge/operations.json) et les commandes de fenêtre dans [desktop_actions.py](../cyshaderforge/desktop_actions.py). Le pont projette les schémas sur le profil du SDK 0.8.0. Le runtime vérifie aussi les contraintes complètes, notamment les expressions régulières et les multiples numériques.
 
 ## Construire
 
-Dans le dépôt, exécuter `app/scripts/setup.ps1` ou `app/scripts/build.ps1`. CMake privilégie le checkout source voisin `../CyMCPSDK`. Utiliser `-CyMCPSDKRoot` pour indiquer un autre checkout local. En l’absence du checkout, CMake récupère CyMCPSDK 0.7.5 au commit `35d2d4f`, épinglé dans [dependencies.lock.json](../dependencies.lock.json). La couche HTTP du SDK utilise libcurl avec TLS. Sur Windows, utiliser de préférence un build x64 statique avec Schannel. Si CMake ne trouve pas libcurl, indiquer le dossier d’installation avec `-CurlRoot`.
+Dans le dépôt, exécuter `app/scripts/setup.ps1` ou `app/scripts/build.ps1`. CMake privilégie le checkout source voisin `../CyMCPSDK`. Utiliser `-CyMCPSDKRoot` pour indiquer un autre checkout local. En l’absence du checkout, CMake récupère CyMCPSDK 0.8.0 au commit `721df76`, incluant le correctif des délais HTTP sous charge parallèle, épinglé dans [dependencies.lock.json](../dependencies.lock.json). La couche HTTP du SDK utilise libcurl avec TLS. Sur Windows, utiliser de préférence un build x64 statique avec Schannel. Si CMake ne trouve pas libcurl, indiquer le dossier d’installation avec `-CurlRoot`.
 
 Le pont Windows se trouve dans `runtime/build/Release/cysf-cymcp.dll`. La cible lie **Core**, **Platform**, **Http**, **MCP** et **AI**. La compilation exclut Local, ChatUI, Chat Lab et les exemples. CyUI utilise l’instance ImGui Python de l’application. Le panneau **Assistant** appelle le service Conversation à travers le pont natif. Le plugin Unreal continue à recevoir des tâches du runtime via son commandlet et ses interfaces d’export et d’audit existantes.
 
@@ -55,7 +55,7 @@ Dans les profils contrôlés, `CYSF_MCP_CLIENT_TOKEN` peut sélectionner une ide
 
 `app/tool.py --data-dir <dossier> create-client --name Lecteur --permission read-only` crée une identité de lecture limitée pour les profils contrôlés et le CLI local. Créer l’identité avant d’ouvrir une instance qui possède ce dossier. Les jobs et leurs espaces de travail restent privés à leur propriétaire, sauf partage explicite du job. Les droits de lecture ou d’écriture s’appliquent aussi aux commandes historiques et aux appels par le catalogue compact.
 
-Le client peut utiliser les opérations synchrones avec des arguments directs, par exemple `functions_query`. Les alias `op_*` acceptent `{"parameters": {...}}` et rendent un job asynchrone. `cy_describe_operation` renvoie le schéma source complet. `cy_get_job`, `cy_cancel_job`, `cy_export_job` et `cy_finish_task` conservent les parcours existants. Pour un résultat à garder après la fin d’une tâche temporaire, exporter son bundle explicitement. Les jobs directs et les jobs CLI persistants survivent au redémarrage dans le répertoire choisi. Un job interrompu est enregistré comme tel à la réouverture. Les anciens jetons applicatifs, enregistrements SQLite, expériences et jobs sont relus dans leurs formats existants. Les clients limités à stdio peuvent aussi lancer `app/tool.py --connect http://127.0.0.1:8766/v1 mcp` pour joindre une instance existante.
+MCP publie par défaut les cinq outils du gateway, ou six avec Code Mode. Rechercher une fonction, charger son schéma puis appeler `cy_tools_call`. Les noms sont catégorisés : `functions.query`, `desktop.state`, `unreal.workloads`, `shader.compile`, `workspace.context`. Les alias asynchrones sont `jobs.submit.OPERATION_ID`, avec `parameters`; les contrôles sont notamment `jobs.get_job`, `jobs.cancel_job`, `jobs.export_job`, `tasks.finish_task`. `jobs.describe_operation` renvoie le schéma source complet. Le CLI et `/v1` conservent les noms d’origine ; `CYSF_MCP_DEFERRED_TOOLS=0` republie aussi ces noms directement en MCP pour les anciens clients. Pour un résultat à garder après la fin d’une tâche temporaire, exporter son bundle explicitement. Les jobs directs et les jobs CLI persistants survivent au redémarrage dans le répertoire choisi. Un job interrompu est enregistré comme tel à la réouverture. Les anciens jetons applicatifs, enregistrements SQLite, expériences et jobs sont relus dans leurs formats existants. Les clients limités à stdio peuvent aussi lancer `app/tool.py --connect http://127.0.0.1:8766/v1 mcp` pour joindre une instance existante.
 
 ## Assistant intégré
 
@@ -99,13 +99,13 @@ Le test de fenêtre ouvre une copie du projet de démonstration. En Free, il lit
 ]
 ```
 
-Pour stdio, remplacer `url` et `token_env` par `command` (exécutable absolu) et `args` (tableau). Le pont découvre le catalogue paginé du serveur et charge le schéma des outils autorisés. Les outils apparaissent sous `prefix_nom`. Si le serveur publie des ressources, le champ facultatif `resources` accepte une liste d’URI exactes à exposer via `prefix_resources_read`. Les erreurs distantes sont renvoyées au modèle. Sur HTTP, `notifications: true` demande l’abonnement natif du SDK quand le serveur le négocie. Une reconnexion du chat recharge les autorisations et le catalogue.
+Pour stdio, remplacer `url` et `token_env` par `command` (exécutable absolu) et `args` (tableau). Le pont découvre le catalogue paginé du serveur et charge le schéma des outils autorisés. Les outils apparaissent sous `prefix.nom` avec le gateway compact ou Code Mode, et sous `prefix_nom` avec le catalogue complet historique. Si le serveur publie des ressources, le champ facultatif `resources` accepte une liste d’URI exactes à exposer via `prefix.resources_read` (`prefix_resources_read` avec le catalogue complet historique). Les erreurs distantes sont renvoyées au modèle. Sur HTTP, `notifications: true` demande l’abonnement natif du SDK quand le serveur le négocie. Une reconnexion du chat recharge les autorisations et le catalogue.
 
 ## Réglages indépendants
 
 | Réglage | Défaut | Effet |
 | --- | --- | --- |
-| **Découvrir les outils à la demande** | Activé | Recherche et chargement de schéma dans le chat. MCP conserve le catalogue complet et propose aussi `cy_tools_search`, `cy_tools_describe`, `cy_tools_call`. |
+| **Découvrir les outils à la demande** | Activé | Recherche et chargement de schéma dans le chat. MCP publie le gateway compact par défaut. Toutes les fonctions, alias et commandes de contrôle restent recherchables. |
 | **Contexte en Kio** | 256 | Budget d’historique transmis aux API. Zéro envoie le contexte intégral. Le SDK conserve les échanges outil/résultat ensemble et garde le système et le tour actif. L’historique complet reste en stockage privé. |
 | `CYSF_MCP_CACHE_MS` | 30000 | TTL de découverte et des ressources compatibles. Les lectures métier et les mutations s’exécutent à chaque appel. Un client peut vider son cache et relire. |
 | `CYSF_MCP_NOTIFICATIONS` | 1 | Active le journal de changements du SDK. `cysf://workspace/revision` évolue à la fin d’un job susceptible de modifier l’état. Les abonnements du SDK requièrent le protocole HTTP qui les négocie. Les clients stdio et anciens utilisent le TTL et la relecture. |
@@ -115,4 +115,43 @@ Pour stdio, remplacer `url` et `token_env` par `command` (exécutable absolu) et
 | `CYSF_MCP_SPOOL`, `CYSF_MCP_SPOOL_THRESHOLD`, `CYSF_MCP_DISK_BYTES` | 0, 1048576, 1073741824 | Active le spool privé `mcp-spool` sous le répertoire des jobs, avec seuil et quota distincts. Le SDK conserve en mémoire jusqu’à 64 Mio et 128 références. |
 | `CYSF_MCP_METRICS` | 0 | Écrit les durées, volumes, statuts et indicateurs de cache dans `metrics.jsonl`. Seules les métadonnées techniques sont enregistrées. |
 
-Le grep natif `cy_resources_grep` recherche les guides exposés sous `cysf://guide/`. Les fonctions HLSL et la mémoire utilisent leurs filtres et limites métier. Ripgrep et la recherche dans un dossier arbitraire sont désactivés dans le SDK. Les exports de l’application restent des bundles durables sur disque. Les lectures par morceaux concernent les résultats JSON référencés et les ressources publiées.
+Le grep natif du SDK fonctionne sans exécutable externe sur Windows, Linux et Android. Les fonctions HLSL et la mémoire conservent aussi leurs filtres métier. FileSearch et la recherche dans un dossier arbitraire restent désactivés. Les exports de l’application restent des bundles durables sur disque.
+
+## Découverte, catégories et grep
+
+```json
+{"name":"cy_tools_search","arguments":{"view":"categories"}}
+{"name":"cy_tools_search","arguments":{"category":"functions","query":"scan"}}
+{"name":"cy_tools_describe","arguments":{"name":"functions.scan"}}
+{"name":"cy_tools_call","arguments":{"name":"unreal.workloads","grep":{"text":"compute","ignore_case":true,"limit":2,"context_lines":1}}}
+```
+
+Les catégories et leurs nombres couvrent les fonctions enregistrées. `CYSF_MCP_PAGE_SIZE` vaut 20 par défaut. Les descriptions complètes sont recherchées ; les schémas sont chargés séparément. Copier les filtres et `nextCursor` pour poursuivre chaque liste.
+
+Avec `grep`, la commande s’exécute une fois et son résultat est conservé. Réutiliser `resource.uri` dans `cy_resources_grep`, avec les mêmes `text`, `ignore_case`, `limit`, `context_lines` et `cursor:nextCursor`, jusqu’à `complete:true`. La recherche est littérale avec repli ASCII optionnel ; limite 1–100, contexte 0–5 lignes. Les références et curseurs sont privés au principal. L’expiration ne rejoue aucune opération. `ResultFilterFailed` indique que la commande s’est déjà terminée ; ne pas la relancer automatiquement.
+
+## Code Mode optionnel
+
+`app/scripts/build.ps1 -CodeMode -GatewayTests` active `CYMCP_BUILD_CODE_MODE=ON` et lie `CyMCP::CodeMode`. `-QuickJSSource <dossier>` permet une compilation hors ligne ; sinon le SDK récupère QuickJS-NG 0.18.0 au commit épinglé. Sa licence est copiée dans les notices de build. Code Mode est compilé et activé par défaut pour MCP et le panneau Assistant. `CYSF_MCP_CODE_MODE=0` ou sa case le désactive ; `-CodeMode:$false` exclut le module du build et demande aussi le réglage d’exécution à zéro. Un binaire sans module renvoie explicitement `Unsupported`.
+
+```json
+{"name":"cy_tools_execute","arguments":{"code":"const a = await tools.call('functions.scan', {sources:input.sources}); const b = await tools.call('functions.query', {query:input.query}); return {count:a.report.function_definitions,groups:b.groups};","input":{"sources":["C:/Shaders/source.hlsl"],"query":"Lighting"}}}
+```
+
+Le JavaScript s’exécute dans le processus applicatif, avec une VM neuve par appel : aucun Node.js, shell ou processus JavaScript auxiliaire. Seul le résultat retourné et le nombre d’appels terminés sortent de la VM. Les gros résultats utilisent le même registre de ressources. Les handlers Python/UI restent séquentiels par exécution. Les limites SDK par défaut sont conservées : 64 Mio, pile 256 Kio, 5 s de temps actif hors attente des outils, source 1 Mio, transfert JSON 16 Mio et 64 appels en attente. Les permissions, schémas, annulations et deadlines suivent le contexte d’origine. Un échec ne rejoue et n’annule pas les mutations déjà réalisées.
+
+Sans Code Mode, le même parcours utilise `cy_tools_call` à chaque étape. Les API du chat intégré reçoivent les outils du gateway. Les CLI externes se connectent par leur configuration **MCP native** à `/mcp` ou stdio, dont [mcp.example.json](../mcp.example.json). CyShaderForge n’attache pas d’outils dynamiques à un CLI qui ne les accepte pas.
+
+## Documentation optionnelle à la demande
+
+L’index est activé par défaut via `cy_tools_search({view:"documentation"})`, avec filtres `kind:"ai"`/`"app"`, `query` et pagination. L’index par défaut contient le [guide IA](AI_GUIDE.md), le lecteur CyDoc et les manuels complets anglais/français en Markdown. Les documents ne sont pas ouverts au démarrage ni lors de la découverte.
+
+`readable:true` identifie une ressource explicitement enregistrée : lire `cysf://guide/ai`, `cysf://manual/en` ou `cysf://manual/fr` par `cy_resources_read`. Les gros documents utilisent `firstUri` et `nextUri`. Les guides `cysf://guide/functions` et `cysf://guide/integration` restent disponibles. La première lecture fige un instantané ; un fichier modifié avant cette lecture exige un redémarrage de l’application.
+
+`CYSF_MCP_DOCUMENTATION_INDEX=<fichier.json>` remplace les liens par un tableau configurable, par exemple [documentation.example.json](../documentation.example.json). Champs requis : `id`, `title`, `uri`. `kind`, `format`, `mime_type`, `description`, `language`, `version` suivent le SDK. Les formats CyDoc, Markdown, HTML, PDF, OpenAPI et les étiquettes personnalisées sont conservés sans téléchargement ni conversion. Pour une lecture MCP, ajouter `resource:{"path":"chemin relatif au fichier d’index","binary":false}`. Seuls ces fichiers choisis sont enregistrés ; les URI seules n’ouvrent aucun accès disque/réseau. Les ressources documentaires locales sont limitées à 16 Mio chacune. `CYSF_MCP_DOCUMENTATION=0` désactive l’index, sans retirer les guides publics déjà enregistrés.
+
+## CyInsight et plateformes
+
+`app/scripts/build.ps1 -Insight` active `CYMCP_ENABLE_INSIGHT=ON`. Le SDK utilise CyInsightLib 0.1.1 (`bc844721`), une cible partagée commune, ou `-CyInsightSource <checkout>` pour un build local. Définir `CYSF_TRACE_FILE` avant le démarrage du pont ; son dossier parent doit exister. L’application Python possède une seule session partagée entre tous ses ponts et l’arrête après leur fermeture. Aucun démarrage dans DllMain ni destructeur statique. Les portées sont statiques : aucun argument, script, lien, prompt ou résultat ne figure dans les captures. Une capture indisponible signale un message fixe et laisse fonctionner l’application. La DLL commune et sa licence sont distribuées avec les builds instrumentés. Sans instrumentation, aucune dépendance CyInsight n’est requise.
+
+La distribution desktop/GPU reste Windows x64 ; Android ARM64 conserve son worker Vulkan. Le gateway commun et ses tests se compilent aussi sous Linux et Android sans modules de transport. `CYSF_BUILD_GATEWAY_TESTS=ON`, `CYSF_BUILD_GPU_WORKERS=OFF`, `CYSF_BUILD_MCP_BRIDGE=OFF` sélectionnent ce build portable ; ajouter ou retirer `CYMCP_BUILD_CODE_MODE`. Sur Linux avec libcurl, `CYSF_BUILD_MCP_BRIDGE=ON` construit aussi le pont CPU/MCP. Le worker Android par défaut ne reçoit aucune nouvelle dépendance.
